@@ -22,8 +22,8 @@ export default function AdminAIPanelPage() {
             description: 'Memberikan saran nilai (grade) berdasarkan performa tugas dan kedisiplinan.',
             status: 'active',
             icon: Brain,
-            color: 'text-blue-600',
-            bg: 'bg-blue-100'
+            color: 'text-brand-600',
+            bg: 'bg-brand-100'
         },
         {
             id: 'inventory-anomaly',
@@ -31,8 +31,8 @@ export default function AdminAIPanelPage() {
             description: 'Mendeteksi pola peminjaman alat yang tidak wajar atau risiko kehilangan.',
             status: 'active',
             icon: ShieldCheck,
-            color: 'text-blue-600',
-            bg: 'bg-blue-100'
+            color: 'text-brand-600',
+            bg: 'bg-brand-100'
         }
     ]
 
@@ -80,7 +80,7 @@ export default function AdminAIPanelPage() {
                                         <PlayCircle size={16} />
                                         Test Agent
                                     </Button>
-                                    <Button variant="outline" className="p-2 h-10 w-10 flex items-center justify-center">
+                                    <Button variant="outline" className="p-2 h-11 w-11 sm:h-10 sm:w-10 flex items-center justify-center">
                                         <Settings2 size={16} />
                                     </Button>
                                 </div>
@@ -91,27 +91,27 @@ export default function AdminAIPanelPage() {
             </div>
 
             <Card className="bg-slate-900 text-white overflow-hidden relative">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 blur-[100px] rounded-full -mr-32 -mt-32"></div>
-                <div className="absolute bottom-0 left-0 w-64 h-64 bg-blue-500/10 blur-[100px] rounded-full -ml-32 -mb-32"></div>
+                <div className="absolute top-0 right-0 w-64 h-64 bg-brand-500/10 blur-[100px] rounded-full -mr-32 -mt-32"></div>
+                <div className="absolute bottom-0 left-0 w-64 h-64 bg-brand-500/10 blur-[100px] rounded-full -ml-32 -mb-32"></div>
                 <CardHeader>
                     <div className="flex items-center gap-3 mb-2">
-                        <Bot className="text-blue-400" />
+                        <Bot className="text-brand-400" />
                         <CardTitle>Global AI Training & Logs</CardTitle>
                     </div>
                 </CardHeader>
                 <CardContent>
-                    <div className="space-y-3 font-mono text-sm text-blue-100/70">
+                    <div className="space-y-3 font-mono text-sm text-brand-100/70">
                         <p className="flex items-center gap-2">
-                            <span className="text-blue-400 font-bold">[SYSTEM]</span> Initializing neural link via OpenRouter...
+                            <span className="text-brand-400 font-bold">[SYSTEM]</span> Initializing neural link via OpenRouter...
                         </p>
                         <p className="flex items-center gap-2">
-                            <span className="text-blue-400 font-bold">[MODEL]</span> glm-4.5-air connected and ready.
+                            <span className="text-brand-400 font-bold">[MODEL]</span> glm-4.5-air connected and ready.
                         </p>
                         <p className="flex items-center gap-2">
-                            <span className="text-blue-400 font-bold">[SYNC]</span> Metadata profiles cached for 42 users.
+                            <span className="text-brand-400 font-bold">[SYNC]</span> Metadata profiles cached for 42 users.
                         </p>
                         <div className="pt-4 border-t border-white/10 mt-4">
-                            <p className="text-white/40 italic text-xs">// Semua prediksi agent diproses menggunakan context pesantren terpadu.</p>
+                            <p className="text-white/40 italic text-xs">{'// Semua prediksi agent diproses menggunakan context pesantren terpadu.'}</p>
                         </div>
                     </div>
                 </CardContent>

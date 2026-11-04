@@ -10,13 +10,13 @@ export interface ButtonProps
 }
 
 const variants = {
-    default: 'bg-blue-600 text-white hover:bg-blue-700 shadow-sm',
+    default: 'bg-brand-600 text-white hover:bg-brand-700 shadow-sm',
     destructive: 'bg-rose-600 text-white hover:bg-rose-700 shadow-sm',
     outline: 'border border-slate-200 bg-white hover:bg-slate-50 text-slate-700',
     secondary: 'bg-slate-100 text-slate-900 hover:bg-slate-200',
     ghost: 'hover:bg-slate-100 text-slate-600',
-    link: 'text-blue-600 underline-offset-4 hover:underline p-0 h-auto',
-    success: 'bg-blue-600 text-white hover:bg-blue-700 shadow-sm',
+    link: 'text-brand-600 underline-offset-4 hover:underline p-0 h-auto',
+    success: 'bg-brand-600 text-white hover:bg-brand-700 shadow-sm',
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
@@ -33,11 +33,11 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
                         "border border-slate-200 bg-white hover:bg-slate-100": variant === "outline",
                         "bg-slate-100 text-slate-900 hover:bg-slate-200": variant === "secondary",
                         "hover:bg-slate-100": variant === "ghost",
-                        "text-blue-600 underline-offset-4 hover:underline": variant === "link",
-                        "h-10 px-4": size === "default",
-                        "h-9 px-3": size === "sm",
+                        "text-brand-600 underline-offset-4 hover:underline": variant === "link",
+                        "h-11 px-4 sm:h-10": size === "default",
+                        "h-11 px-3 sm:h-9": size === "sm",
                         "h-11 px-8": size === "lg",
-                        "h-10 w-10": size === "icon",
+                        "h-11 w-11 sm:h-10 sm:w-10": size === "icon",
                     },
                     className
                 )}

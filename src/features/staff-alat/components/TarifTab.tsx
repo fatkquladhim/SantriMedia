@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import {
     HargaSewaItem, KategoriSewa,
     mapHargaFromApi, mapHargaToApi,
@@ -18,6 +19,7 @@ import {
     Tag, Plus, Edit2, Trash2, Search, Filter, Info,
     FileOutput, FileInput, CheckCircle2,
 } from 'lucide-react'
+import type { ApiListResponse } from '@/types/api'
 
 interface TarifForm {
     namaAlat: string
@@ -46,9 +48,14 @@ export default function TarifTab() {
 
     const [isImportOpen, setIsImportOpen] = useState(false)
     const [pendingImportItems, setPendingImportItems] = useState<{ namaAlat: string; kategori: 'Umum' | 'Paket Santri'; jumlah: number; harga: number }[]>([])
+    const [importResult, setImportResult] = useState<string | null>(null)
     const excelInputRef = useRef<HTMLInputElement>(null)
 
-    const { data: hargaRes, isLoading: isLoadingHarga, error: hargaError, fetchData: fetchHarga } = useApi('/staff-alat/harga-sewa?limit=100', { immediate: false })
+    const [deleteTarget, setDeleteTarget] = useState<HargaSewaItem | null>(null)
+    const [isDeleting, setIsDeleting] = useState(false)
+    const [formError, setFormError] = useState<string | null>(null)
+
+    const { data: hargaRes, isLoading: isLoadingHarga, error: hargaError, fetchData: fetchHarga } = useApi<ApiListResponse<Parameters<typeof mapHargaFromApi>[0]>>('/staff-alat/harga-sewa?limit=100', { immediate: false })
     const hargaSewaList: HargaSewaItem[] = useMemo(() => (hargaRes?.data || []).map(mapHargaFromApi), [hargaRes])
 
     useEffect(() => {
@@ -70,8 +77,9 @@ export default function TarifTab() {
 
     const handleAddSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!form.namaAlat.trim()) return
+        if (!form.namaAlat.trim()) { setFormError('Nama alat wajib diisi'); return }
         setSubmitting(true)
+        setFormError(null)
         try {
             await apiFetch('/staff-alat/harga-sewa', {
                 method: 'POST',
@@ -80,7 +88,7 @@ export default function TarifTab() {
             setIsFormOpen(false)
             await handleRefresh()
         } catch (err: unknown) {
-            alert(getErrorMessage(err, 'Gagal menambah tarif'))
+            setFormError(getErrorMessage(err, 'Gagal menambah tarif'))
         } finally {
             setSubmitting(false)
         }
@@ -88,6 +96,7 @@ export default function TarifTab() {
 
     const openEditForm = (item: HargaSewaItem) => {
         setEditingId(item.id)
+        setFormError(null)
         setForm({
             namaAlat: item.namaAlat,
             kategori: item.kategori,
@@ -100,8 +109,10 @@ export default function TarifTab() {
 
     const handleEditSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!editingId || !form.namaAlat.trim()) return
+        if (!editingId) return
+        if (!form.namaAlat.trim()) { setFormError('Nama alat wajib diisi'); return }
         setSubmitting(true)
+        setFormError(null)
         try {
             await apiFetch(`/staff-alat/harga-sewa/${editingId}`, {
                 method: 'PUT',
@@ -110,19 +121,23 @@ export default function TarifTab() {
             setIsFormOpen(false)
             await handleRefresh()
         } catch (err: unknown) {
-            alert(getErrorMessage(err, 'Gagal mengupdate tarif'))
+            setFormError(getErrorMessage(err, 'Gagal mengupdate tarif'))
         } finally {
             setSubmitting(false)
         }
     }
 
-    const handleDelete = async (item: HargaSewaItem) => {
-        if (!confirm(`Apakah Anda yakin ingin menghapus tarif sewa untuk "${item.namaAlat}"?`)) return
+    const confirmDelete = async () => {
+        if (!deleteTarget) return
+        setIsDeleting(true)
         try {
-            await apiFetch(`/staff-alat/harga-sewa/${item.id}`, { method: 'DELETE' })
+            await apiFetch(`/staff-alat/harga-sewa/${deleteTarget.id}`, { method: 'DELETE' })
+            setDeleteTarget(null)
             await handleRefresh()
         } catch (err: unknown) {
             alert(getErrorMessage(err, 'Gagal menghapus tarif'))
+        } finally {
+            setIsDeleting(false)
         }
     }
 
@@ -137,6 +152,7 @@ export default function TarifTab() {
                 return
             }
             setPendingImportItems(parsed)
+            setImportResult(null)
             setIsImportOpen(true)
         } catch (err: unknown) {
             alert(`Gagal membaca file Excel: ${getErrorMessage(err, 'Format tidak valid')}`)
@@ -145,34 +161,47 @@ export default function TarifTab() {
         }
     }
 
-    const handleConfirmImport = async (mode: 'replace' | 'merge') => {
+    /**
+     * Upsert per (nama alat + kategori): baris lama diperbarui lewat PUT, sisanya POST.
+     * Mode "hapus semua lalu insert" dibuang karena menghapus tarif juga memutus
+     * alat_id yang sudah tertaut ke inventaris_alat.
+     */
+    const handleConfirmImport = async () => {
         setSubmitting(true)
+        setImportResult(null)
         try {
-            if (mode === 'replace') {
-                for (const item of hargaSewaList) {
-                    try { await apiFetch(`/staff-alat/harga-sewa/${item.id}`, { method: 'DELETE' }) } catch { /* lanjut */ }
-                }
-            }
-            let success = 0
+            const existing = new Map(
+                hargaSewaList.map((h) => [`${h.namaAlat.trim().toLowerCase()}|${h.kategori}`, h.id])
+            )
+            let updated = 0
+            let created = 0
             let failed = 0
-            const existingNames = new Set(hargaSewaList.map((h) => h.namaAlat.toLowerCase()))
             for (const item of pendingImportItems) {
-                if (mode === 'merge' && existingNames.has(item.namaAlat.toLowerCase())) continue
+                const key = `${item.namaAlat.trim().toLowerCase()}|${item.kategori}`
+                const id = existing.get(key)
+                const body = JSON.stringify(mapHargaToApi({
+                    namaAlat: item.namaAlat.trim(),
+                    kategori: item.kategori,
+                    jumlah: item.jumlah,
+                    harga: item.harga,
+                }))
                 try {
-                    await apiFetch('/staff-alat/harga-sewa', {
-                        method: 'POST',
-                        body: JSON.stringify(mapHargaToApi(item)),
-                    })
-                    success += 1
+                    if (id) {
+                        await apiFetch(`/staff-alat/harga-sewa/${id}`, { method: 'PUT', body })
+                        updated += 1
+                    } else {
+                        await apiFetch('/staff-alat/harga-sewa', { method: 'POST', body })
+                        created += 1
+                    }
                 } catch {
                     failed += 1
                 }
             }
-            alert(mode === 'replace'
-                ? `Berhasil mengganti data dengan ${success} tarif dari Excel${failed ? `, ${failed} gagal` : ''}.`
-                : `Berhasil menambahkan ${success} tarif baru dari Excel${failed ? `, ${failed} gagal` : ''}.`)
-            setPendingImportItems([])
+            setImportResult(
+                `${created} tarif baru dibuat, ${updated} tarif lama diperbarui${failed > 0 ? `, ${failed} baris gagal` : ''}.`
+            )
             setIsImportOpen(false)
+            setPendingImportItems([])
             await handleRefresh()
         } finally {
             setSubmitting(false)
@@ -192,21 +221,21 @@ export default function TarifTab() {
                 <div className="flex flex-wrap items-center gap-2">
                     <Button variant="outline" onClick={async () => {
                         const { downloadTarifExcel } = await import('@/features/staff-alat/lib/excelService')
-                        downloadTarifExcel(hargaSewaList)
+                        await downloadTarifExcel(hargaSewaList)
                     }} tooltip="Ekspor seluruh tarif ke Excel (.xlsx)">
                         <FileOutput size={16} className="text-emerald-500" /> Ekspor .xlsx
                     </Button>
                     <input
                         ref={excelInputRef}
                         type="file"
-                        accept=".xlsx, .xls, .csv"
+                        accept=".xlsx, .csv"
                         onChange={handleExcelSelect}
                         className="hidden"
                     />
                     <Button variant="outline" onClick={() => excelInputRef.current?.click()} tooltip="Impor tarif dari file Excel (.xlsx / .csv)">
-                        <FileInput size={16} className="text-blue-500" /> Impor Excel
+                        <FileInput size={16} className="text-brand-500" /> Impor Excel
                     </Button>
-                    <Button onClick={() => { setEditingId(null); setForm(emptyForm); setIsFormOpen(true) }} className="bg-amber-500 hover:bg-amber-600 text-white rounded-xl">
+                    <Button onClick={() => { setEditingId(null); setForm(emptyForm); setFormError(null); setIsFormOpen(true) }} className="bg-amber-500 hover:bg-amber-600 text-white rounded-xl">
                         <Plus size={16} /> Tambah Tarif Baru
                     </Button>
                 </div>
@@ -221,18 +250,29 @@ export default function TarifTab() {
                 </div>
             </div>
 
+            {/* Import result */}
+            {importResult && (
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start justify-between gap-3 text-xs leading-relaxed text-emerald-800">
+                    <span className="flex items-start gap-2">
+                        <CheckCircle2 size={18} className="text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="font-bold">{importResult}</span>
+                    </span>
+                    <button type="button" onClick={() => setImportResult(null)} className="min-h-[44px] sm:min-h-0 px-2 text-xs sm:text-[10px] font-black uppercase tracking-widest text-emerald-700 hover:text-emerald-900 cursor-pointer">Tutup</button>
+                </div>
+            )}
+
             {/* Overview */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Card className="p-5 rounded-2xl border-amber-200">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Master Tarif</p>
+                    <p className="text-xs sm:text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Master Tarif</p>
                     <p className="text-2xl font-black text-amber-500">{hargaSewaList.length} Barang</p>
                 </Card>
-                <Card className="p-5 rounded-2xl border-blue-200">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Kategori Umum</p>
-                    <p className="text-2xl font-black text-blue-600">{hargaSewaList.filter((h) => h.kategori === 'Umum').length} Item</p>
+                <Card className="p-5 rounded-2xl border-brand-200">
+                    <p className="text-xs sm:text-[10px] font-black text-slate-400 uppercase tracking-widest">Kategori Umum</p>
+                    <p className="text-2xl font-black text-brand-600">{hargaSewaList.filter((h) => h.kategori === 'Umum').length} Item</p>
                 </Card>
                 <Card className="p-5 rounded-2xl border-purple-200">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Paket Khusus Santri</p>
+                    <p className="text-xs sm:text-[10px] font-black text-slate-400 uppercase tracking-widest">Paket Khusus Santri</p>
                     <p className="text-2xl font-black text-purple-600">{hargaSewaList.filter((h) => h.kategori === 'Paket Santri').length} Item</p>
                 </Card>
             </div>
@@ -241,22 +281,22 @@ export default function TarifTab() {
             <Card className="p-5 rounded-2xl">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-100">
                     <div className="relative flex-1">
-                        <Search size={16} className="absolute left-3.5 top-3 text-slate-400" />
+                        <Search size={16} className="absolute left-3.5 top-3.5 sm:top-3 text-slate-400" />
                         <input
                             type="text"
                             placeholder="Cari nama alat..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-10 pr-4 h-10 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-amber-500"
+                            className="w-full pl-10 pr-4 h-11 sm:h-10 bg-slate-50 border border-slate-200 rounded-xl text-[16px] sm:text-sm focus:outline-none focus:border-amber-500"
                         />
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-xs font-bold text-slate-500 flex items-center gap-1 mr-1"><Filter size={14} /> Kategori:</span>
                         {(['Semua', 'Umum', 'Paket Santri'] as const).map((cat) => (
                             <button
                                 key={cat}
                                 onClick={() => setSelectedCategory(cat)}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                                className={`min-h-[44px] px-4 py-2.5 sm:min-h-0 sm:px-3 sm:py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                                     selectedCategory === cat ? 'bg-amber-500 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
                                 }`}
                             >
@@ -266,8 +306,8 @@ export default function TarifTab() {
                     </div>
                 </div>
 
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
-                    <table className="w-full text-left border-collapse text-xs md:text-sm">
+                <div className="border border-slate-200 rounded-xl overflow-x-auto">
+                    <table className="w-full min-w-[560px] text-left border-collapse text-xs md:text-sm">
                         <thead>
                             <tr className="bg-slate-50 border-b border-slate-200 font-black uppercase tracking-wider text-slate-500">
                                 <th className="p-3">Nama Alat</th>
@@ -289,7 +329,7 @@ export default function TarifTab() {
                                     <tr key={item.id} className="hover:bg-amber-50/30 transition-colors">
                                         <td className="p-3 font-semibold text-slate-900">{item.namaAlat}</td>
                                         <td className="p-3">
-                                            <Badge className={item.kategori === 'Paket Santri' ? 'bg-purple-100 text-purple-700 border-purple-200' : 'bg-blue-100 text-blue-700 border-blue-200'}>
+                                            <Badge className={item.kategori === 'Paket Santri' ? 'bg-purple-100 text-purple-700 border-purple-200' : 'bg-brand-100 text-brand-700 border-brand-200'}>
                                                 {item.kategori}
                                             </Badge>
                                         </td>
@@ -299,10 +339,10 @@ export default function TarifTab() {
                                         <td className="p-3 text-right font-mono text-emerald-600 font-bold">{formatRupiah(item.harga)}</td>
                                         <td className="p-3 text-center">
                                             <div className="flex items-center justify-center gap-2">
-                                                <Button variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-lg text-blue-600 hover:bg-blue-50" tooltip="Ubah Detail Tarif" onClick={() => openEditForm(item)}>
+                                                <Button variant="ghost" size="sm" className="h-11 w-11 p-0 rounded-lg sm:h-8 sm:w-8 text-brand-600 hover:bg-brand-50" tooltip="Ubah Detail Tarif" onClick={() => openEditForm(item)}>
                                                     <Edit2 size={14} />
                                                 </Button>
-                                                <Button variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-lg text-rose-500 hover:bg-rose-50" tooltip="Hapus Tarif" onClick={() => handleDelete(item)}>
+                                                <Button variant="ghost" size="sm" className="h-11 w-11 p-0 rounded-lg sm:h-8 sm:w-8 text-rose-500 hover:bg-rose-50" tooltip="Hapus Tarif" onClick={() => setDeleteTarget(item)}>
                                                     <Trash2 size={14} />
                                                 </Button>
                                             </div>
@@ -323,6 +363,11 @@ export default function TarifTab() {
                 description="Tarif dipakai untuk auto-fill harga saat transaksi sewa baru."
             >
                 <form onSubmit={editingId ? handleEditSubmit : handleAddSubmit} className="space-y-4 py-2">
+                    {formError && (
+                        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold leading-relaxed text-rose-700">
+                            {formError}
+                        </div>
+                    )}
                     <Input label="Nama Alat" required placeholder="Contoh: Kamera Sony A6400" value={form.namaAlat} onChange={(e) => setForm({ ...form, namaAlat: e.target.value })} />
                     <Select
                         label="Kategori Tarif"
@@ -351,9 +396,13 @@ export default function TarifTab() {
                 isOpen={isImportOpen}
                 onClose={() => setIsImportOpen(false)}
                 title="Konfirmasi Impor Data Tarif Excel"
-                description="Pilih metode impor data tarif sewa."
+                description="Data diimpor sebagai pembaruan, bukan penggantian total."
             >
                 <div className="space-y-4">
+                    <div className="p-3.5 rounded-xl bg-brand-50 border border-brand-200 text-xs leading-relaxed text-brand-900">
+                        Baris dengan <strong>nama alat + kategori</strong> yang sudah ada akan diperbarui harganya. Baris baru ditambahkan.
+                        Tarif yang tidak disebut di file <strong>tidak dihapus</strong>, supaya tautan <code className="font-mono">alat_id</code> ke inventaris tetap utuh.
+                    </div>
                     <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs leading-relaxed text-emerald-800">
                         <span className="font-bold block text-emerald-700 mb-1 flex items-center gap-1.5">
                             <CheckCircle2 size={16} className="text-emerald-500" /> File Excel Terbaca
@@ -369,29 +418,33 @@ export default function TarifTab() {
                                 </div>
                             ))}
                             {pendingImportItems.length > 5 && (
-                                <div className="py-1 px-2 text-[10px] text-slate-400 italic text-center">...dan {pendingImportItems.length - 5} item lainnya</div>
+                                <div className="py-1 px-2 text-xs sm:text-[10px] text-slate-400 italic text-center">...dan {pendingImportItems.length - 5} item lainnya</div>
                             )}
                         </div>
                     )}
                     <div className="flex flex-col gap-2.5 pt-2">
                         <Button
-                            onClick={() => handleConfirmImport('merge')}
+                            onClick={handleConfirmImport}
                             isLoading={submitting}
                             className="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl"
                         >
-                            Gabungkan Dengan Tarif Saat Ini <span className="text-[10px] opacity-75 font-mono">(Rekomendasi)</span>
-                        </Button>
-                        <Button
-                            onClick={() => handleConfirmImport('replace')}
-                            isLoading={submitting}
-                            className="w-full bg-rose-600 hover:bg-rose-700 text-white rounded-xl"
-                        >
-                            Ganti Seluruh Tarif Lama <span className="text-[10px] opacity-75 font-mono">(Hapus Data Lama)</span>
+                            Simpan Sebagai Pembaruan <span className="text-xs sm:text-[10px] opacity-75 font-mono">(Upsert)</span>
                         </Button>
                         <Button type="button" variant="outline" onClick={() => setIsImportOpen(false)} className="w-full">Batal</Button>
                     </div>
                 </div>
             </Modal>
+
+            <ConfirmDialog
+                isOpen={!!deleteTarget}
+                title={`Hapus tarif "${deleteTarget?.namaAlat ?? ''}"?`}
+                description="Tarif yang dihapus tidak lagi dipakai untuk auto-fill harga sewa. Transaksi lama tetap menyimpan harganya sendiri."
+                confirmLabel="Hapus Tarif"
+                tone="danger"
+                isLoading={isDeleting}
+                onConfirm={confirmDelete}
+                onClose={() => setDeleteTarget(null)}
+            />
         </div>
     )
 }

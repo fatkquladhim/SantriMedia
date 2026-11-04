@@ -5,15 +5,16 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import type { ApiListResponse, UserApi } from '@/types/api'
+import { getUserPermissionNames } from '@/types/api'
 import { Award, TrendingUp, UserCheck, AlertTriangle } from 'lucide-react'
 
 export default function KepegawaianPage() {
-    const { data: allUsers, isLoading } = useApi('/users', { immediate: true })
+    const { data: allUsers, isLoading } = useApi<ApiListResponse<UserApi>>('/users', { immediate: true })
 
-    // Filter users with SDM permission or kepala_asrama role
-    const staff = allUsers?.data?.filter((u: any) =>
-        u.base_role === 'kepala_asrama' ||
-        u.dynamic_permissions?.includes('sdm')
+    // Filter users with SDM permission
+    const staff = allUsers?.data?.filter((u) =>
+        getUserPermissionNames(u).includes('sdm')
     ) || []
 
     return (
@@ -36,7 +37,7 @@ export default function KepegawaianPage() {
                         <CardTitle className="text-2xl font-bold">A- (Sangat Baik)</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="flex items-center gap-2 text-blue-600 text-sm font-medium">
+                        <div className="flex items-center gap-2 text-brand-600 text-sm font-medium">
                             <TrendingUp size={16} />
                             +2.4% dari bulan lalu
                         </div>
@@ -73,7 +74,7 @@ export default function KepegawaianPage() {
                     <CardTitle>Daftar Rangking & Grade Staf</CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
-                    <Table>
+                    <Table className="min-w-[640px]">
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Nama Staf</TableHead>
@@ -87,7 +88,7 @@ export default function KepegawaianPage() {
                         <TableBody>
                             {isLoading ? (
                                 <TableRow><TableCell colSpan={6} className="text-center py-8">Memuat data...</TableCell></TableRow>
-                            ) : staff.map((u: any) => (
+                            ) : staff.map((u) => (
                                 <TableRow key={u.id}>
                                     <TableCell className="font-medium">{u.full_name}</TableCell>
                                     <TableCell>{u.divisi?.nama || '-'}</TableCell>

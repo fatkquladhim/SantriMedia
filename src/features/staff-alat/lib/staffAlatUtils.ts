@@ -87,6 +87,8 @@ export function getToolStatus(
     sewaList?: Sewa[]
 ): StatusAlat {
     const totalStock = tool.jumlah || 1
+    // jumlah_tersedia diturunkan DB: total unit dikurangi unit yang ditahan peminjaman DAN sewa.
+    const tersedia = tool.jumlah_tersedia ?? totalStock
 
     if (rentedCount > 0) {
         if (sewaList && sewaList.length > 0) {
@@ -99,9 +101,10 @@ export function getToolStatus(
         return 'Disewa'
     }
 
-    if (totalStock <= 0) return 'Tidak Ada/Rusak'
+    if (totalStock <= 0 || !tool.is_enabled || tool.kondisi === 'rusak_berat' || tool.kondisi === 'hilang') return 'Tidak Ada/Rusak'
     if (tool.kondisi === 'maintenance') return 'Diperbaiki'
-    if (tool.kondisi === 'rusak_berat') return 'Tidak Ada/Rusak'
+    // Semua unit dipegang pengajuan santri — tidak muncul di daftar sewa staff.
+    if (tersedia <= 0) return 'Dipakai'
     return 'Tersedia'
 }
 

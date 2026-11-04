@@ -20,12 +20,34 @@ export interface Alat {
     kategori: string
     kondisi: KondisiAlat
     jumlah: number
+    jumlah_tersedia: number
     keterangan: string | null
+    is_enabled: boolean
     is_available: boolean
     serial_number: string | null
     lokasi_penyimpanan: string | null
     created_at?: string
     updated_at?: string
+}
+
+export type SumberKas = 'sewa' | 'penyesuaian' | 'rekonsiliasi'
+
+/** Satu mutasi kas. Saldo = jumlah semua baris; tidak pernah ditulis langsung. */
+export interface KasEntri {
+    id: string
+    occurredAt: string
+    jumlah: number
+    arah: 'masuk' | 'keluar'
+    sumber: SumberKas
+    sewaId: string | null
+    keterangan: string
+}
+
+export interface KategoriAlat {
+    id: string
+    nama: string
+    is_enabled: boolean
+    keterangan: string | null
 }
 
 export interface SewaItem {
@@ -108,7 +130,9 @@ interface AlatApiRow {
     kategori: string
     kondisi: string
     jumlah?: number | null
+    jumlah_tersedia?: number | null
     keterangan?: string | null
+    is_enabled?: boolean
     is_available?: boolean
     serial_number?: string | null
     lokasi_penyimpanan?: string | null
@@ -117,6 +141,7 @@ interface AlatApiRow {
 }
 
 export function mapAlatFromApi(row: AlatApiRow): Alat {
+    const tersedia = Number(row.jumlah_tersedia ?? row.jumlah ?? 0)
     return {
         id: row.id,
         nama: row.nama,
@@ -124,8 +149,12 @@ export function mapAlatFromApi(row: AlatApiRow): Alat {
         kategori: row.kategori,
         kondisi: row.kondisi as KondisiAlat,
         jumlah: row.jumlah ?? 1,
+        jumlah_tersedia: tersedia,
         keterangan: row.keterangan || null,
-        is_available: row.is_available ?? true,
+        is_enabled: row.is_enabled ?? row.is_available ?? true,
+        // is_available diturunkan DB dari is_enabled + jumlah_tersedia, jadi fallback
+        // tidak boleh memakai jumlah (total unit) — itu akan menyembunyikan alat yang sedang dipakai.
+        is_available: row.is_available ?? ((row.is_enabled ?? true) && tersedia > 0),
         serial_number: row.serial_number || null,
         lokasi_penyimpanan: row.lokasi_penyimpanan || null,
         created_at: row.created_at,
@@ -141,7 +170,8 @@ export function mapAlatToApi(data: Partial<Alat>): Record<string, unknown> {
     if (data.jumlah !== undefined) out.jumlah = data.jumlah
     if (data.keterangan !== undefined) out.keterangan = data.keterangan || null
     if (data.gambar !== undefined) out.gambar = data.gambar || null
-    if (data.is_available !== undefined) out.is_available = data.is_available
+    if (data.is_enabled !== undefined) out.is_enabled = data.is_enabled
+    else if (data.is_available !== undefined) out.is_enabled = data.is_available
     if (data.serial_number !== undefined) out.serial_number = data.serial_number || null
     if (data.lokasi_penyimpanan !== undefined) out.lokasi_penyimpanan = data.lokasi_penyimpanan || null
     return out
@@ -299,7 +329,49 @@ export function mapProfilToApi(data: Partial<StaffAlatProfil>): Record<string, u
     const out: Record<string, unknown> = {}
     if (data.namaStaff !== undefined) out.nama_staff = data.namaStaff
     if (data.sejak !== undefined) out.sejak = data.sejak
-    if (data.uangAlat !== undefined) out.uang_alat = data.uangAlat
     if (data.logoUrl !== undefined) out.logo_url = data.logoUrl || null
     return out
+}
+
+// ===== Mappers Ledger Kas =====
+
+interface KasEntriApiRow {
+    id: string
+    occurred_at: string
+    jumlah: number
+    arah?: string | null
+    sumber: string
+    sewa_id?: string | null
+    keterangan: string
+}
+
+export function mapKasFromApi(row: KasEntriApiRow): KasEntri {
+    const jumlah = Number(row.jumlah) || 0
+    return {
+        id: row.id,
+        occurredAt: row.occurred_at,
+        jumlah,
+        arah: row.arah === 'keluar' || jumlah < 0 ? 'keluar' : 'masuk',
+        sumber: (row.sumber === 'sewa' || row.sumber === 'rekonsiliasi' ? row.sumber : 'penyesuaian') as SumberKas,
+        sewaId: row.sewa_id || null,
+        keterangan: row.keterangan,
+    }
+}
+
+// ===== Mappers Kamus Kategori =====
+
+interface KategoriApiRow {
+    id: string
+    nama: string
+    is_enabled?: boolean
+    keterangan?: string | null
+}
+
+export function mapKategoriFromApi(row: KategoriApiRow): KategoriAlat {
+    return {
+        id: row.id,
+        nama: row.nama,
+        is_enabled: row.is_enabled ?? true,
+        keterangan: row.keterangan || null,
+    }
 }

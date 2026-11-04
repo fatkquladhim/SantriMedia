@@ -8,13 +8,18 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { KategoriAlatModal } from '@/features/staff-alat/components/KategoriAlatModal'
 import {
     Alat,
     KondisiAlat,
     KONDISI_LABEL,
     KONDISI_LABEL_TO_VALUE,
+    KategoriAlat,
     mapAlatFromApi,
     mapAlatToApi,
+    mapKategoriFromApi,
+    mapSewaFromApi,
     Sewa,
 } from '@/features/staff-alat/lib/staffAlatTypes'
 import {
@@ -24,12 +29,27 @@ import {
 } from '@/features/staff-alat/lib/staffAlatUtils'
 import {
     ArrowUpDown, Search, Plus, Download, Filter, Upload, Trash2, Edit2,
-    Image as ImageIcon, FileSpreadsheet, Package, Eye, X, RefreshCw,
+    Image as ImageIcon, FileSpreadsheet, Package, Eye, X, RefreshCw, Tags, Scale,
 } from 'lucide-react'
 import Image from 'next/image'
+import type { ApiDataResponse, ApiListResponse, KategoriAlatApi, UploadApiResponse } from '@/types/api'
 
 type SortField = 'nama' | 'kategori' | 'kondisi' | 'jumlah'
 type SortOrder = 'asc' | 'desc'
+
+/** Baris hasil RPC alat_stock_report() lewat GET /inventaris/stok-opname. */
+interface OpnameRow {
+    alat_id: string
+    nama: string
+    kategori: string
+    jumlah: number
+    hold_peminjaman: number
+    hold_penyewaan: number
+    tersedia_seharusnya: number
+    tersedia_tersimpan: number
+    selisih: number
+    is_enabled: boolean
+}
 
 const IMAGE_PRESETS: { key: string; url: string }[] = [
     { key: 'kamera', url: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=600&auto=format&fit=crop&q=80' },
@@ -51,17 +71,19 @@ interface AlatForm {
     gambar: string
     serial_number: string
     lokasi_penyimpanan: string
+    is_enabled: boolean
 }
 
 const emptyForm: AlatForm = {
     nama: '',
-    kategori: 'Fotografi',
+    kategori: '',
     kondisi: 'baik',
     jumlah: 1,
     keterangan: '',
     gambar: IMAGE_PRESETS[0].url,
     serial_number: '',
     lokasi_penyimpanan: '',
+    is_enabled: true,
 }
 
 export default function DataAlatTab() {
@@ -85,13 +107,31 @@ export default function DataAlatTab() {
 
     const [viewImage, setViewImage] = useState<{ src: string; name: string } | null>(null)
 
-    const { data: alatRes, isLoading: isLoadingAlat, fetchData: fetchAlat } = useApi('/inventaris?limit=100', { immediate: false })
-    const { data: kategoriRes, fetchData: fetchKategori } = useApi('/inventaris/kategori', { immediate: false })
-    const { data: sewaRes, isLoading: isLoadingSewa, fetchData: fetchSewa } = useApi('/staff-alat/sewa?limit=100', { immediate: false })
+    const [deleteTarget, setDeleteTarget] = useState<Alat | null>(null)
+    const [isDeleting, setIsDeleting] = useState(false)
+    const [isKategoriOpen, setIsKategoriOpen] = useState(false)
+    const [formError, setFormError] = useState<string | null>(null)
+
+    const { data: alatRes, isLoading: isLoadingAlat, fetchData: fetchAlat } = useApi<ApiListResponse<Parameters<typeof mapAlatFromApi>[0]>>('/inventaris?limit=100', { immediate: false })
+    const { data: kategoriRes, fetchData: fetchKategori } = useApi<ApiDataResponse<{ kategori: KategoriAlatApi[] }>>('/inventaris/kategori', { immediate: false })
+    const { data: sewaRes, isLoading: isLoadingSewa, fetchData: fetchSewa } = useApi<ApiListResponse<Parameters<typeof mapSewaFromApi>[0]>>('/staff-alat/sewa?limit=100', { immediate: false })
+    const { data: opnameRes, fetchData: fetchOpname } = useApi<ApiDataResponse<OpnameRow[]>>('/inventaris/stok-opname', { immediate: false })
 
     const alat: Alat[] = useMemo(() => (alatRes?.data || []).map(mapAlatFromApi), [alatRes])
-    const sewa: Sewa[] = useMemo(() => (sewaRes?.data || []).map((d: any) => ({ ...d, items: d.items || [] })), [sewaRes])
-    const categories: string[] = useMemo(() => kategoriRes?.data?.kategori || [], [kategoriRes])
+    const sewa: Sewa[] = useMemo(() => (sewaRes?.data || []).map(mapSewaFromApi), [sewaRes])
+    // Kamus kategori dikelola staff; hanya nama aktif yang boleh dipilih untuk alat baru.
+    const kategoriAll: KategoriAlat[] = useMemo(
+        () => (kategoriRes?.data?.kategori || []).map(mapKategoriFromApi),
+        [kategoriRes]
+    )
+    const categories: string[] = useMemo(
+        () => kategoriAll.filter((k) => k.is_enabled).map((k) => k.nama),
+        [kategoriAll]
+    )
+    const editingAlat: Alat | null = useMemo(
+        () => alat.find((a) => a.id === editingId) || null,
+        [alat, editingId]
+    )
 
     const isLoading = isLoadingAlat || isLoadingSewa
 
@@ -99,16 +139,25 @@ export default function DataAlatTab() {
         fetchAlat()
         fetchKategori()
         fetchSewa()
-    }, [fetchAlat, fetchKategori, fetchSewa])
+        fetchOpname()
+    }, [fetchAlat, fetchKategori, fetchSewa, fetchOpname])
 
     const handleRefresh = async () => {
         invalidateCache('/inventaris?limit=100')
         invalidateCache('/inventaris/kategori')
         invalidateCache('/staff-alat/sewa?limit=100')
+        invalidateCache('/inventaris/stok-opname')
         await fetchAlat()
         await fetchKategori()
         await fetchSewa()
+        await fetchOpname()
     }
+
+    // Hanya alat yang stok tersimpannya tidak sama dengan hitungan transaksi.
+    const stokDrift: OpnameRow[] = useMemo(
+        () => (opnameRes?.data || []).filter((r) => r.selisih !== 0),
+        [opnameRes]
+    )
 
     const handleSort = (field: SortField) => {
         if (sortField === field) {
@@ -143,13 +192,15 @@ export default function DataAlatTab() {
 
     const openAddForm = () => {
         setEditingId(null)
-        setForm({ ...emptyForm, kategori: categories[0] || 'Fotografi' })
+        setFormError(null)
+        setForm({ ...emptyForm, kategori: categories[0] || '' })
         setCustomImageBase64('')
         setIsFormOpen(true)
     }
 
     const openEditForm = (item: Alat) => {
         setEditingId(item.id)
+        setFormError(null)
         setForm({
             nama: item.nama,
             kategori: item.kategori,
@@ -159,6 +210,7 @@ export default function DataAlatTab() {
             gambar: item.gambar || '',
             serial_number: item.serial_number || '',
             lokasi_penyimpanan: item.lokasi_penyimpanan || '',
+            is_enabled: item.is_enabled,
         })
         const isPreset = IMAGE_PRESETS.some((p) => p.url === item.gambar)
         setCustomImageBase64(item.gambar && !isPreset ? (item.gambar as string) : '')
@@ -188,25 +240,28 @@ export default function DataAlatTab() {
         const file = new File([blob], `alat-upload.${ext}`, { type: blob.type || 'image/jpeg' })
         const formData = new FormData()
         formData.append('file', file)
-        const uploadRes = await apiFetch('/upload/alat-image', { method: 'POST', body: formData })
+        const uploadRes = await apiFetch<UploadApiResponse>('/upload/alat-image', { method: 'POST', body: formData })
         return uploadRes?.data?.url || base64OrUrl
     }
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!form.nama.trim()) return
+        if (!form.nama.trim()) { setFormError('Nama alat wajib diisi'); return }
+        if (!form.kategori.trim()) { setFormError('Kategori wajib dipilih dari kamus kategori'); return }
         setSubmitting(true)
+        setFormError(null)
         try {
             const gambarUrl = form.gambar ? await uploadImage(form.gambar) : null
             const payload = mapAlatToApi({
                 nama: form.nama,
-                kategori: form.kategori,
+                kategori: form.kategori.trim(),
                 kondisi: form.kondisi,
                 jumlah: form.jumlah,
                 keterangan: form.keterangan,
                 gambar: gambarUrl,
                 serial_number: form.serial_number,
                 lokasi_penyimpanan: form.lokasi_penyimpanan,
+                is_enabled: form.is_enabled,
             })
             if (editingId) {
                 await apiFetch(`/inventaris/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) })
@@ -216,30 +271,38 @@ export default function DataAlatTab() {
             setIsFormOpen(false)
             await handleRefresh()
         } catch (err: unknown) {
-            alert(getErrorMessage(err, 'Gagal menyimpan alat'))
+            setFormError(getErrorMessage(err, 'Gagal menyimpan alat'))
         } finally {
             setSubmitting(false)
         }
     }
 
-    const handleDelete = async (item: Alat) => {
-        if (!confirm(`Apakah Anda yakin ingin menghapus "${item.nama}"?`)) return
+    const confirmDelete = async () => {
+        if (!deleteTarget) return
+        setIsDeleting(true)
         try {
-            await apiFetch(`/inventaris/${item.id}`, { method: 'DELETE' })
+            await apiFetch(`/inventaris/${deleteTarget.id}`, { method: 'DELETE' })
+            setDeleteTarget(null)
             await handleRefresh()
         } catch (err: unknown) {
             alert(getErrorMessage(err, 'Gagal menghapus alat'))
+        } finally {
+            setIsDeleting(false)
         }
     }
 
     const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
         if (!file) return
+        if (categories.length === 0) {
+            setIsKategoriOpen(true)
+            return
+        }
         setImportFileName(file.name)
         setIsParsing(true)
         try {
             const { parseAlatFile } = await import('@/features/staff-alat/lib/excelService')
-            const items = await parseAlatFile(file, categories[0] || 'Fotografi')
+            const items = await parseAlatFile(file, categories[0])
             if (items.length === 0) {
                 alert('Tidak dapat menemukan data alat dari file yang diunggah.')
             } else {
@@ -248,7 +311,7 @@ export default function DataAlatTab() {
             }
         } catch (err) {
             console.error('Gagal membaca file:', err)
-            alert('Terjadi kesalahan saat memproses file. Pastikan format file sesuai (.xlsx, .docx, .csv).')
+            alert(`Terjadi kesalahan saat memproses file: ${getErrorMessage(err, 'Format tidak valid')}. Gunakan .xlsx, .csv, atau .docx.`)
         } finally {
             setIsParsing(false)
             e.target.value = ''
@@ -293,12 +356,12 @@ export default function DataAlatTab() {
         rusak_ringan: 'bg-amber-100 text-amber-700 border-amber-200',
         rusak_berat: 'bg-rose-100 text-rose-700 border-rose-200',
         maintenance: 'bg-yellow-100 text-yellow-700 border-yellow-200',
-        hilang: 'bg-sky-100 text-sky-700 border-sky-200',
+        hilang: 'bg-brand-100 text-brand-700 border-brand-200',
     }
 
     const statusStyles: Record<string, string> = {
         'Tersedia': 'bg-emerald-100 text-emerald-700 border-emerald-200',
-        'Disewa': 'bg-blue-100 text-blue-700 border-blue-200',
+        'Disewa': 'bg-brand-100 text-brand-700 border-brand-200',
         'Dipakai': 'bg-purple-100 text-purple-700 border-purple-200',
         'Diperbaiki': 'bg-amber-100 text-amber-700 border-amber-200',
         'Tidak Ada/Rusak': 'bg-rose-100 text-rose-700 border-rose-200',
@@ -322,23 +385,26 @@ export default function DataAlatTab() {
                         type="file"
                         ref={importInputRef}
                         onChange={handleImportFile}
-                        accept=".xlsx, .xls, .csv, .docx, .doc"
+                        accept=".xlsx, .csv, .docx, .doc"
                         className="hidden"
                     />
                     <Button
                         variant="outline"
                         onClick={() => importInputRef.current?.click()}
                         disabled={isParsing}
-                        tooltip="Impor data dari file Word (.docx) atau Excel (.xlsx/.xls/.csv)"
+                        tooltip="Impor data dari file Word (.docx) atau Excel (.xlsx/.csv)"
                     >
                         {isParsing ? <RefreshCw size={16} className="animate-spin" /> : <Upload size={16} className="text-emerald-500" />}
                         {isParsing ? 'Memproses File...' : 'Impor Data (Word/Excel)'}
                     </Button>
                     <Button variant="outline" onClick={async () => {
                         const { downloadAlatExcel } = await import('@/features/staff-alat/lib/excelService')
-                        downloadAlatExcel(filteredAlat)
+                        await downloadAlatExcel(filteredAlat)
                     }} tooltip="Ekspor data alat ke Excel">
                         <Download size={16} className="text-emerald-500" /> Ekspor Excel
+                    </Button>
+                    <Button variant="outline" onClick={() => setIsKategoriOpen(true)} tooltip="Kelola kamus kategori alat">
+                        <Tags size={16} className="text-brand-500" /> Kategori ({categories.length})
                     </Button>
                     <Button onClick={openAddForm} className="bg-slate-900 text-white hover:bg-slate-800 rounded-xl">
                         <Plus size={16} /> Tambah Alat
@@ -350,13 +416,13 @@ export default function DataAlatTab() {
             <Card className="p-4 rounded-2xl">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="relative">
-                        <Search size={16} className="absolute left-3 top-3 text-slate-400" />
+                        <Search size={16} className="absolute left-3 top-3.5 sm:top-3 text-slate-400" />
                         <input
                             type="text"
                             placeholder="Cari nama alat atau keterangan..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-9 pr-3 h-10 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                            className="w-full pl-9 pr-3 h-11 sm:h-10 text-[16px] sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500"
                         />
                     </div>
                     <div className="flex items-center gap-2">
@@ -380,6 +446,56 @@ export default function DataAlatTab() {
                 </div>
             </Card>
 
+            {/* Selisih stok: hanya muncul kalau ada alat yang angkanya tidak cocok */}
+            {stokDrift.length > 0 && (
+                <Card className="p-4 rounded-2xl border border-amber-200 bg-amber-50/70">
+                    <div className="flex items-start gap-3">
+                        <Scale size={18} className="text-amber-600 shrink-0 mt-0.5" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-bold text-amber-800">
+                                Selisih stok — {stokDrift.length} alat
+                            </p>
+                            <p className="text-xs text-amber-700 mt-0.5">
+                                Stok siap di data alat tidak sama dengan unit yang masih tertahan peminjaman/penyewaan.
+                                Perbaiki dengan menyesuaikan jumlah atau menonaktifkan alat yang rusak/hilang, lalu muat ulang.
+                            </p>
+                            <div className="overflow-x-auto w-full mt-3">
+                                <table className="text-left border-collapse min-w-[560px]">
+                                    <thead>
+                                        <tr className="text-xs font-black uppercase tracking-wider text-amber-700">
+                                            <th className="py-1.5 pr-4">Nama Alat</th>
+                                            <th className="py-1.5 pr-4">Pinjam</th>
+                                            <th className="py-1.5 pr-4">Sewa</th>
+                                            <th className="py-1.5 pr-4">Seharusnya</th>
+                                            <th className="py-1.5 pr-4">Tersimpan</th>
+                                            <th className="py-1.5">Selisih</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-amber-100 text-sm">
+                                        {stokDrift.map((r) => (
+                                            <tr key={r.alat_id}>
+                                                <td className="py-1.5 pr-4 max-w-[220px]">
+                                                    <div className="truncate font-semibold text-slate-900" title={r.nama}>{r.nama}</div>
+                                                </td>
+                                                <td className="py-1.5 pr-4 font-mono text-xs text-slate-600">{r.hold_peminjaman}</td>
+                                                <td className="py-1.5 pr-4 font-mono text-xs text-slate-600">{r.hold_penyewaan}</td>
+                                                <td className="py-1.5 pr-4 font-mono text-xs text-slate-600">{r.tersedia_seharusnya}</td>
+                                                <td className="py-1.5 pr-4 font-mono text-xs text-slate-600">{r.tersedia_tersimpan}</td>
+                                                <td className="py-1.5">
+                                                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-white text-rose-600 border border-rose-200">
+                                                        {r.selisih > 0 ? `+${r.selisih}` : r.selisih}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </Card>
+            )}
+
             {/* Table */}
             <Card className="overflow-hidden rounded-2xl">
                 <div className="overflow-x-auto w-full">
@@ -398,9 +514,9 @@ export default function DataAlatTab() {
                                 </th>
                                 <th className="p-4">Status</th>
                                 <th onClick={() => handleSort('jumlah')} className="p-4 cursor-pointer hover:bg-slate-100">
-                                    <span className="inline-flex items-center gap-1">Stok <ArrowUpDown size={12} /></span>
+                                    <span className="inline-flex items-center gap-1">Stok Siap/Total <ArrowUpDown size={12} /></span>
                                 </th>
-                                <th className="p-4">Sedang Disewa</th>
+                                <th className="p-4">Ditahan Sewa</th>
                                 <th className="p-4">Keterangan</th>
                                 <th className="p-4 text-center">Aksi</th>
                             </tr>
@@ -415,7 +531,7 @@ export default function DataAlatTab() {
                                     const rentedCount = calculateRentedCountForTool(item, sewa)
                                     const status = getToolStatus(item, rentedCount, sewa)
                                     return (
-                                        <tr key={item.id} className="hover:bg-blue-50/30 transition-colors">
+                                        <tr key={item.id} className="hover:bg-brand-50/30 transition-colors">
                                             <td className="p-4">
                                                 {item.gambar ? (
                                                     <div className="relative group w-12 h-12 rounded-lg overflow-hidden border border-slate-200 shrink-0">
@@ -439,7 +555,12 @@ export default function DataAlatTab() {
                                                     </div>
                                                 )}
                                             </td>
-                                            <td className="p-4 font-semibold text-slate-900 max-w-[220px] truncate" title={item.nama}>{item.nama}</td>
+                                            <td className="p-4 max-w-[220px]">
+                                                <div className="truncate font-semibold text-slate-900" title={item.nama}>{item.nama}</div>
+                                                {!item.is_enabled && (
+                                                    <span className="mt-1 inline-block text-xs sm:text-[10px] font-black uppercase tracking-wider text-rose-600">Nonaktif</span>
+                                                )}
+                                            </td>
                                             <td className="p-4">
                                                 <span className="text-xs bg-white text-slate-600 px-2.5 py-1 rounded-md border border-slate-200">{item.kategori}</span>
                                             </td>
@@ -452,10 +573,12 @@ export default function DataAlatTab() {
                                                 <span className={`text-xs px-2.5 py-1 rounded-full font-bold border ${statusStyles[status] || 'bg-slate-100 text-slate-600'}`}>{status}</span>
                                             </td>
                                             <td className="p-4">
-                                                <span className="font-mono text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md">{item.jumlah || 1}</span>
+                                                <span className={`font-mono text-xs font-bold px-2.5 py-1 rounded-md ${item.jumlah_tersedia > 0 ? 'bg-slate-100 text-slate-700' : 'bg-rose-50 text-rose-600'}`}>
+                                                    {item.jumlah_tersedia}/{item.jumlah || 1}
+                                                </span>
                                             </td>
                                             <td className="p-4">
-                                                <span className={`font-mono text-xs font-bold px-2.5 py-1 rounded-md ${rentedCount > 0 ? 'bg-blue-100 text-blue-700' : 'bg-slate-50 text-slate-400'}`}>
+                                                <span className={`font-mono text-xs font-bold px-2.5 py-1 rounded-md ${rentedCount > 0 ? 'bg-brand-100 text-brand-700' : 'bg-slate-50 text-slate-400'}`}>
                                                     {rentedCount} unit
                                                 </span>
                                             </td>
@@ -464,10 +587,10 @@ export default function DataAlatTab() {
                                             </td>
                                             <td className="p-4 text-center">
                                                 <div className="flex items-center justify-center gap-1.5">
-                                                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-lg text-blue-600 hover:bg-blue-50" tooltip="Edit Alat" onClick={() => openEditForm(item)}>
+                                                    <Button variant="ghost" size="sm" className="h-11 w-11 p-0 rounded-lg sm:h-8 sm:w-8 text-brand-600 hover:bg-brand-50" tooltip="Edit Alat" onClick={() => openEditForm(item)}>
                                                         <Edit2 size={14} />
                                                     </Button>
-                                                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-lg text-rose-500 hover:bg-rose-50" tooltip="Hapus" onClick={() => handleDelete(item)}>
+                                                    <Button variant="ghost" size="sm" className="h-11 w-11 p-0 rounded-lg sm:h-8 sm:w-8 text-rose-500 hover:bg-rose-50" tooltip="Hapus" onClick={() => setDeleteTarget(item)}>
                                                         <Trash2 size={14} />
                                                     </Button>
                                                 </div>
@@ -490,21 +613,33 @@ export default function DataAlatTab() {
                 size="lg"
             >
                 <form onSubmit={handleSubmit} className="space-y-5 py-2">
+                    {formError && (
+                        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+                            {formError}
+                        </div>
+                    )}
                     <Input label="Nama Alat" required placeholder="Contoh: Kamera Sony ILCE-6400" value={form.nama} onChange={(e) => setForm({ ...form, nama: e.target.value })} />
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1.5">Kategori</label>
+                            <label htmlFor="alat-kategori" className="block text-sm font-medium text-slate-700 mb-1.5">Kategori</label>
                             <input
+                                id="alat-kategori"
                                 type="text"
                                 list="kategori-list"
                                 value={form.kategori}
                                 onChange={(e) => setForm({ ...form, kategori: e.target.value })}
-                                className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                                className="flex h-11 sm:h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-[16px] sm:text-sm"
                                 placeholder="Ketik atau pilih kategori"
                             />
                             <datalist id="kategori-list">
                                 {categories.map((c) => <option key={c} value={c} />)}
                             </datalist>
+                            <p className="mt-1.5 text-xs text-slate-500">
+                                Hanya kategori dari kamus yang bisa disimpan.{' '}
+                                <button type="button" className="font-semibold text-brand-600 underline-offset-2 hover:underline" onClick={() => setIsKategoriOpen(true)}>
+                                    Kelola kategori
+                                </button>
+                            </p>
                         </div>
                         <Select
                             label="Kondisi"
@@ -518,6 +653,24 @@ export default function DataAlatTab() {
                         <Input label="Serial Number" placeholder="Contoh: SN-8374829" value={form.serial_number} onChange={(e) => setForm({ ...form, serial_number: e.target.value })} />
                         <Input label="Lokasi Penyimpanan" placeholder="Contoh: Gudang 1, Rak A" value={form.lokasi_penyimpanan} onChange={(e) => setForm({ ...form, lokasi_penyimpanan: e.target.value })} />
                     </div>
+                    <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
+                        <span>
+                            <span className="block text-sm font-semibold text-slate-800">Alat Aktif</span>
+                            <span className="block text-xs text-slate-500">Nonaktifkan agar alat tidak muncul di katalog peminjaman santri.</span>
+                        </span>
+                        <input
+                            type="checkbox"
+                            checked={form.is_enabled}
+                            onChange={(e) => setForm({ ...form, is_enabled: e.target.checked })}
+                            className="h-5 w-5 shrink-0 accent-brand-600"
+                        />
+                    </label>
+                    {editingAlat && (
+                        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs sm:text-sm text-slate-600">
+                            Unit siap diambil: <strong className="font-mono">{editingAlat.jumlah_tersedia}</strong> dari {editingAlat.jumlah || 1}.
+                            Jumlah tidak bisa diturunkan di bawah unit yang sedang ditahan peminjaman atau sewa.
+                        </div>
+                    )}
                     <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1.5">Keterangan Alat</label>
                         <textarea
@@ -525,7 +678,7 @@ export default function DataAlatTab() {
                             placeholder="Contoh: No Seri 8374829, kelengkapan tas, charger, baterai cadangan..."
                             value={form.keterangan}
                             onChange={(e) => setForm({ ...form, keterangan: e.target.value })}
-                            className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 resize-none"
+                            className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 resize-none"
                         />
                     </div>
 
@@ -539,7 +692,7 @@ export default function DataAlatTab() {
                                     key={preset.key}
                                     onClick={() => { setForm({ ...form, gambar: preset.url }); setCustomImageBase64('') }}
                                     className={`relative w-12 h-12 rounded-lg overflow-hidden border shrink-0 transition-all ${
-                                        form.gambar === preset.url && !customImageBase64 ? 'border-blue-500 ring-2 ring-blue-500/30' : 'border-slate-200 opacity-70 hover:opacity-100'
+                                        form.gambar === preset.url && !customImageBase64 ? 'border-brand-500 ring-2 ring-brand-500/30' : 'border-slate-200 opacity-70 hover:opacity-100'
                                     }`}
                                 >
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -604,12 +757,12 @@ export default function DataAlatTab() {
                             <FileSpreadsheet size={20} className="text-emerald-500" />
                             <div>
                                 <p className="text-xs font-bold text-emerald-900">Sumber File: {importFileName}</p>
-                                <p className="text-[11px] text-emerald-700">Terdeteksi <strong>{parsedImportItems.length} alat</strong> siap dimasukkan.</p>
+                                <p className="text-xs sm:text-[11px] text-emerald-700">Terdeteksi <strong>{parsedImportItems.length} alat</strong> siap dimasukkan.</p>
                             </div>
                         </div>
                     </div>
-                    <div className="border border-slate-200 rounded-xl overflow-hidden max-h-[350px] overflow-y-auto">
-                        <table className="w-full text-left border-collapse text-xs">
+                    <div className="border border-slate-200 rounded-xl overflow-x-auto max-h-[350px] overflow-y-auto">
+                        <table className="w-full min-w-[640px] text-left border-collapse text-xs">
                             <thead>
                                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-black uppercase tracking-wider">
                                     <th className="p-3">#</th>
@@ -633,18 +786,19 @@ export default function DataAlatTab() {
                                                     const val = e.target.value
                                                     setParsedImportItems((prev) => prev.map((it, i) => i === idx ? { ...it, nama: val } : it))
                                                 }}
-                                                className="w-full bg-transparent border-b border-slate-200 focus:border-blue-400 focus:outline-none text-xs font-semibold"
+                                                className="w-full bg-transparent border-b border-slate-200 focus:border-brand-400 focus:outline-none text-xs font-semibold"
                                             />
                                         </td>
                                         <td className="p-3">
                                             <input
                                                 type="text"
+                                                list="kategori-import-list"
                                                 value={item.kategori}
                                                 onChange={(e) => {
                                                     const val = e.target.value
                                                     setParsedImportItems((prev) => prev.map((it, i) => i === idx ? { ...it, kategori: val } : it))
                                                 }}
-                                                className="w-full bg-transparent border-b border-slate-200 focus:border-blue-400 focus:outline-none text-xs text-blue-600"
+                                                className="w-full bg-transparent border-b border-slate-200 focus:border-brand-400 focus:outline-none text-xs text-brand-600"
                                             />
                                         </td>
                                         <td className="p-3">
@@ -670,7 +824,7 @@ export default function DataAlatTab() {
                                                     const val = Math.max(1, parseInt(e.target.value) || 1)
                                                     setParsedImportItems((prev) => prev.map((it, i) => i === idx ? { ...it, jumlah: val } : it))
                                                 }}
-                                                className="bg-transparent border-b border-slate-200 focus:border-blue-400 focus:outline-none w-12 text-center font-mono text-emerald-600"
+                                                className="bg-transparent border-b border-slate-200 focus:border-brand-400 focus:outline-none w-12 text-center font-mono text-emerald-600"
                                             />
                                         </td>
                                         <td className="p-3">
@@ -681,14 +835,14 @@ export default function DataAlatTab() {
                                                     const val = e.target.value
                                                     setParsedImportItems((prev) => prev.map((it, i) => i === idx ? { ...it, keterangan: val } : it))
                                                 }}
-                                                className="w-full bg-transparent border-b border-slate-200 focus:border-blue-400 focus:outline-none text-xs text-slate-600"
+                                                className="w-full bg-transparent border-b border-slate-200 focus:border-brand-400 focus:outline-none text-xs text-slate-600"
                                             />
                                         </td>
                                         <td className="p-3 text-center">
                                             <button
                                                 type="button"
                                                 onClick={() => setParsedImportItems((prev) => prev.filter((_, i) => i !== idx))}
-                                                className="p-1 rounded text-rose-500 hover:bg-rose-50"
+                                                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1 rounded text-rose-500 hover:bg-rose-50"
                                             >
                                                 <Trash2 size={14} />
                                             </button>
@@ -698,8 +852,11 @@ export default function DataAlatTab() {
                             </tbody>
                         </table>
                     </div>
+                    <datalist id="kategori-import-list">
+                        {categories.map((c) => <option key={c} value={c} />)}
+                    </datalist>
                     <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                        <span className="text-xs text-slate-500">Tips: Anda dapat mengedit data sebelum mengimpor.</span>
+                        <span className="text-xs text-slate-500">Tips: kategori harus ada di kamus, selain itu baris akan gagal.</span>
                         <div className="flex gap-2">
                             <Button variant="outline" onClick={() => setIsImportOpen(false)}>Batal</Button>
                             <Button onClick={handleConfirmImport} isLoading={submitting} className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">
@@ -722,6 +879,24 @@ export default function DataAlatTab() {
                     </div>
                 </div>
             )}
+
+            <ConfirmDialog
+                isOpen={!!deleteTarget}
+                title={`Hapus "${deleteTarget?.nama ?? ''}"?`}
+                description="Alat yang masih punya pengajuan aktif tidak bisa dihapus; kalau ada riwayat peminjaman atau sewa, data akan diarsipkan supaya riwayat tetap terbaca."
+                confirmLabel="Hapus Alat"
+                tone="danger"
+                isLoading={isDeleting}
+                onConfirm={confirmDelete}
+                onClose={() => setDeleteTarget(null)}
+            />
+
+            <KategoriAlatModal
+                isOpen={isKategoriOpen}
+                onClose={() => setIsKategoriOpen(false)}
+                kategori={kategoriAll}
+                onChanged={handleRefresh}
+            />
         </div>
     )
 }

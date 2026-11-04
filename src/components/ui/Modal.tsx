@@ -20,6 +20,10 @@ const sizes = {
     xl: 'max-w-4xl',
 }
 
+// Modal bisa bertumpuk (form alat + kelola kategori), jadi scroll-lock dan Esc harus mengikuti
+// urutan paling atas supaya menutup satu dialog tidak melepas lock atau menutup semua dialog.
+const modalStack: symbol[] = []
+
 export function Modal({
     isOpen,
     onClose,
@@ -29,22 +33,24 @@ export function Modal({
     footer,
     size = 'md'
 }: ModalProps) {
-    // Handle Esc key to close
+    const stackId = React.useMemo(() => Symbol('modal'), [])
+
     useEffect(() => {
+        if (!isOpen) return
+        modalStack.push(stackId)
+        document.body.style.overflow = 'hidden'
         const handleEsc = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose()
+            if (e.key === 'Escape' && modalStack[modalStack.length - 1] === stackId) onClose()
         }
-        if (isOpen) {
-            document.addEventListener('keydown', handleEsc)
-            // Prevent scrolling on body when modal is open
-            document.body.style.overflow = 'hidden'
-        }
+        document.addEventListener('keydown', handleEsc)
         return () => {
             document.removeEventListener('keydown', handleEsc)
-            document.body.style.overflow = 'unset'
+            const index = modalStack.lastIndexOf(stackId)
+            if (index >= 0) modalStack.splice(index, 1)
+            if (modalStack.length === 0) document.body.style.overflow = ''
         }
-    }, [isOpen, onClose])
-
+    }, [isOpen, onClose, stackId])
+    
     if (!isOpen) return null
 
     return createPortal(
@@ -61,27 +67,28 @@ export function Modal({
                 flex flex-col animate-in zoom-in-95 duration-300 overflow-hidden
             `}>
                 {/* Header */}
-                <div className="p-6 border-b border-slate-100 flex items-start justify-between">
+                <div className="p-4 border-b border-slate-100 flex items-start justify-between sm:p-6">
                     <div className="space-y-1">
                         <h3 className="text-xl font-bold text-slate-900">{title}</h3>
                         {description && <p className="text-sm text-slate-500">{description}</p>}
                     </div>
                     <button
                         onClick={onClose}
-                        className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-colors"
+                        aria-label="Tutup"
+                        className="flex min-h-[44px] min-w-[44px] items-center justify-center p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-colors -mr-2"
                     >
                         <X size={20} />
                     </button>
                 </div>
 
                 {/* Body */}
-                <div className="p-6 overflow-y-auto max-h-[70vh]">
+                <div className="overflow-y-auto p-4 max-h-[70vh] sm:p-6">
                     {children}
                 </div>
 
                 {/* Footer */}
                 {footer && (
-                    <div className="p-6 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end gap-3">
+                    <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end gap-3 sm:p-6">
                         {footer}
                     </div>
                 )}

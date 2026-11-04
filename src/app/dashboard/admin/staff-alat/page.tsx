@@ -30,7 +30,7 @@ function getInitialTab(): TabKey {
 
 export default function StaffAlatPage() {
     const router = useRouter()
-    const { hasAnyPermission } = useAuthStore()
+    const { user, hasAnyPermission } = useAuthStore()
     const [tab, setTab] = useState<TabKey>(getInitialTab)
 
     const allowed = hasAnyPermission('staf_alat')
@@ -42,6 +42,17 @@ export default function StaffAlatPage() {
         window.history.replaceState(null, '', url.toString())
     }
 
+    // Store belum ter-hydrasi saat render pertama: tanpa gerbang ini staf/ admin
+    // yang berhak justru melihat "Akses Ditolak" sedetik sebelum kontennya muncul.
+    if (!user) {
+        return (
+            <div className="space-y-6" aria-busy="true">
+                <div className="h-28 rounded-[40px] bg-slate-100 animate-pulse"></div>
+                <div className="h-64 rounded-[40px] bg-slate-100 animate-pulse"></div>
+            </div>
+        )
+    }
+
     if (!allowed) {
         return (
             <div className="flex flex-col items-center justify-center h-[70vh] text-center space-y-4">
@@ -50,7 +61,7 @@ export default function StaffAlatPage() {
                 </div>
                 <h2 className="text-2xl font-black text-slate-800">Akses Ditolak</h2>
                 <p className="text-slate-500 max-w-sm">Mohon maaf, halaman ini hanya dapat diakses oleh Staf Alat (Mediatech) atau Admin.</p>
-                <Link href="/dashboard" prefetch={true} className="rounded-xl px-8 bg-slate-800 text-white">
+                <Link href="/dashboard" prefetch={true} className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center rounded-xl px-8 bg-slate-800 text-white">
                     Kembali ke Dashboard
                 </Link>
             </div>
@@ -76,7 +87,7 @@ export default function StaffAlatPage() {
                     <button
                         key={key}
                         onClick={() => switchTab(key)}
-                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                        className={`inline-flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
                             tab === key
                                 ? 'bg-slate-900 text-white shadow-lg'
                                 : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-50 hover:text-slate-800'

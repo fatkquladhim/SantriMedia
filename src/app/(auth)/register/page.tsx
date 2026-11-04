@@ -3,237 +3,330 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import Image from 'next/image'
+import { apiFetch } from '@/lib/api'
 import { createClient } from '@/lib/supabase/client'
-import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { AlertCircle, CheckCircle2 } from 'lucide-react'
+import {
+    AuthShell,
+    BrandHero,
+    BrandShowcase,
+    FormPanel,
+    FormDivider,
+} from '@/components/brand/BrandCanvas'
+import { AlertCircle, Check, Loader2, MailCheck } from 'lucide-react'
+
+const fieldCls =
+    'min-h-[44px] rounded-xl border-slate-200 bg-[#F4F7F6] px-4 py-2.5 text-xs shadow-none transition duration-150 placeholder:text-slate-400 focus-visible:border-brand-500 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-brand-500/15 sm:min-h-[48px] sm:rounded-2xl sm:py-3 sm:text-sm'
+
+const labelCls = 'mb-1.5 block text-xs font-semibold text-slate-700'
+
+const submitCls =
+    'flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 via-brand-500 to-brand-400 px-6 py-3 text-xs font-bold tracking-wide text-white shadow-md shadow-brand-500/30 transition-all duration-200 hover:from-brand-700 hover:to-brand-600 hover:shadow-lg hover:shadow-brand-500/40 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px] sm:rounded-2xl sm:py-3.5 sm:text-sm'
+
+const circleCls =
+    'relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm transition hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:h-12 sm:w-12 before:absolute before:-inset-0.5 before:content-[\'\']'
+
+const HERO_PILLS = ['Cyber', 'Desain', 'Foto', 'Video', 'Audio']
+
+const STEPS = [
+    'Buka email verifikasi yang baru kami kirim, lalu klik tautannya.',
+    'Akun Anda masuk antrean persetujuan admin. Anda sudah bisa login, tetapi belum masuk aplikasi.',
+    'Setelah disetujui, NIS dibuat otomatis dan tampil di halaman profil.',
+]
 
 export default function RegisterPage() {
-    const [fullName, setFullName] = useState('')
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
+    const [confirmPassword, setConfirmPassword] = useState('')
+    const [showPassword, setShowPassword] = useState(false)
     const [isLoading, setIsLoading] = useState(false)
+    const [googleLoading, setGoogleLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
-    const [success, setSuccess] = useState(false)
+    const [done, setDone] = useState(false)
 
     const router = useRouter()
 
-    const handleRegister = async (e: React.FormEvent) => {
+    const validate = (): string | null => {
+        if (!email.trim()) return 'Email wajib diisi.'
+        if (!/^\S+@\S+\.\S+$/.test(email.trim())) return 'Format email tidak valid.'
+        if (password.length < 8) return 'Kata sandi minimal 8 karakter.'
+        if (password !== confirmPassword) return 'Konfirmasi kata sandi tidak sama.'
+        return null
+    }
+
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        setIsLoading(true)
         setError(null)
 
-        const supabase = createClient()
-        const { error: authError } = await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-                data: {
-                    full_name: fullName,
-                },
-                emailRedirectTo: `${window.location.origin}/auth/callback`,
-            }
-        })
-
-        if (authError) {
-            setError(authError.message)
-            setIsLoading(false)
+        const invalid = validate()
+        if (invalid) {
+            setError(invalid)
             return
         }
 
-        setSuccess(true)
-        setIsLoading(false)
+        setIsLoading(true)
+        try {
+            await apiFetch('/auth/register', {
+                method: 'POST',
+                body: JSON.stringify({ email: email.trim(), password }),
+            })
+            setDone(true)
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Pendaftaran gagal. Coba lagi sebentar.')
+        } finally {
+            setIsLoading(false)
+        }
     }
 
-    // Success State View
-    if (success) {
-        return (
-            <div className="flex min-h-screen bg-[#F0FDF4] dark:bg-[#064E3B] overflow-hidden">
-                {/* Left Side Visual (Condensed) */}
-                <div className="hidden lg:flex lg:w-1/3 relative items-center justify-center p-12">
-                    <div className="absolute inset-0 bg-gradient-to-br from-blue-100/50 to-sky-100/50 dark:from-blue-900/50 dark:to-sky-900/50" />
-                    <div className="relative z-10 w-full max-w-sm aspect-square">
-                        <Image
-                            src="/illustration.png"
-                            alt="Success Illustration"
-                            fill
-                            className="object-contain drop-shadow-2xl animate-float"
-                            priority
-                        />
-                    </div>
-                </div>
+    const handleGoogleSignup = async () => {
+        setError(null)
+        setGoogleLoading(true)
+        try {
+            const supabase = createClient()
+            const { error: oauthError } = await supabase.auth.signInWithOAuth({
+                provider: 'google',
+                options: { redirectTo: `${window.location.origin}/auth/callback` },
+            })
+            if (oauthError) setError(oauthError.message)
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Gagal menghubungi Google.')
+        } finally {
+            setGoogleLoading(false)
+        }
+    }
 
-                {/* Right Side - Success Content */}
-                <div className="flex flex-1 items-center justify-center p-6 relative z-10">
-                    <div className="w-full max-w-md glass-panel dark:bg-black/30 bg-white/70 p-10 rounded-3xl shadow-xl text-center flex flex-col items-center">
-                        <div className="w-20 h-20 bg-blue-100 dark:bg-blue-900/50 rounded-full flex items-center justify-center mb-6 text-blue-600 shadow-lg shadow-blue-200/50">
-                            <CheckCircle2 size={40} strokeWidth={2} />
+    const heroFooter = (
+        <>
+            <a href="#daftar" className="transition-colors duration-150 hover:text-brand-100">
+                DAFTAR SEKARANG
+            </a>
+            <span className="font-normal opacity-60">|</span>
+            <a href="#pelajari" className="transition-colors duration-150 hover:text-brand-100">
+                PELAJARI LEBIH LANJUT
+            </a>
+        </>
+    )
+
+    if (done) {
+        return (
+            <AuthShell>
+                <BrandHero eyebrow="WELCOME TO" footer={heroFooter}>
+                    <BrandShowcase
+                        id="pelajari"
+                        title="Santri Media"
+                        tagline="Portal ekosistem digital santri kreatif dan inovatif. Wadah kolaborasi teknologi & multimedia."
+                        pills={HERO_PILLS}
+                    />
+                </BrandHero>
+
+                <FormPanel>
+                    <div className="flex flex-col items-center text-center">
+                        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100 sm:mb-5 sm:h-16 sm:w-16">
+                            <MailCheck size={30} strokeWidth={2} />
                         </div>
-                        <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-3">
-                            Registrasi Berhasil
+                        <h2 className="text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-3xl">
+                            Langkah berikutnya
                         </h2>
-                        <p className="text-slate-500 dark:text-slate-400 mb-8">
-                            Kami telah mengirim link verifikasi ke <br />
-                            <span className="font-semibold text-slate-700 dark:text-slate-200">{email}</span>.
-                            <br />Silakan periksa inbox Anda.
+                        <p className="mt-1.5 text-xs font-normal text-slate-500 sm:mt-2 sm:text-sm">
+                            Pendaftaran terkirim. Selesaikan tiga langkah berikut sebelum masuk aplikasi.
                         </p>
-                        <Button
+                    </div>
+
+                    <ol className="mt-4 space-y-2 sm:mt-8 sm:space-y-4">
+                        {STEPS.map((step, i) => (
+                            <li key={step} className="flex gap-3 rounded-xl border border-brand-100 bg-brand-50/60 p-3 sm:gap-4 sm:rounded-2xl sm:p-4">
+                                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-extrabold text-white sm:h-7 sm:w-7">
+                                    {i + 1}
+                                </span>
+                                <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
+                                    {i === 0 ? (
+                                        <>
+                                            Buka email <strong className="font-semibold text-slate-900">{email}</strong> dan klik tautan verifikasinya.
+                                        </>
+                                    ) : (
+                                        step
+                                    )}
+                                </p>
+                            </li>
+                        ))}
+                    </ol>
+
+                    <div className="mt-4 sm:mt-6">
+                        <button
+                            type="button"
                             onClick={() => router.push('/login')}
-                            className="w-full h-12 text-base font-medium rounded-xl bg-blue-500 hover:bg-blue-600 text-white shadow-lg shadow-blue-500/25 transition-all active:scale-[0.98]"
+                            className={submitCls}
                         >
                             Kembali ke Login
-                        </Button>
+                        </button>
                     </div>
-                </div>
-            </div>
+                </FormPanel>
+            </AuthShell>
         )
     }
 
-    // Main Registration View
     return (
-        <div className="flex min-h-screen bg-[#F0FDF4] dark:bg-[#064E3B] overflow-hidden">
-            {/* CSS for animations */}
-            <style jsx global>{`
-                @keyframes blob {
-                    0% { transform: translate(0px, 0px) scale(1); }
-                    33% { transform: translate(30px, -50px) scale(1.1); }
-                    66% { transform: translate(-20px, 20px) scale(0.9); }
-                    100% { transform: translate(0px, 0px) scale(1); }
-                }
-                @keyframes float {
-                    0%, 100% { transform: translateY(0px); }
-                    50% { transform: translateY(-20px); }
-                }
-                .animate-blob { animation: blob 7s infinite; }
-                .animation-delay-2000 { animation-delay: 2s; }
-                .animation-delay-4000 { animation-delay: 4s; }
-                .animate-float { animation: float 6s ease-in-out infinite; }
-            `}</style>
+        <AuthShell>
+            <BrandHero eyebrow="WELCOME TO" footer={heroFooter}>
+                <BrandShowcase
+                    id="pelajari"
+                    title="Santri Media"
+                    tagline="Portal ekosistem digital santri kreatif dan inovatif. Wadah kolaborasi teknologi & multimedia."
+                    pills={HERO_PILLS}
+                />
+            </BrandHero>
 
-            {/* Left Column - Visual/Illustration */}
-            <div className="hidden lg:flex lg:w-1/2 relative items-center justify-center p-12">
-                <div className="absolute inset-0 bg-gradient-to-br from-blue-100/50 to-sky-100/50 dark:from-blue-900/50 dark:to-sky-900/50" />
-
-                {/* Decorative floating shapes */}
-                <div className="absolute top-20 left-20 w-32 h-32 bg-blue-300 rounded-full mix-blend-multiply filter blur-2xl opacity-50 animate-blob" />
-                <div className="absolute top-40 right-20 w-32 h-32 bg-sky-300 rounded-full mix-blend-multiply filter blur-2xl opacity-50 animate-blob animation-delay-2000" />
-                <div className="absolute -bottom-8 left-40 w-32 h-32 bg-green-300 rounded-full mix-blend-multiply filter blur-2xl opacity-50 animate-blob animation-delay-4000" />
-
-                <div className="relative z-10 w-full max-w-lg aspect-square">
-                    <Image
-                        src="/illustration.png"
-                        alt="3D Character Illustration"
-                        fill
-                        className="object-contain drop-shadow-2xl animate-float" // Added float animation
-                        priority
-                    />
+            <FormPanel>
+                <div id="daftar" className="mb-6 text-center sm:mb-8 sm:text-left">
+                    <h2 className="text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-3xl">
+                        Buat Akun Santri Media
+                    </h2>
+                    <p className="mt-1.5 text-xs font-normal text-slate-500 sm:mt-2 sm:text-sm">
+                        Butuh persetujuan admin sebelum akun aktif.
+                    </p>
                 </div>
-            </div>
 
-            {/* Right Column - Auth Form */}
-            <div className="flex w-full lg:w-1/2 items-center justify-center p-6 sm:p-12 relative z-10">
-                {/* Glassmorphic Panel */}
-                <div className="w-full max-w-[440px] glass-panel dark:bg-black/30 bg-white/70 p-8 sm:p-10 rounded-3xl shadow-xl flex flex-col relative overflow-hidden">
-
-                    {/* Header */}
-                    <div className="flex items-center gap-3 mb-8">
-                        <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-sky-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/30">
-                            <span className="text-xl font-bold text-white">E</span>
-                        </div>
-                        <h1 className="text-2xl font-bold tracking-tight text-slate-800 dark:text-slate-100">
-                            messimo
-                        </h1>
+                {error && (
+                    <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-600 sm:text-sm">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <p>{error}</p>
                     </div>
+                )}
 
-                    <div className="mb-8">
-                        <h2 className="text-3xl font-semibold text-slate-900 dark:text-white mb-2">
-                            Create an account
-                        </h2>
-                        <p className="text-slate-500 dark:text-slate-400">
-                            Start your 30-day free trial.
-                        </p>
-                    </div>
-
-                    <form onSubmit={handleRegister} className="space-y-5 flex-1 w-full">
-                        {error && (
-                            <div className="p-3 bg-red-50/80 backdrop-blur-sm text-red-600 text-sm rounded-xl flex items-start gap-2 border border-red-200">
-                                <AlertCircle className="shrink-0 w-4 h-4 mt-0.5" />
-                                <p>{error}</p>
-                            </div>
-                        )}
-
-                        <div className="space-y-4">
-                            <div className="space-y-1">
-                                <label className="text-sm font-medium text-slate-700 dark:text-slate-300 ml-1">
-                                    Full Name
-                                </label>
-                                <Input
-                                    placeholder="M Fulan"
-                                    value={fullName}
-                                    onChange={(e) => setFullName(e.target.value)}
-                                    required
-                                    className="bg-white/50 dark:bg-slate-900/50 border-slate-200/60 dark:border-slate-800 focus:ring-blue-500/20 h-12 rounded-xl"
-                                />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label className="text-sm font-medium text-slate-700 dark:text-slate-300 ml-1">
-                                    Email address
-                                </label>
-                                <Input
-                                    type="email"
-                                    placeholder="name@pesantren.com"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    required
-                                    className="bg-white/50 dark:bg-slate-900/50 border-slate-200/60 dark:border-slate-800 focus:ring-blue-500/20 h-12 rounded-xl"
-                                />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label className="text-sm font-medium text-slate-700 dark:text-slate-300 ml-1">
-                                    Password
-                                </label>
-                                <Input
-                                    type="password"
-                                    placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    required
-                                    minLength={6}
-                                    className="bg-white/50 dark:bg-slate-900/50 border-slate-200/60 dark:border-slate-800 focus:ring-blue-500/20 h-12 rounded-xl"
-                                />
-                            </div>
-                        </div>
-
-                        <Button
-                            type="submit"
-                            className="w-full h-12 text-base font-medium rounded-xl bg-blue-500 hover:bg-blue-600 text-white shadow-lg shadow-blue-500/25 transition-all active:scale-[0.98]"
+                <form id="register-form" onSubmit={handleSubmit} className="space-y-4">
+                    <div>
+                        <label className={labelCls} htmlFor="email">Alamat Email</label>
+                        <Input
+                            id="email"
+                            name="email"
+                            type="email"
+                            placeholder="nama@pesantren.com"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            autoComplete="email"
+                            required
                             disabled={isLoading}
-                        >
-                            {isLoading ? 'Creating account...' : 'Get started'}
-                        </Button>
+                            className={fieldCls}
+                        />
+                    </div>
 
-                        <p className="text-center text-xs text-slate-500 dark:text-slate-400 mt-4 pt-4">
-                            By continuing you agree to Messimo's{' '}
-                            <a href="#" className="underline font-medium hover:text-blue-600">Terms of Services</a> and{' '}
-                            <a href="#" className="underline font-medium hover:text-blue-600">Privacy Policy</a>.
-                        </p>
-
-                        <div className="text-center text-sm mt-2">
-                            <span className="text-slate-500">Already have an account? </span>
+                    <div>
+                        <label className={labelCls} htmlFor="password">Password</label>
+                        <div className="relative">
+                            <Input
+                                id="password"
+                                name="password"
+                                type={showPassword ? 'text' : 'password'}
+                                placeholder="Minimal 8 karakter"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                autoComplete="new-password"
+                                minLength={8}
+                                required
+                                disabled={isLoading}
+                                className={fieldCls + ' pr-11'}
+                            />
                             <button
                                 type="button"
-                                onClick={() => router.push('/login')}
-                                className="text-blue-600 font-semibold hover:underline"
+                                aria-label="Tampilkan atau sembunyikan kata sandi"
+                                onClick={() => setShowPassword((v) => !v)}
+                                className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-600 focus:outline-none"
                             >
-                                Sign in
+                                <svg className="h-4 w-4 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} />
+                                    <path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} />
+                                </svg>
                             </button>
                         </div>
-                    </form>
+                    </div>
+
+                    <div>
+                        <label className={labelCls} htmlFor="confirm">Ulangi Password</label>
+                        <div className="relative">
+                            <Input
+                                id="confirm"
+                                name="confirm"
+                                type={showPassword ? 'text' : 'password'}
+                                placeholder="Ketik ulang kata sandi"
+                                value={confirmPassword}
+                                onChange={(e) => setConfirmPassword(e.target.value)}
+                                autoComplete="new-password"
+                                minLength={8}
+                                required
+                                disabled={isLoading}
+                                className={fieldCls + ' pr-11'}
+                            />
+                            {confirmPassword.length > 0 && confirmPassword === password && (
+                                <Check className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-600" />
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="pt-1 sm:pt-2">
+                        <button
+                            type="submit"
+                            disabled={isLoading || googleLoading}
+                            className={submitCls}
+                        >
+                            {isLoading ? (
+                                <>
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    Mendaftarkan...
+                                </>
+                            ) : (
+                                'Daftar Sekarang'
+                            )}
+                        </button>
+                    </div>
+                </form>
+
+                <FormDivider label="atau daftar dengan" />
+
+                <div className="flex items-center justify-center gap-3 sm:gap-4">
+                    <button
+                        type="button"
+                        aria-label="Daftar dengan Google"
+                        onClick={handleGoogleSignup}
+                        disabled={isLoading || googleLoading}
+                        className={circleCls + ' hover:bg-slate-50'}
+                    >
+                        {googleLoading ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-slate-400 sm:h-5 sm:w-5" />
+                        ) : (
+                            <svg className="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z" fill="#EA4335" />
+                                <path d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.8z" fill="#4285F4" />
+                                <path d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L1.9 7.3C.7 9.7 0 10.8 0 12s.7 2.3 1.9 4.7l3.7-2.9z" fill="#FBBC05" />
+                                <path d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2.4-6.4-5.2L1.9 16c1.8 3.7 5.6 6.3 10.1 6.3z" fill="#34A853" />
+                            </svg>
+                        )}
+                    </button>
+                    <button
+                        type="submit"
+                        form="register-form"
+                        aria-label="Daftar dengan Santri ID"
+                        disabled={isLoading || googleLoading}
+                        className={circleCls + ' group hover:bg-brand-50'}
+                    >
+                        <span className="text-xs font-extrabold text-brand-600 transition-transform group-hover:scale-110 sm:text-sm">
+                            ID
+                        </span>
+                    </button>
                 </div>
-            </div>
-        </div>
+
+                <div className="mt-6 text-center sm:mt-8">
+                    <p className="text-xs text-slate-500">
+                        Sudah punya akun?{' '}
+                        <button
+                            type="button"
+                            onClick={() => router.push('/login')}
+                            className="relative font-bold text-brand-600 transition hover:text-brand-700 hover:underline before:absolute before:-inset-y-3.5 before:-inset-x-1 before:content-['']"
+                        >
+                            Masuk sekarang
+                        </button>
+                    </p>
+                </div>
+            </FormPanel>
+        </AuthShell>
     )
 }

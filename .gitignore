@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# salinan build lama (646 MB, jangan pernah masuk history)
+/.next.backup/
+
+# konfigurasi MCP lokal, berisi credential project
+mcp.json

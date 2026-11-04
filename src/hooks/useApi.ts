@@ -40,7 +40,7 @@ export function invalidateCache(endpoint?: string) {
  * - Stale (60s–5min): return cache immediately, revalidate in background
  * - Expired (> 5min): show loading, fetch, then render
  */
-export function useApi<T = any>(
+export function useApi<T = unknown>(
     initialEndpoint: string,
     options: { immediate?: boolean; initialData?: T } = {}
 ): UseApiResponse<T> {
@@ -99,9 +99,15 @@ export function useApi<T = any>(
                 apiCache.set(endpoint, { data: response, fetchedAt: Date.now(), inFlight: null })
                 if (mountedRef.current) setData(response as T)
                 return response as T
-            } catch (err: any) {
+            } catch (err: unknown) {
                 apiCache.set(endpoint, { ...(apiCache.get(endpoint)!), inFlight: null })
-                if (mountedRef.current) setError(err.message || 'Terjadi kesalahan sistem')
+                if (mountedRef.current) {
+                    setError(
+                        err instanceof Error && err.message
+                            ? err.message
+                            : 'Terjadi kesalahan sistem'
+                    )
+                }
                 return null
             } finally {
                 if (mountedRef.current) setIsLoading(false)
@@ -139,7 +145,9 @@ export function useApi<T = any>(
         error,
         fetchData,
         mutate: (newData) => {
-            const resolved = typeof newData === 'function' ? (newData as Function)(data) : newData
+            const resolved = typeof newData === 'function'
+                ? (newData as (previous: T | null) => T)(data)
+                : newData
             setData(resolved)
             // Keep cache in sync with optimistic updates
             const entry = apiCache.get(initialEndpoint)

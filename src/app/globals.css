@@ -5,6 +5,21 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+  /* Brand — sky scale, sama persis dengan token `brand` di desain acuan */
+  --color-brand-50: #f0f9ff;
+  --color-brand-100: #e0f2fe;
+  --color-brand-200: #bae6fd;
+  --color-brand-300: #7dd3fc;
+  --color-brand-400: #38bdf8;
+  --color-brand-500: #0ea5e9;
+  --color-brand-600: #0284c7;
+  --color-brand-700: #0369a1;
+  --color-brand-800: #075985;
+  --color-brand-900: #0c4a6e;
+  --color-brand-950: #082f49;
+
+  --font-display: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
@@ -53,6 +68,91 @@
   }
 }
 
+/* ============================================================
+   Brand layer — Santri Media (sky + cloud wave)
+   ============================================================ */
+
+@utility brand-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow: 0 1px 2px 0 rgba(8, 47, 73, 0.06);
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.3);
+  }
+}
+
+@keyframes float {
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes glow-pulse {
+
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+.animate-glow-pulse {
+  animation: glow-pulse 9s ease-in-out infinite;
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .animate-float,
+  .animate-glow-pulse,
+  .animate-fade-in-up {
+    animation: none;
+  }
+}
+
 /*
   The default border color has changed to `currentColor` in Tailwind CSS v4,
   so we've added these base styles back for backward compatibility.
@@ -70,52 +170,52 @@
 
 @layer base {
   :root {
-    --background: 140 30% 98%;
-    /* Very pale mint/green bg */
-    --foreground: 160 30% 15%;
+    --background: 204 92% 97%;
+    /* brand-50 */
+    --foreground: 215 28% 17%;
     --card: 0 0% 100%;
-    --card-foreground: 160 30% 15%;
+    --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 160 30% 15%;
-    --primary: 219 56% 41%;
-    /* Soft but vibrant annur blue */
+    --popover-foreground: 222 47% 11%;
+    --primary: 199 89% 48%;
+    /* brand-500 */
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 20% 98%;
+    --secondary: 204 92% 97%;
     --secondary-foreground: 215 28% 17%;
-    --muted: 210 20% 96%;
+    --muted: 210 40% 96%;
     --muted-foreground: 215 16% 47%;
-    --accent: 210 20% 96%;
+    --accent: 204 92% 97%;
     --accent-foreground: 215 28% 17%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
     --border: 214 32% 91%;
     --input: 214 32% 91%;
-    --ring: 219 56% 41%;
+    --ring: 199 89% 48%;
     --radius: 1.5rem;
     /* 24px very soft, rounder corners */
   }
 
   .dark {
-    --background: 222 47% 11%;
-    /* Very dark blue bg */
-    --foreground: 150 20% 90%;
-    --card: 160 20% 12%;
-    --card-foreground: 150 20% 90%;
-    --popover: 160 20% 12%;
-    --popover-foreground: 150 20% 90%;
-    --primary: 219 56% 41%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
-    --accent: 217 33% 17%;
-    --accent-foreground: 210 40% 98%;
+    --background: 205 62% 9%;
+    /* Deep navy-ink */
+    --foreground: 200 30% 92%;
+    --card: 205 55% 12%;
+    --card-foreground: 200 30% 92%;
+    --popover: 205 55% 12%;
+    --popover-foreground: 200 30% 92%;
+    --primary: 200 79% 55%;
+    --primary-foreground: 205 62% 8%;
+    --secondary: 205 40% 18%;
+    --secondary-foreground: 200 30% 92%;
+    --muted: 205 40% 18%;
+    --muted-foreground: 202 20% 66%;
+    --accent: 205 40% 20%;
+    --accent-foreground: 200 30% 92%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 217 33% 17%;
-    --input: 217 33% 17%;
-    --ring: 219 56% 41%;
+    --border: 205 40% 20%;
+    --input: 205 40% 20%;
+    --ring: 200 79% 55%;
   }
 }
 

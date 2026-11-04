@@ -34,7 +34,7 @@ export function TableRow({ children, className = '', ...props }: React.HTMLAttri
 
 export function TableHead({ children, className = '', ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
     return (
-        <th className={`h-12 px-4 text-left align-middle font-semibold text-slate-600 [&:has([role=checkbox])]:pr-0 ${className}`} {...props}>
+        <th className={`h-12 px-3 text-left align-middle font-semibold text-slate-600 sm:px-4 [&:has([role=checkbox])]:pr-0 ${className}`} {...props}>
             {children}
         </th>
     )
@@ -42,7 +42,7 @@ export function TableHead({ children, className = '', ...props }: React.ThHTMLAt
 
 export function TableCell({ children, className = '', ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
     return (
-        <td className={`p-4 align-middle [&:has([role=checkbox])]:pr-0 ${className}`} {...props}>
+        <td className={`px-3 py-3 align-middle sm:p-4 [&:has([role=checkbox])]:pr-0 ${className}`} {...props}>
             {children}
         </td>
     )

@@ -27,10 +27,26 @@ export function clearSessionCache() {
 }
 
 /**
+ * Error API yang tetap instanceof Error sehingga caller dapat membaca
+ * pesan backend via err.message, plus status/errors untuk handling spesifik.
+ */
+export class ApiError extends Error {
+    status: number
+    errors?: unknown
+
+    constructor(status: number, message: string, errors?: unknown) {
+        super(message)
+        this.name = 'ApiError'
+        this.status = status
+        this.errors = errors
+    }
+}
+
+/**
  * Custom fetch wrapper that automatically attaches the user's Supabase JWT
  * to the Authorization header when calling the backend API.
  */
-export async function apiFetch(endpoint: string, options: RequestInit = {}) {
+export async function apiFetch<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const token = await getCachedToken();
 
     const headers = new Headers(options.headers);
@@ -43,7 +59,10 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
         headers.set('Content-Type', 'application/json');
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+    // Path relatif: browser memakai origin halaman yang sedang dibuka, jadi
+    // localhost:3000 dan hostname tunnel sama-sama jalan lewat rewrite /api/v1.
+    // NEXT_PUBLIC_API_URL hanya untuk saat backend sengaja diarahkan ke host lain.
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
     // Ensure endpoint starts with a slash
     const url = `${baseUrl}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
 
@@ -61,30 +80,40 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
             const retryResponse = await fetch(url, { ...options, headers });
             const retryData = await retryResponse.json().catch(() => null);
             if (!retryResponse.ok) {
-                throw {
-                    status: retryResponse.status,
-                    message: retryData?.message || retryResponse.statusText,
-                    errors: retryData?.errors,
-                };
+                throw new ApiError(
+                    retryResponse.status,
+                    retryData?.message || retryResponse.statusText,
+                    retryData?.errors
+                );
             }
-            return retryData;
+            return retryData as T;
         }
         // No fresh token available — session truly expired, throw so callers can redirect
-        throw {
-            status: 401,
-            message: 'Sesi Anda telah berakhir. Silakan login kembali.',
-        };
+        throw new ApiError(401, 'Sesi Anda telah berakhir. Silakan login kembali.');
     }
 
     const data = await response.json().catch(() => null);
 
     if (!response.ok) {
-        throw {
-            status: response.status,
-            message: data?.message || response.statusText,
-            errors: data?.errors,
-        };
+        throw new ApiError(
+            response.status,
+            data?.message || response.statusText,
+            data?.errors
+        );
     }
 
-    return data;
+    return data as T;
+}
+
+export function getApiErrorMessage(error: unknown, fallback: string): string {
+    if (
+        error &&
+        typeof error === 'object' &&
+        'message' in error &&
+        typeof error.message === 'string' &&
+        error.message
+    ) {
+        return error.message
+    }
+    return fallback
 }

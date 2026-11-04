@@ -6,14 +6,13 @@ import {
     Moon,
     Package,
     BarChart3,
-    Award,
     Building2,
     Monitor,
     Shield,
     Bot,
-    BookOpen,
     Settings,
     Wrench,
+    UserCheck,
     type LucideIcon,
 } from 'lucide-react'
 import type { BaseRole, DynamicPermission } from '@/stores/authStore'
@@ -51,7 +50,7 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
             },
             {
                 id: 'tasks',
-                label: 'Task Board',
+                label: 'Papan Tugas',
                 icon: ClipboardList,
                 href: '/dashboard/tasks',
                 roles: ['user'],
@@ -83,7 +82,6 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
                 label: 'Approval Izin',
                 icon: Moon,
                 href: '/dashboard/approval/izin',
-                roles: ['kepala_asrama'],
                 permissions: ['staf_kantor'],
             },
             {
@@ -95,32 +93,10 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
             },
             {
                 id: 'kepegawaian',
-                label: 'Kepegawaian & Grading',
+                label: 'Kepegawaian & Penilaian',
                 icon: BarChart3,
                 href: '/dashboard/sdm',
                 permissions: ['sdm'],
-            },
-        ],
-    },
-
-    // ===== PENGASUHAN =====
-    {
-        id: 'asrama',
-        label: 'Pengasuhan',
-        items: [
-            {
-                id: 'buku-penghubung',
-                label: 'Buku Penghubung',
-                icon: BookOpen,
-                href: '/dashboard/asrama/buku-penghubung',
-                roles: ['kepala_asrama'],
-            },
-            {
-                id: 'evaluasi-asrama',
-                label: 'Evaluasi Santri',
-                icon: Award,
-                href: '/dashboard/asrama/evaluasi',
-                roles: ['kepala_asrama'],
             },
         ],
     },
@@ -131,6 +107,13 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
         label: 'Sistem & SDM',
         items: [
             {
+                id: 'registrations',
+                label: 'Persetujuan Daftar',
+                icon: UserCheck,
+                href: '/dashboard/admin/registrations',
+                roles: ['admin'],
+            },
+            {
                 id: 'manage-users',
                 label: 'Manajemen Akses',
                 icon: Shield,
@@ -139,7 +122,7 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
             },
             {
                 id: 'ai-agent',
-                label: 'AI Agent Panel',
+                label: 'Panel AI Agent',
                 icon: Bot,
                 href: '/dashboard/admin/ai',
                 adminOnly: true,
@@ -157,13 +140,6 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
                 label: 'Struktur Divisi',
                 icon: Building2,
                 href: '/dashboard/admin/divisi',
-                adminOnly: true,
-            },
-            {
-                id: 'master-asrama',
-                label: 'Hunian Asrama',
-                icon: Building2,
-                href: '/dashboard/admin/asrama',
                 adminOnly: true,
             },
         ],

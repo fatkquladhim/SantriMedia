@@ -3,9 +3,13 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { createClient } from '@/lib/supabase/client'
 import { invalidateCache } from '@/hooks/useApi'
+import type { ApiDataResponse, UserApi } from '@/types/api'
+import { getUserPermissionNames } from '@/types/api'
 
 // ===== Types =====
-export type BaseRole = 'admin' | 'kepala_asrama' | 'user'
+export type BaseRole = 'admin' | 'user'
+
+export type AccountStatus = 'pending' | 'active' | 'rejected'
 
 export type DynamicPermission =
     | 'ketua_divisi'     // DP-1
@@ -17,17 +21,19 @@ export interface UserProfile {
     id: string
     fullName: string
     email: string
-    nomorInduk?: string | null
-    alamat?: string | null
-    noHp?: string | null
+    nomorInduk: string | null
+    alamat: string | null
+    noHp: string | null
     avatarUrl: string | null
     baseRole: BaseRole
+    status: AccountStatus
+    emailVerified: boolean
+    rejectionReason: string | null
     dynamicPermissions: DynamicPermission[]
     divisiId: string | null
     divisiNama: string | null
-    asramaId: string | null
     isProfileComplete: boolean
-    bio?: string | null
+    bio: string | null
     totalPoin: number
 }
 
@@ -49,98 +55,94 @@ export const useAuthStore = create<AuthState>()(
     persist(
         (set, get) => ({
             user: null,
-            // Start as false — if user is in sessionStorage, persist middleware
-            // hydrates user/isAuthenticated synchronously before first render,
-            // so we never need a loading spinner on page refresh.
+            // Start false. Zustand persist berubah secara sinkron dari
+            // sessionStorage sebelum render pertama, jadi tidak perlu spinner.
             isLoading: false,
             isAuthenticated: false,
 
             fetchUser: async () => {
-        try {
-            set({ isLoading: true })
-            const { apiFetch } = await import('@/lib/api')
-            const supabase = createClient()
+                try {
+                    set({ isLoading: true })
+                    const { apiFetch } = await import('@/lib/api')
+                    const supabase = createClient()
 
-            // 1. Check if we have a session
-            const { data: { session } } = await supabase.auth.getSession()
-            if (!session) {
-                set({ user: null, isAuthenticated: false, isLoading: false })
-                return
-            }
+                    const { data: { session } } = await supabase.auth.getSession()
+                    if (!session) {
+                        set({ user: null, isAuthenticated: false, isLoading: false })
+                        return
+                    }
 
-            // 2. Fetch fresh profile & permissions from backend
-            // Using apiFetch ensures we go through backend authGuard and get fresh DB data
-            const res = await apiFetch('/auth/me')
-            const profile = res.data || res
+                    // /auth/me sengaja TIDAK memakai accountActive, sehingga
+                    // akun pending/rejected tetap bisa membaca statusnya sendiri.
+                    const res = await apiFetch<ApiDataResponse<UserApi> | UserApi>('/auth/me')
+                    const profile = 'data' in res ? res.data : res
 
-            if (profile) {
-                const userProfile: UserProfile = {
-                    id: profile.id,
-                    fullName: profile.full_name,
-                email: profile.email,
-                    nomorInduk: profile.nomor_induk || null,
-                    alamat: profile.alamat || null,
-                    noHp: profile.no_hp || null,
-                avatarUrl: profile.avatar_url,
-                    baseRole: profile.base_role as BaseRole,
-                    dynamicPermissions: (profile.dynamic_permissions || []).map(
-                        (p: string) => p as DynamicPermission
-                    ),
-                    divisiId: profile.divisi_id,
-                    divisiNama: profile.divisi?.nama || null,
-                    asramaId: profile.asrama_id,
-                    isProfileComplete: profile.is_profile_complete,
-                    bio: profile.bio || null,
-                    totalPoin: profile.total_poin || 0,
+                    if (profile) {
+                        const userProfile: UserProfile = {
+                            id: profile.id,
+                            fullName: profile.full_name || '',
+                            email: profile.email,
+                            nomorInduk: profile.nomor_induk || null,
+                            alamat: profile.alamat || null,
+                            noHp: profile.no_hp || null,
+                            avatarUrl: profile.avatar_url || null,
+                            baseRole: (profile.base_role || 'user') as BaseRole,
+                            status: (profile.status || 'pending') as AccountStatus,
+                            emailVerified: !!profile.email_verified,
+                            rejectionReason: profile.rejection_reason || null,
+                            dynamicPermissions: getUserPermissionNames(profile).map(
+                                (p: string) => p as DynamicPermission
+                            ),
+                            divisiId: profile.divisi_id || null,
+                            divisiNama: profile.divisi?.nama || null,
+                            isProfileComplete: !!profile.is_profile_complete,
+                            bio: profile.bio || null,
+                            totalPoin: profile.total_poin || 0,
+                        }
+                        set({ user: userProfile, isAuthenticated: true, isLoading: false })
+                    }
+                } catch (error) {
+                    console.error('Gagal memuat profil:', error)
+                    set({ user: null, isAuthenticated: false, isLoading: false })
                 }
-                set({ user: userProfile, isAuthenticated: true, isLoading: false })
-            }
-        } catch (error) {
-            console.error('Error fetching user:', error)
-            set({ user: null, isAuthenticated: false, isLoading: false })
-        }
-    },
+            },
 
-    setUser: (user) =>
-        set({ user, isAuthenticated: !!user, isLoading: false }),
+            setUser: (user) => set({ user, isAuthenticated: !!user, isLoading: false }),
 
-    logout: async () => {
-        const supabase = createClient()
-        await supabase.auth.signOut()
-        // Clear session cache from api.ts
-        const { clearSessionCache } = await import('@/lib/api')
-        clearSessionCache()
-        // Clear all cached API data so the next user starts with a fresh state
-        invalidateCache()
-        set({ user: null, isAuthenticated: false, isLoading: false })
-    },
+            logout: async () => {
+                const supabase = createClient()
+                await supabase.auth.signOut()
+                const { clearSessionCache } = await import('@/lib/api')
+                clearSessionCache()
+                invalidateCache()
+                set({ user: null, isAuthenticated: false, isLoading: false })
+            },
 
-    // ===== Permission Helpers =====
-    hasPermission: (permission) => {
-        const { user } = get()
-        if (!user) return false
-        if (user.baseRole === 'admin') return true // Admin bypass
-        return user.dynamicPermissions.includes(permission)
-    },
+            // ===== Permission Helpers =====
+            hasPermission: (permission) => {
+                const { user } = get()
+                if (!user) return false
+                if (user.baseRole === 'admin') return true
+                return user.dynamicPermissions.includes(permission)
+            },
 
-    hasRole: (role) => {
-        const { user } = get()
-        if (!user) return false
-        if (user.baseRole === 'admin') return true // Admin bypass
-        return user.baseRole === role
-    },
+            hasRole: (role) => {
+                const { user } = get()
+                if (!user) return false
+                if (user.baseRole === 'admin') return true
+                return user.baseRole === role
+            },
 
-    hasAnyPermission: (...permissions) => {
-        const { user } = get()
-        if (!user) return false
-        if (user.baseRole === 'admin') return true
-        return permissions.some((p) => user.dynamicPermissions.includes(p))
-    },
+            hasAnyPermission: (...permissions) => {
+                const { user } = get()
+                if (!user) return false
+                if (user.baseRole === 'admin') return true
+                return permissions.some((p) => user.dynamicPermissions.includes(p))
+            },
         }),
         {
             name: 'auth-storage',
-            // Use sessionStorage instead of localStorage for better security
-            // Data persists across page refreshes but cleared when tab closes
+            // sessionStorage: bertahan saat refresh, hilang saat tab ditutup.
             storage: {
                 getItem: (name) => {
                     if (typeof window === 'undefined') return null
@@ -156,7 +158,6 @@ export const useAuthStore = create<AuthState>()(
                     sessionStorage.removeItem(name)
                 },
             },
-            // Only persist user state, not loading/error states
             partialize: (state) => ({ user: state.user, isAuthenticated: state.isAuthenticated }) as AuthState,
         }
     )

@@ -7,12 +7,13 @@ import { Search, User, ClipboardList, Building2, ArrowRight, Package } from 'luc
 import { apiFetch } from '@/lib/api'
 import { useAuthStore } from '@/stores/authStore'
 import { createPortal } from 'react-dom'
+import type { ApiDataResponse, DivisionSummary, InventoryApi, TaskApi, UserApi } from '@/types/api'
 
 interface SearchResults {
-    users: any[]
-    tasks: any[]
-    divisions: any[]
-    equipment: any[]
+    users: Pick<UserApi, 'id' | 'full_name'>[]
+    tasks: Pick<TaskApi, 'id' | 'judul'>[]
+    divisions: DivisionSummary[]
+    equipment: Pick<InventoryApi, 'id' | 'nama'>[]
 }
 
 export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
@@ -65,11 +66,11 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
         const timer = setTimeout(async () => {
             setIsLoading(true)
             try {
-                const res = await apiFetch(`/search/global?q=${encodeURIComponent(query)}`)
+                const res = await apiFetch<ApiDataResponse<SearchResults>>(`/search/global?q=${encodeURIComponent(query)}`)
                 setResults(res.data)
                 setActiveIndex(0)
-            } catch (err: any) {
-                if (err?.name !== 'AbortError') setResults(null)
+            } catch (err: unknown) {
+                if (!(err instanceof Error) || err.name !== 'AbortError') setResults(null)
             } finally {
                 setIsLoading(false)
             }
@@ -136,7 +137,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                         </div>
                     ) : isLoading ? (
                         <div className="p-12 flex flex-col items-center justify-center gap-4">
-                            <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" role="status" aria-label="Memuat" />
+                            <div className="w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full animate-spin" role="status" aria-label="Memuat" />
                             <p className="text-slate-500 font-bold animate-pulse">Menghubungkan ke pusat data...</p>
                         </div>
                     ) : allResults.length === 0 ? (
@@ -154,20 +155,20 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                                     onClick={() => handleSelect(item.href)}
                                     className={`
                                         w-full flex items-center justify-between p-4 rounded-2xl transition-all group
-                                        hover:bg-blue-50 dark:hover:bg-blue-500/10
-                                        ${idx === activeIndex ? 'bg-blue-50 dark:bg-blue-500/10 border-l-4 border-blue-500' : ''}
+                                        hover:bg-brand-50 dark:hover:bg-brand-500/10
+                                        ${idx === activeIndex ? 'bg-brand-50 dark:bg-brand-500/10 border-l-4 border-brand-500' : ''}
                                     `}
                                 >
                                     <div className="flex items-center gap-4">
-                                        <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 group-hover:text-blue-600 transition-colors">
+                                        <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 group-hover:text-brand-600 transition-colors">
                                             <item.icon size={20} />
                                         </div>
                                         <div className="text-left">
                                             <p className="font-bold text-slate-900 dark:text-slate-200 leading-none">{item.label}</p>
-                                            <p className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1.5">{item.type.replace('_', ' ')}</p>
+                                            <p className="text-xs sm:text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1.5">{item.type.replace('_', ' ')}</p>
                                         </div>
                                     </div>
-                                    <ArrowRight className="text-slate-300 group-hover:text-blue-500 group-hover:translate-x-1 transition-all opacity-0 group-hover:opacity-100" size={18} />
+                                    <ArrowRight className="text-slate-300 group-hover:text-brand-500 group-hover:translate-x-1 transition-all opacity-0 group-hover:opacity-100" size={18} />
                                 </button>
                             ))}
                         </div>
@@ -175,16 +176,16 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                 </div>
 
                 {/* Footer */}
-                <div className="p-4 bg-slate-50 dark:bg-slate-800/20 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <div className="p-4 bg-slate-50 dark:bg-slate-800/20 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-4">
-                        <div className="flex items-center gap-1.5 text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                            <kbd className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm text-slate-600 font-sans">Enter</kbd> Select
+                        <div className="flex items-center gap-1.5 text-xs sm:text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                            <kbd className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm text-slate-600 font-sans">Enter</kbd> Pilih
                         </div>
-                        <div className="flex items-center gap-1.5 text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                            <kbd className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm text-slate-600 font-sans">↑↓</kbd> Navigate
+                        <div className="flex items-center gap-1.5 text-xs sm:text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                            <kbd className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm text-slate-600 font-sans">↑↓</kbd> Navigasi
                         </div>
                     </div>
-                    <div className="text-[10px] font-bold text-slate-400">
+                    <div className="text-xs sm:text-[10px] font-bold text-slate-400">
                         Santri Media ERP v2.0
                     </div>
                 </div>

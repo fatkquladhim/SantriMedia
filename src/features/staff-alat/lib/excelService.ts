@@ -1,15 +1,84 @@
 // src/features/staff-alat/lib/excelService.ts
 // Port excelService.ts proyek sumber (tanpa Google Drive). Ekspor alat/sewa/tarif/profil.
 
-import * as XLSX from 'xlsx'
+import ExcelJS from 'exceljs'
+import Papa from 'papaparse'
 import { Alat, HargaSewaItem, Sewa, StaffAlatProfil } from './staffAlatTypes'
 import { mapKondisiToLabel } from './staffAlatTypes'
+
+function addJsonWorksheet<T extends Record<string, unknown>>(
+    workbook: ExcelJS.Workbook,
+    name: string,
+    rows: T[],
+    widths?: number[],
+) {
+    const worksheet = workbook.addWorksheet(name)
+    const keys = rows.length > 0 ? Object.keys(rows[0]) : []
+    worksheet.columns = keys.map((key, index) => ({
+        header: key,
+        key,
+        width: widths?.[index] ?? 20,
+    }))
+    worksheet.addRows(rows)
+    return worksheet
+}
+
+async function downloadWorkbook(workbook: ExcelJS.Workbook, fileName: string) {
+    const buffer = await workbook.xlsx.writeBuffer()
+    const url = URL.createObjectURL(new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = fileName
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+type SpreadsheetSheet = { name: string; rows: string[][] }
+
+async function readSpreadsheet(file: File): Promise<SpreadsheetSheet[]> {
+    const filename = file.name.toLowerCase()
+    if (filename.endsWith('.xls')) {
+        throw new Error('Format .xls tidak didukung. Simpan file sebagai .xlsx atau .csv.')
+    }
+    if (filename.endsWith('.csv')) {
+        const result = Papa.parse<string[]>(await file.text(), { skipEmptyLines: true })
+        if (result.errors.length > 0) {
+            throw new Error(`CSV tidak valid: ${result.errors[0].message}`)
+        }
+        const rows = result.data.map((row) => row.map((value, index) =>
+            index === 0 ? value.replace(/^\uFEFF/, '') : value,
+        ))
+        return [{ name: 'Data', rows }]
+    }
+    if (!filename.endsWith('.xlsx')) {
+        throw new Error('Format file tidak didukung. Gunakan .xlsx atau .csv.')
+    }
+
+    const workbook = new ExcelJS.Workbook()
+    await workbook.xlsx.load(await file.arrayBuffer())
+    return workbook.worksheets.map((worksheet) => ({
+        name: worksheet.name,
+        rows: worksheet.getSheetValues().slice(1).map((row) => {
+            const values = Array.isArray(row) ? row.slice(1) : []
+            return values.map((value) => {
+                if (value === null || value === undefined) return ''
+                if (typeof value === 'object' && 'text' in value) return String(value.text)
+                if (typeof value === 'object' && 'result' in value) return String(value.result ?? '')
+                return String(value)
+            })
+        }),
+    }))
+}
 
 // ============================================================
 // Ekspor Alat
 // ============================================================
 
-export function downloadAlatExcel(alatList: Alat[], fileName = 'Data_Alat_Mediatech.xlsx') {
+export async function downloadAlatExcel(alatList: Alat[], fileName = 'Data_Alat_Mediatech.xlsx') {
     const rows = (alatList || []).map((item, idx) => ({
         'No': idx + 1,
         'Nama Alat': item.nama,
@@ -20,21 +89,16 @@ export function downloadAlatExcel(alatList: Alat[], fileName = 'Data_Alat_Mediat
         'Serial Number': item.serial_number || '',
         'Lokasi': item.lokasi_penyimpanan || '',
     }))
-    const ws = XLSX.utils.json_to_sheet(rows)
-    ws['!cols'] = [
-        { wch: 6 }, { wch: 40 }, { wch: 15 }, { wch: 25 },
-        { wch: 12 }, { wch: 40 }, { wch: 20 }, { wch: 15 },
-    ]
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, 'Data Alat')
-    XLSX.writeFile(wb, fileName)
+    const workbook = new ExcelJS.Workbook()
+    addJsonWorksheet(workbook, 'Data Alat', rows, [6, 40, 15, 25, 12, 40, 20, 15])
+    await downloadWorkbook(workbook, fileName)
 }
 
 // ============================================================
 // Ekspor Sewa
 // ============================================================
 
-export function downloadSewaExcel(sewaList: Sewa[], fileName = 'Data_Penyewaan_Mediatech.xlsx') {
+export async function downloadSewaExcel(sewaList: Sewa[], fileName = 'Data_Penyewaan_Mediatech.xlsx') {
     const rows = (sewaList || []).map((item, idx) => {
         const toolNames = (item.items || [])
             .map((i) => {
@@ -57,21 +121,16 @@ export function downloadSewaExcel(sewaList: Sewa[], fileName = 'Data_Penyewaan_M
             'Catatan': item.catatan || '',
         }
     })
-    const ws = XLSX.utils.json_to_sheet(rows)
-    ws['!cols'] = [
-        { wch: 5 }, { wch: 20 }, { wch: 12 }, { wch: 50 }, { wch: 14 },
-        { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 15 }, { wch: 20 }, { wch: 18 }, { wch: 30 },
-    ]
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, 'Transaksi Sewa')
-    XLSX.writeFile(wb, fileName)
+    const workbook = new ExcelJS.Workbook()
+    addJsonWorksheet(workbook, 'Transaksi Sewa', rows, [5, 20, 12, 50, 14, 16, 16, 14, 15, 20, 18, 30])
+    await downloadWorkbook(workbook, fileName)
 }
 
 // ============================================================
 // Ekspor Tarif
 // ============================================================
 
-export function downloadTarifExcel(hargaSewaList: HargaSewaItem[], fileName = 'Mediatech_Tarif_Harga_Sewa.xlsx') {
+export async function downloadTarifExcel(hargaSewaList: HargaSewaItem[], fileName = 'Mediatech_Tarif_Harga_Sewa.xlsx') {
     const rows = (hargaSewaList || []).map((item) => ({
         'ID Tarif': item.id,
         'Nama Alat': item.namaAlat,
@@ -79,11 +138,9 @@ export function downloadTarifExcel(hargaSewaList: HargaSewaItem[], fileName = 'M
         'Jumlah Unit': item.jumlah || 1,
         'Harga Sewa (Rp)': item.harga || 0,
     }))
-    const ws = XLSX.utils.json_to_sheet(rows)
-    ws['!cols'] = [{ wch: 36 }, { wch: 40 }, { wch: 14 }, { wch: 12 }, { wch: 16 }]
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, 'Tarif Harga')
-    XLSX.writeFile(wb, fileName)
+    const workbook = new ExcelJS.Workbook()
+    addJsonWorksheet(workbook, 'Tarif Harga', rows, [36, 40, 14, 12, 16])
+    await downloadWorkbook(workbook, fileName)
 }
 
 // ============================================================
@@ -97,8 +154,8 @@ export interface BackupPayload {
     profil: StaffAlatProfil
 }
 
-export function downloadExcelBackup(payload: BackupPayload, fileName = 'Mediatech_An_Nur_II_Data.xlsx') {
-    const wb = XLSX.utils.book_new()
+export async function downloadExcelBackup(payload: BackupPayload, fileName = 'Mediatech_An_Nur_II_Data.xlsx') {
+    const workbook = new ExcelJS.Workbook()
 
     const alatRows = (payload.alat || []).map((item, idx) => ({
         'No': idx + 1,
@@ -108,7 +165,7 @@ export function downloadExcelBackup(payload: BackupPayload, fileName = 'Mediatec
         'Jumlah': item.jumlah || 1,
         'Keterangan': item.keterangan || '',
     }))
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(alatRows), 'Data Alat')
+    addJsonWorksheet(workbook, 'Data Alat', alatRows)
 
     const sewaRows = (payload.sewa || []).map((item) => ({
         'Nama Penyewa': item.namaPenyewa,
@@ -122,7 +179,7 @@ export function downloadExcelBackup(payload: BackupPayload, fileName = 'Mediatec
         'Status Pengembalian': item.statusPengembalian,
         'Jaminan': item.jaminan || '',
     }))
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sewaRows), 'Transaksi Sewa')
+    addJsonWorksheet(workbook, 'Transaksi Sewa', sewaRows)
 
     const tarifRows = (payload.hargaSewaList || []).map((item) => ({
         'Nama Alat': item.namaAlat,
@@ -130,7 +187,7 @@ export function downloadExcelBackup(payload: BackupPayload, fileName = 'Mediatec
         'Jumlah Unit': item.jumlah || 1,
         'Harga Sewa (Rp)': item.harga,
     }))
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tarifRows), 'Tarif Harga')
+    addJsonWorksheet(workbook, 'Tarif Harga', tarifRows)
 
     const profilRows = [
         {
@@ -139,9 +196,9 @@ export function downloadExcelBackup(payload: BackupPayload, fileName = 'Mediatec
             'Saldo / Kas Uang Alat (Rp)': payload.profil?.uangAlat || 0,
         },
     ]
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(profilRows), 'Profil & Kas')
+    addJsonWorksheet(workbook, 'Profil & Kas', profilRows)
 
-    XLSX.writeFile(wb, fileName)
+    await downloadWorkbook(workbook, fileName)
 }
 
 // ============================================================
@@ -190,18 +247,14 @@ export function parseKondisi(str: string): string {
     return 'Baik'
 }
 
-/** Parse file Excel (.xlsx/.xls/.csv) atau Word (.docx) menjadi daftar alat. */
+/** Parse file Excel (.xlsx/.csv) atau Word (.docx) menjadi daftar alat. */
 export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): Promise<ParsedAlatItem[]> {
-    const arrayBuffer = await file.arrayBuffer()
     const filename = file.name.toLowerCase()
     const extracted: ParsedAlatItem[] = []
 
     if (filename.endsWith('.xlsx') || filename.endsWith('.xls') || filename.endsWith('.csv')) {
-        const workbook = XLSX.read(arrayBuffer, { type: 'array' })
-        workbook.SheetNames.forEach((sheetName) => {
-            const worksheet = workbook.Sheets[sheetName]
-            if (!worksheet) return
-            const raw2DRows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, { header: 1, raw: false, defval: '' })
+        const sheets = await readSpreadsheet(file)
+        sheets.forEach(({ name: sheetName, rows: raw2DRows }) => {
             if (!raw2DRows || raw2DRows.length === 0) return
 
             let sheetDefaultCategory = defaultCategory
@@ -312,6 +365,7 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
             }
         })
     } else if (filename.endsWith('.docx') || filename.endsWith('.doc')) {
+        const arrayBuffer = await file.arrayBuffer()
         const { default: mammoth } = await import('mammoth')
         const htmlResult = await mammoth.convertToHtml({ arrayBuffer })
         const textResult = await mammoth.extractRawText({ arrayBuffer })
@@ -417,29 +471,23 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
     return extracted
 }
 
-/** Parse file Excel tarif (.xlsx/.xls/.csv) menjadi daftar tarif. */
+/** Parse file Excel tarif (.xlsx/.csv) menjadi daftar tarif. */
 export async function parseTarifFile(file: File): Promise<ParsedTarifItem[]> {
-    const data = await file.arrayBuffer()
-    const wb = XLSX.read(data, { type: 'array' })
-
-    let sheetName = 'Tarif Harga'
-    if (!wb.SheetNames.includes(sheetName) && wb.SheetNames.length > 0) {
-        sheetName = wb.SheetNames[0]
-    }
-    const ws = wb.Sheets[sheetName]
-    if (!ws) return []
-
-    const rows: Record<string, unknown>[] = XLSX.utils.sheet_to_json(ws)
-    return rows
-        .map((r) => {
-            const namaAlat = String(r['Nama Alat'] || r['nama_alat'] || r['Nama'] || r['Barang'] || '').trim()
+    const sheets = await readSpreadsheet(file)
+    const sheet = sheets.find(({ name }) => name === 'Tarif Harga') || sheets[0]
+    if (!sheet) return []
+    const headers = sheet.rows[0]?.map((header) => header.trim()) || []
+    return sheet.rows.slice(1)
+        .map((row) => {
+            const record = Object.fromEntries(headers.map((header, index) => [header, row[index] || '']))
+            const namaAlat = String(record['Nama Alat'] || record['nama_alat'] || record['Nama'] || record['Barang'] || '').trim()
             if (!namaAlat) return null
-            const kategori = r['Kategori'] || r['kategori']
+            const kategori = record['Kategori'] || record['kategori']
             return {
                 namaAlat,
                 kategori: String(kategori).toLowerCase().includes('paket') ? ('Paket Santri' as const) : ('Umum' as const),
-                jumlah: Math.max(1, Number(r['Jumlah Unit'] || r['Jumlah'] || r['jumlah']) || 1),
-                harga: Math.max(0, Number(r['Harga Sewa (Rp)'] || r['Harga Sewa'] || r['Harga'] || r['harga']) || 0),
+                jumlah: Math.max(1, Number(record['Jumlah Unit'] || record['Jumlah'] || record['jumlah']) || 1),
+                harga: Math.max(0, Number(record['Harga Sewa (Rp)'] || record['Harga Sewa'] || record['Harga'] || record['harga']) || 0),
             }
         })
         .filter((x): x is ParsedTarifItem => x !== null)

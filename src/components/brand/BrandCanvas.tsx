@@ -1,0 +1,158 @@
+// src/components/brand/BrandCanvas.tsx
+// Kerangka halaman auth "framed card" + panel hero sky dengan divider awan organik.
+// Struktur & nilai visual diambil persis dari desain acuan (stitch_santri_media_login_redesign (2)).
+
+import Image from 'next/image'
+
+export function AuthShell({ children }: { children: React.ReactNode }) {
+    return (
+        <div className="flex min-h-screen w-full items-center justify-center bg-gradient-to-br from-brand-50 via-brand-100/50 to-slate-100 p-4 font-sans text-slate-800 antialiased selection:bg-brand-500 selection:text-white sm:p-6 lg:p-8">
+            <main className="relative my-auto flex w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-brand-100/80 bg-white shadow-2xl shadow-brand-950/10 lg:flex-row lg:rounded-[2.5rem]">
+                {children}
+            </main>
+        </div>
+    )
+}
+
+/** Divider awan organik — sisi kanan panel hero (desktop). */
+function CloudWaveDivider() {
+    return (
+        <div className="pointer-events-none absolute inset-y-0 -right-0.5 z-10 hidden w-[140px] lg:block">
+            <svg className="h-full w-full" fill="none" viewBox="0 0 140 720" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0,0 C40,65 60,120 32,200 C5,280 48,350 30,430 C15,510 58,600 24,680 C12,705 5,715 0,720 L140,720 L140,0 Z" fill="#7dd3fc" fillOpacity="0.35" />
+                <path d="M20,0 C60,75 80,140 52,220 C25,300 68,370 50,450 C32,530 75,620 42,695 C28,712 12,718 0,720 L140,720 L140,0 Z" fill="#bae6fd" fillOpacity="0.55" />
+                <path d="M45,0 C85,85 102,155 78,240 C52,325 94,390 74,470 C56,550 96,635 65,720 L140,720 L140,0 Z" fill="#f0f9ff" fillOpacity="0.85" />
+                <path d="M70,0 C110,80 130,150 102,235 C76,320 120,395 98,480 C80,565 120,645 88,720 L140,720 L140,0 Z" fill="#ffffff" />
+            </svg>
+        </div>
+    )
+}
+
+/** Divider gelombang horizontal — transisi hero ke form (mobile). */
+function WaveBottomDivider() {
+    return (
+        <div className="pointer-events-none absolute -bottom-px left-0 right-0 z-10 block lg:hidden">
+            <svg className="h-5 w-full sm:h-12" fill="none" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0,20 C100,40 180,0 260,25 C320,42 360,15 400,25 L400,40 L0,40 Z" fill="#bae6fd" fillOpacity="0.4" />
+                <path d="M0,25 C90,42 160,10 240,30 C310,45 370,18 400,32 L400,40 L0,40 Z" fill="#f0f9ff" fillOpacity="0.7" />
+                <path d="M0,32 C80,45 150,22 230,35 C300,46 360,26 400,35 L400,40 L0,40 Z" fill="#ffffff" />
+            </svg>
+        </div>
+    )
+}
+
+export function BrandHero({
+    eyebrow,
+    children,
+    footer,
+    className = '',
+}: {
+    eyebrow?: string
+    children: React.ReactNode
+    footer?: React.ReactNode
+    className?: string
+}) {
+    return (
+        <section
+            className={`relative z-0 flex min-h-[340px] w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-600 via-brand-500 to-brand-400 p-6 text-white sm:p-10 lg:min-h-[640px] lg:w-[52%] lg:p-12 ${className}`}
+        >
+            <div className="pointer-events-none absolute -left-20 -top-20 h-80 w-80 animate-glow-pulse rounded-full bg-brand-200/25 blur-3xl" />
+            <div className="pointer-events-none absolute -left-10 bottom-10 h-64 w-64 rounded-full bg-brand-700/25 blur-2xl" />
+
+            <div className="relative z-10 pt-2 text-center lg:pt-0 lg:text-left">
+                {eyebrow && (
+                    <span className="text-xs font-bold uppercase tracking-widest text-white drop-shadow-sm sm:text-sm">
+                        {eyebrow}
+                    </span>
+                )}
+            </div>
+
+            {children}
+
+            {footer && (
+                <div className="relative z-10 hidden items-center justify-start gap-3 border-t border-white/30 pt-4 text-left text-[11px] font-bold uppercase tracking-wider text-white drop-shadow-sm lg:flex">
+                    {footer}
+                </div>
+            )}
+
+            <CloudWaveDivider />
+            <WaveBottomDivider />
+        </section>
+    )
+}
+
+export function BrandShowcase({
+    id,
+    title,
+    tagline,
+    pills,
+    className = '',
+}: {
+    id?: string
+    title: string
+    tagline?: string
+    pills?: string[]
+    className?: string
+}) {
+    return (
+        <div
+            id={id}
+            className={`relative z-10 mx-auto my-auto flex w-full max-w-md animate-fade-in-up flex-col items-center py-1 text-center sm:py-6 ${className}`}
+        >
+            <div className="group relative mb-4 cursor-pointer animate-float">
+                <div className="absolute -inset-3 rounded-full bg-gradient-to-r from-brand-200/40 via-white/30 to-brand-400/30 opacity-70 blur-xl transition duration-500 group-hover:opacity-90" />
+                <div className="relative flex h-20 w-20 items-center justify-center rounded-full border border-white/60 bg-white/90 p-3 shadow-lg shadow-brand-950/20 ring-4 ring-white/20 backdrop-blur-md transition-transform duration-300 group-hover:scale-105 sm:h-28 sm:w-28">
+                    <Image
+                        src="/logo.png"
+                        alt="Logo Santri Media"
+                        fill
+                        sizes="(min-width: 640px) 112px, 80px"
+                        className="object-contain drop-shadow-sm"
+                        priority
+                    />
+                </div>
+            </div>
+
+            <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-white drop-shadow-sm sm:text-4xl">
+                {title}
+            </h1>
+
+            {tagline && (
+                <p className="mx-auto mt-2 max-w-sm text-center text-xs font-medium leading-relaxed text-white/95 drop-shadow-sm sm:mt-3 sm:text-sm">
+                    {tagline}
+                </p>
+            )}
+
+            {pills && (
+                <div className="mt-4 flex max-w-md flex-wrap items-center justify-center gap-2 sm:mt-6">
+                    {pills.map((pill) => (
+                        <span key={pill} className="brand-pill backdrop-blur-md">
+                            {pill}
+                        </span>
+                    ))}
+                </div>
+            )}
+        </div>
+    )
+}
+
+export function FormPanel({ children }: { children: React.ReactNode }) {
+    return (
+        <section className="relative z-10 flex w-full flex-1 flex-col justify-center bg-white p-6 sm:p-10 lg:w-[48%] lg:p-12">
+            <div className="mx-auto w-full max-w-md">{children}</div>
+        </section>
+    )
+}
+
+export function FormDivider({ label }: { label: string }) {
+    return (
+        <div className="relative my-5 sm:my-6">
+            <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-200" />
+            </div>
+            <div className="relative flex justify-center text-xs">
+                <span className="bg-white px-3 font-medium lowercase text-slate-400">{label}</span>
+            </div>
+        </div>
+    )
+}

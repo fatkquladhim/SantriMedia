@@ -34,7 +34,7 @@ export function DataTable<TData, TValue>({
     columns,
     data,
     searchKey,
-    searchPlaceholder = "Search...",
+    searchPlaceholder = "Cari...",
 }: DataTableProps<TData, TValue>) {
     const [sorting, setSorting] = useState<SortingState>([])
     const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
@@ -59,7 +59,7 @@ export function DataTable<TData, TValue>({
             {/* Toolbar (Search) */}
             {searchKey && (
                 <div className="flex items-center justify-between">
-                    <div className="relative w-72">
+                    <div className="relative w-full sm:w-72">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                         <input
                             placeholder={searchPlaceholder}
@@ -67,7 +67,7 @@ export function DataTable<TData, TValue>({
                             onChange={(event) =>
                                 table.getColumn(searchKey)?.setFilterValue(event.target.value)
                             }
-                            className="h-10 w-full pl-10 pr-4 rounded-xl border border-slate-200 bg-white/50 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                            className="min-h-[44px] w-full pl-10 pr-4 rounded-xl border border-slate-200 bg-white/50 text-[16px] focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all shadow-sm sm:text-sm"
                         />
                     </div>
                 </div>
@@ -100,7 +100,7 @@ export function DataTable<TData, TValue>({
                                 <TableRow
                                     key={row.id}
                                     data-state={row.getIsSelected() && "selected"}
-                                    className="hover:bg-blue-50/30 transition-colors"
+                                    className="hover:bg-brand-50/30 transition-colors"
                                 >
                                     {row.getVisibleCells().map((cell) => (
                                         <TableCell key={cell.id} className="py-4">
@@ -112,7 +112,7 @@ export function DataTable<TData, TValue>({
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={columns.length} className="h-32 text-center text-slate-500">
-                                    No results found.
+                                    Tidak ada data.
                                 </TableCell>
                             </TableRow>
                         )}
@@ -121,25 +121,25 @@ export function DataTable<TData, TValue>({
             </div>
 
             {/* Pagination */}
-            <div className="flex items-center justify-between px-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-2">
                 <p className="text-sm text-slate-500 font-medium">
-                    Showing {table.getState().pagination.pageIndex * table.getState().pagination.pageSize + 1} to{' '}
-                    {Math.min((table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize, table.getFilteredRowModel().rows.length)}{' '}
-                    of {table.getFilteredRowModel().rows.length} entries
+                    Menampilkan {table.getState().pagination.pageIndex * table.getState().pagination.pageSize + 1}–{Math.min((table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize, table.getFilteredRowModel().rows.length)} dari {table.getFilteredRowModel().rows.length} data
                 </p>
                 <div className="flex items-center gap-2">
                     <button
                         onClick={() => table.previousPage()}
+                        aria-label="Halaman sebelumnya"
                         disabled={!table.getCanPreviousPage()}
-                        className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+                        className="flex min-h-[44px] min-w-[44px] items-center justify-center p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-brand-50 hover:text-brand-600 hover:border-brand-200 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
                     >
                         <ChevronLeft size={18} />
                     </button>
 
                     <button
                         onClick={() => table.nextPage()}
+                        aria-label="Halaman berikutnya"
                         disabled={!table.getCanNextPage()}
-                        className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+                        className="flex min-h-[44px] min-w-[44px] items-center justify-center p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-brand-50 hover:text-brand-600 hover:border-brand-200 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
                     >
                         <ChevronRight size={18} />
                     </button>

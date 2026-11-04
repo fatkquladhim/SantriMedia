@@ -15,6 +15,7 @@ import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { CommandPalette } from './CommandPalette'
 import { createClient } from '@/lib/supabase/client'
+import type { ApiListResponse, TableRow } from '@/types/api'
 
 export function Header() {
     const { toggleMobile } = useSidebarStore()
@@ -26,7 +27,7 @@ export function Header() {
     const notifRef = useRef<HTMLDivElement>(null)
     const profileRef = useRef<HTMLDivElement>(null)
 
-    const { data: notifData, fetchData: fetchNotifs } = useApi('/notifications?is_read=false', { immediate: !!user })
+    const { data: notifData, fetchData: fetchNotifs } = useApi<ApiListResponse<TableRow<'notifications'>>>('/notifications?is_read=false', { immediate: !!user })
     const [isPinging, setIsPinging] = useState(false)
     
     const notifications = notifData?.data || []
@@ -86,7 +87,7 @@ export function Header() {
         }
     }
 
-    const handleMarkRead = async (id: string, link?: string) => {
+    const handleMarkRead = async (id: string, link?: string | null) => {
         try {
             // Optimistic update: remove from local state immediately
             // Since we use useApi hook, we'd ideally filter locally OR just fetch. 
@@ -97,7 +98,7 @@ export function Header() {
                 if (link.startsWith('/')) {
                     router.push(link)
                 } else {
-                    window.location.href = link
+                    window.location.assign(link)
                 }
             }
         } catch (err) {
@@ -126,7 +127,8 @@ export function Header() {
             <div className="flex items-center gap-4 lg:hidden">
                 <button
                     onClick={toggleMobile}
-                    className="p-2 -ml-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800/50 rounded-xl transition-all"
+                    aria-label="Buka menu"
+                    className="flex min-h-[44px] min-w-[44px] items-center justify-center p-2 -ml-2 text-slate-500 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-slate-800/50 rounded-xl transition-all"
                 >
                     <Menu size={24} />
                 </button>
@@ -136,7 +138,7 @@ export function Header() {
             <div className="hidden lg:flex items-center">
                 <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                     <span className="font-normal text-slate-500">Selamat datang kembali,</span>
-                    <span className="text-blue-700 dark:text-blue-400 capitalize">{user?.fullName?.split(' ')[0] || 'User'}</span>
+                    <span className="text-brand-700 dark:text-brand-400 capitalize">{user?.fullName?.split(' ')[0] || 'Pengguna'}</span>
                     <span className="text-2xl animate-wave origin-bottom-right">👋</span>
                 </h2>
             </div>
@@ -146,10 +148,10 @@ export function Header() {
                 {/* Search Interaction */}
                 <button 
                     onClick={() => setIsSearchOpen(true)}
-                    className="hidden sm:flex items-center gap-3 px-4 py-2 text-slate-400 hover:text-blue-600 bg-slate-50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-800 rounded-xl border border-transparent hover:border-blue-100 dark:hover:border-blue-900/30 transition-all shadow-sm group"
+                    className="flex min-h-[44px] items-center gap-3 px-4 py-2 text-slate-400 hover:text-brand-600 bg-slate-50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-800 rounded-xl border border-transparent hover:border-brand-100 dark:hover:border-brand-900/30 transition-all shadow-sm group"
                 >
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:scale-110 transition-transform"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-                    <span className="text-xs font-bold uppercase tracking-wider">Search...</span>
+                    <span className="hidden text-xs font-bold uppercase tracking-wider sm:inline">Cari</span>
                     <kbd className="hidden lg:inline-flex h-5 items-center gap-1 rounded border bg-white px-1.5 font-mono text-[10px] font-medium text-slate-400 opacity-100">
                         <span className="text-xs">⌘</span>K
                     </kbd>
@@ -160,8 +162,8 @@ export function Header() {
                     <button 
                         onClick={() => setIsNotifOpen(!isNotifOpen)}
                         className={cn(
-                            "p-2.5 text-slate-400 hover:text-blue-600 hover:bg-white dark:hover:bg-slate-800 rounded-full transition-all shadow-sm relative",
-                            isPinging && "animate-bounce text-blue-600 bg-blue-50"
+                            "flex min-h-[44px] min-w-[44px] items-center justify-center p-2.5 text-slate-400 hover:text-brand-600 hover:bg-white dark:hover:bg-slate-800 rounded-full transition-all shadow-sm relative",
+                            isPinging && "animate-bounce text-brand-600 bg-brand-50"
                         )}
                     >
                         <Bell size={20} className={cn(isPinging && "animate-pulse")} />
@@ -173,11 +175,11 @@ export function Header() {
 
                     {/* Notification Dropdown */}
                     {isNotifOpen && (
-                        <div className="absolute top-full right-0 mt-2 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/50 rounded-2xl shadow-xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-4 duration-200">
+                        <div className="absolute top-full right-0 mt-2 w-80 max-sm:fixed max-sm:top-[84px] max-sm:left-4 max-sm:right-4 max-sm:w-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/50 rounded-2xl shadow-xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-4 duration-200">
                             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
                                 <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200">Notifikasi</h3>
                                 {unreadCount > 0 && (
-                                    <button onClick={handleMarkAllRead} className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1">
+                                    <button onClick={handleMarkAllRead} className="text-xs font-semibold text-brand-600 hover:text-brand-700 flex min-h-[44px] sm:min-h-0 items-center gap-1">
                                         <CheckCircle2 size={12} /> Tandai dibaca
                                     </button>
                                 )}
@@ -188,15 +190,15 @@ export function Header() {
                                         Tidak ada notifikasi baru.
                                     </div>
                                 ) : (
-                                    notifications.map((notif: any) => (
+                                    notifications.map((notif) => (
                                         <div 
                                             key={notif.id} 
                                             onClick={() => handleMarkRead(notif.id, notif.link)}
                                             className="px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-50 dark:border-slate-800/50 last:border-0 transition-colors cursor-pointer group"
                                         >
                                             <div className="flex justify-between gap-2">
-                                                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 line-clamp-1 group-hover:text-blue-600 transition-colors">{notif.title}</p>
-                                                {!notif.is_read && <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0 mt-1.5 animate-pulse"></div>}
+                                                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 line-clamp-1 group-hover:text-brand-600 transition-colors">{notif.title}</p>
+                                                {!notif.is_read && <div className="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0 mt-1.5 animate-pulse"></div>}
                                             </div>
                                             <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{notif.message}</p>
                                         </div>
@@ -211,9 +213,9 @@ export function Header() {
                 <div className="relative" ref={profileRef}>
                     <button 
                         onClick={() => setIsProfileOpen(!isProfileOpen)}
-                        className="flex items-center gap-3 pl-5 border-l border-slate-200 dark:border-slate-700/50 hover:opacity-80 transition-all focus:outline-none group"
+                        className="flex min-h-[44px] items-center gap-3 pl-5 border-l border-slate-200 dark:border-slate-700/50 hover:opacity-80 transition-all focus:outline-none group"
                     >
-                        <div className="h-10 w-10 aspect-square rounded-full bg-gradient-to-br from-blue-100 to-sky-100 dark:from-blue-900/50 dark:to-sky-900/50 border border-blue-200 dark:border-blue-800/50 flex items-center justify-center text-blue-700 dark:text-blue-400 font-bold overflow-hidden shrink-0 shadow-sm group-hover:ring-2 ring-blue-500/20 transition-all">
+                        <div className="h-10 w-10 aspect-square rounded-full bg-gradient-to-br from-brand-100 to-brand-100 dark:from-brand-900/50 dark:to-brand-900/50 border border-brand-200 dark:border-brand-800/50 flex items-center justify-center text-brand-700 dark:text-brand-400 font-bold overflow-hidden shrink-0 shadow-sm group-hover:ring-2 ring-brand-500/20 transition-all">
                             {user?.avatarUrl ? (
                                 <img src={user.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
                             ) : (
@@ -221,7 +223,7 @@ export function Header() {
                             )}
                         </div>
                         <div className="text-left hidden md:block group-hover:translate-x-0.5 transition-transform">
-                            <p className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate max-w-[120px]">{user?.fullName || 'User'}</p>
+                            <p className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate max-w-[120px]">{user?.fullName || 'Pengguna'}</p>
                             <p className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none mt-0.5">{user?.baseRole.replace('_', ' ')}</p>
                         </div>
                         <ChevronDown size={14} className={cn("text-slate-400 transition-transform duration-300", isProfileOpen && "rotate-180")} />
@@ -231,7 +233,7 @@ export function Header() {
                     {isProfileOpen && (
                         <div className="absolute top-full right-0 mt-3 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/50 rounded-2xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20">
-                                <p className="text-xs font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1">Signed in as</p>
+                                <p className="text-xs font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1">Masuk sebagai</p>
                                 <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{user?.email}</p>
                             </div>
                             
@@ -240,15 +242,15 @@ export function Header() {
                                     href="/dashboard/profile"
                                     prefetch={true}
                                     onClick={() => setIsProfileOpen(false)}
-                                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-500/10 hover:text-blue-700 dark:hover:text-blue-400 rounded-xl transition-all"
+                                    className="flex min-h-[44px] sm:min-h-0 items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-brand-500/10 hover:text-brand-700 dark:hover:text-brand-400 rounded-xl transition-all"
                                 >
-                                    <UserIcon size={18} /> My Profile
+                                    <UserIcon size={18} /> Profil Saya
                                 </Link>
                                 <Link 
                                     href="/dashboard/settings"
                                     prefetch={true}
                                     onClick={() => setIsProfileOpen(false)}
-                                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-500/10 hover:text-blue-700 dark:hover:text-blue-400 rounded-xl transition-all"
+                                    className="flex min-h-[44px] sm:min-h-0 items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-brand-500/10 hover:text-brand-700 dark:hover:text-brand-400 rounded-xl transition-all"
                                 >
                                     <Settings size={18} /> Settings
                                 </Link>
@@ -257,9 +259,9 @@ export function Header() {
                                 
                                 <button 
                                     onClick={() => { logout(); setIsProfileOpen(false); }}
-                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl transition-all"
+                                    className="w-full flex min-h-[44px] sm:min-h-0 items-center gap-3 px-4 py-2.5 text-sm font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl transition-all"
                                 >
-                                    <LogOut size={18} /> Sign Out
+                                    <LogOut size={18} /> Keluar
                                 </button>
                             </div>
                         </div>

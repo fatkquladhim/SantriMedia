@@ -13,6 +13,7 @@ import { Plus, Calendar, Clock, MapPin, CheckCircle2, XCircle, AlertCircle, Info
 import { format } from 'date-fns'
 import { id } from 'date-fns/locale'
 import { Badge } from '@/components/ui/Badge'
+import type { ApiListResponse, IzinApi } from '@/types/api'
 
 export default function IzinPage() {
     const router = useRouter()
@@ -20,7 +21,7 @@ export default function IzinPage() {
     const isAdmin = user?.baseRole === 'admin'
 
     // Endpoint respects the backend logic: standard user fetches only theirs. Admin/staf sees all.
-    const { data, isLoading, error, fetchData } = useApi('/izin', { immediate: false })
+    const { data, isLoading, error, fetchData } = useApi<ApiListResponse<IzinApi>>('/izin', { immediate: false })
 
     useEffect(() => {
         if (user) {
@@ -94,7 +95,7 @@ export default function IzinPage() {
                     <p className="text-slate-500 dark:text-slate-400 mt-1">Ajukan izin dan pantau status persetujuan secara real-time.</p>
                 </div>
                 <Button
-                    className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-md transition-transform active:scale-95"
+                    className="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl shadow-md transition-transform active:scale-95"
                     onClick={() => setIsModalOpen(true)}
                 >
                     <Plus size={18} /> Pengajuan Baru
@@ -110,10 +111,10 @@ export default function IzinPage() {
                 size="lg"
             >
                 <div className="space-y-5 pt-2">
-                    <div className="space-y-2 focus-within:text-blue-700 transition-colors">
+                    <div className="space-y-2 focus-within:text-brand-700 transition-colors">
                         <label className="text-sm font-bold text-slate-700 ml-1">Keperluan / Alasan Izin</label>
                         <textarea
-                            className="w-full min-h-[100px] p-4 rounded-xl border border-slate-200 bg-slate-50/50 text-sm focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition-all resize-none shadow-inner"
+                            className="w-full min-h-[100px] p-4 rounded-xl border border-slate-200 bg-slate-50/50 text-[16px] sm:text-sm focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none transition-all resize-none shadow-inner"
                             placeholder="Contoh: Sakit / Kepentingan Keluarga mendesak..."
 
                             value={formData.alasan}
@@ -146,7 +147,7 @@ export default function IzinPage() {
 
                     <div className="flex justify-end gap-3 pt-6 border-t border-slate-100">
                         <Button variant="outline" className="rounded-xl px-6" onClick={() => setIsModalOpen(false)}>Batal</Button>
-                        <Button onClick={handleSubmit} isLoading={submitting} className="rounded-xl bg-blue-600 hover:bg-blue-700 px-8 text-white shadow-md">
+                        <Button onClick={handleSubmit} isLoading={submitting} className="rounded-xl bg-brand-600 hover:bg-brand-700 px-8 text-white shadow-md">
                             Kirim Pengajuan
                         </Button>
                     </div>
@@ -158,7 +159,7 @@ export default function IzinPage() {
 
             <div className="space-y-4">
                 <div className="flex items-center gap-2 px-2">
-                    <History size={20} className="text-blue-500" />
+                    <History size={20} className="text-brand-500" />
                     <h2 className="text-xl font-bold text-slate-800">Riwayat Pengajuan</h2>
                 </div>
 
@@ -183,8 +184,8 @@ export default function IzinPage() {
                             <p className="text-slate-400 font-medium">Belum ada riwayat pengajuan izin.</p>
                         </div>
                     ) : (
-                        izinList.map((izin: any) => (
-                            <div key={izin.id} className="group glass-panel p-5 rounded-3xl border border-slate-200/60 bg-white/40 hover:bg-white hover:border-blue-300 transition-all duration-300 flex flex-col shadow-sm hover:shadow-md">
+                        izinList.map((izin) => (
+                            <div key={izin.id} className="group glass-panel p-5 rounded-3xl border border-slate-200/60 bg-white/40 hover:bg-white hover:border-brand-300 transition-all duration-300 flex flex-col shadow-sm hover:shadow-md">
                                 <div className="flex justify-between items-start mb-4">
 
                                     <div className="flex flex-col">
@@ -194,7 +195,7 @@ export default function IzinPage() {
                                                 {format(new Date(izin.jam_keluar), 'dd MMM yyyy', { locale: id })}
                                             </span>
                                         </div>
-                                        <div className="flex items-center gap-1.5 text-blue-600 font-bold">
+                                        <div className="flex items-center gap-1.5 text-brand-600 font-bold">
                                             <Clock size={14} />
                                             <span className="text-xs">
                                                 {format(new Date(izin.jam_keluar), 'HH:mm')} - {izin.estimasi_kembali ? format(new Date(izin.estimasi_kembali), 'HH:mm') : '?'} (Selesai)
@@ -202,8 +203,8 @@ export default function IzinPage() {
                                         </div>
 
                                     </div>
-                                    <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest border ${izin.status === 'approved'
-                                        ? 'bg-blue-50 text-blue-600 border-blue-100'
+                                    <span className={`px-3 py-1 rounded-full text-xs sm:text-[10px] font-bold uppercase tracking-widest border ${izin.status === 'approved'
+                                        ? 'bg-brand-50 text-brand-600 border-brand-100'
                                         : izin.status === 'rejected'
                                             ? 'bg-rose-50 text-rose-600 border-rose-100'
                                             : 'bg-amber-50 text-amber-600 border-amber-100'
@@ -221,19 +222,19 @@ export default function IzinPage() {
                                         <p className="text-sm font-bold text-slate-700 line-clamp-1">{izin.tujuan || 'Tanpa Tujuan'}</p>
                                     </div>
                                     <p className="text-xs text-slate-500 line-clamp-2 bg-slate-50/50 p-3 rounded-xl border border-slate-100 group-hover:bg-white transition-colors italic">
-                                        "{izin.alasan}"
+                                        &quot;{izin.alasan}&quot;
                                     </p>
                                 </div>
 
                                 <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
                                     <div className="flex items-center gap-2">
-                                        <div className="w-6 h-6 rounded-full bg-slate-200 border-2 border-white shadow-sm flex items-center justify-center text-[10px] font-bold text-slate-500">
+                                        <div className="w-6 h-6 rounded-full bg-slate-200 border-2 border-white shadow-sm flex items-center justify-center text-xs sm:text-[10px] font-bold text-slate-500">
                                             {izin.user?.nama?.charAt(0) || 'U'}
                                         </div>
-                                        <span className="text-[10px] font-medium text-slate-400">Pendaftar</span>
+                                        <span className="text-xs sm:text-[10px] font-medium text-slate-400">Pendaftar</span>
                                     </div>
                                     {izin.status === 'approved' ? (
-                                        <CheckCircle2 size={16} className="text-blue-500" />
+                                        <CheckCircle2 size={16} className="text-brand-500" />
                                     ) : izin.status === 'rejected' ? (
                                         <XCircle size={16} className="text-rose-500" />
                                     ) : (

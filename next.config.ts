@@ -7,6 +7,15 @@ const nextConfig: NextConfig = {
   },
   // Remove X-Powered-By header
   poweredByHeader: false,
+  // API dipanggil same-origin (lihat src/lib/api.ts); Next yang meneruskan ke
+  // backend, jadi satu tunnel cukup untuk front+back dan CORS tidak ikut pusing.
+  async rewrites() {
+    const backend = process.env.BACKEND_PROXY_URL || 'http://localhost:5000';
+    return [{ source: '/api/v1/:path*', destination: `${backend}/api/v1/:path*` }];
+  },
+  // Cloudflare quick tunnel memberi hostname acak *.trycloudflare.com; tanpa ini
+  // next dev menolak request lintas origin.
+  allowedDevOrigins: ['*.trycloudflare.com'],
 };
 
 export default nextConfig;

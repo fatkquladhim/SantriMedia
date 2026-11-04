@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApi, invalidateCache } from '@/hooks/useApi'
 import { apiFetch } from '@/lib/api'
 import { Card } from '@/components/ui/Card'
@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import {
     Alat, Sewa, HargaSewaItem, StatusSewa, KategoriSewa, JenisSewa, ReturnStatus,
     mapAlatFromApi, mapHargaFromApi, mapSewaFromApi, mapSewaToApi,
@@ -16,9 +17,19 @@ import {
 import { formatRupiah, daysBetween, getErrorMessage } from '@/features/staff-alat/lib/staffAlatUtils'
 import {
     ArrowUpDown, Search, Plus, Download, Filter, DollarSign, Tag,
-    Trash2, Edit2, HelpCircle, Package,
+    Trash2, Edit2, HelpCircle, Package, Banknote,
 } from 'lucide-react'
 import Image from 'next/image'
+import type { ApiDataResponse, ApiListResponse } from '@/types/api'
+
+interface SewaLedgerRespon {
+    sewa_id: string
+    harga_sewa: number
+    dibayar: number
+    sisa: number
+    status: string
+    jenis: string
+}
 
 type SortField = 'namaPenyewa' | 'kategori' | 'tanggalPenyewaan' | 'tanggalPengembalian' | 'hargaSewa' | 'status'
 type SortOrder = 'asc' | 'desc'
@@ -79,9 +90,21 @@ export default function SewaTab() {
     const [submitting, setSubmitting] = useState(false)
     const [isPriceListOpen, setIsPriceListOpen] = useState(false)
 
-    const { data: sewaRes, isLoading: isLoadingSewa, fetchData: fetchSewa } = useApi('/staff-alat/sewa?limit=100', { immediate: false })
-    const { data: alatRes, isLoading: isLoadingAlat, fetchData: fetchAlat } = useApi('/inventaris?limit=100', { immediate: false })
-    const { data: hargaRes, isLoading: isLoadingHarga, fetchData: fetchHarga } = useApi('/staff-alat/harga-sewa?limit=100', { immediate: false })
+    const [deleteTarget, setDeleteTarget] = useState<Sewa | null>(null)
+    const [isDeleting, setIsDeleting] = useState(false)
+    const [formError, setFormError] = useState<string | null>(null)
+
+    const [paymentTarget, setPaymentTarget] = useState<Sewa | null>(null)
+    const [ledgerInfo, setLedgerInfo] = useState<SewaLedgerRespon | null>(null)
+    const [payAmount, setPayAmount] = useState('')
+    const [payKeterangan, setPayKeterangan] = useState('')
+    const [payError, setPayError] = useState<string | null>(null)
+    const [isLoadingLedger, setIsLoadingLedger] = useState(false)
+    const [isPaying, setIsPaying] = useState(false)
+
+    const { data: sewaRes, isLoading: isLoadingSewa, fetchData: fetchSewa } = useApi<ApiListResponse<Parameters<typeof mapSewaFromApi>[0]>>('/staff-alat/sewa?limit=100', { immediate: false })
+    const { data: alatRes, isLoading: isLoadingAlat, fetchData: fetchAlat } = useApi<ApiListResponse<Parameters<typeof mapAlatFromApi>[0]>>('/inventaris?limit=100', { immediate: false })
+    const { data: hargaRes, isLoading: isLoadingHarga, fetchData: fetchHarga } = useApi<ApiListResponse<Parameters<typeof mapHargaFromApi>[0]>>('/staff-alat/harga-sewa?limit=100', { immediate: false })
 
     const sewa: Sewa[] = useMemo(() => (sewaRes?.data || []).map(mapSewaFromApi), [sewaRes])
     const alat: Alat[] = useMemo(() => (alatRes?.data || []).map(mapAlatFromApi), [alatRes])
@@ -93,6 +116,15 @@ export default function SewaTab() {
         fetchSewa()
         fetchAlat()
         fetchHarga()
+        // Status "Terlambat" normalnya dipasang cron 07:00; kalau server baru hidup
+        // setelah jam itu, tab ini yang memicunya. Notifikasi sudah dedup 24 jam.
+        // shortcut: dipanggil tiap tab dibuka, <100 transaksi aktif.
+        apiFetch('/staff-alat/scan-deadlines', { method: 'POST' })
+            .then(() => {
+                invalidateCache('/staff-alat/sewa?limit=100')
+                return fetchSewa()
+            })
+            .catch(() => {})
     }, [fetchSewa, fetchAlat, fetchHarga])
 
     const handleRefresh = async () => {
@@ -155,8 +187,15 @@ export default function SewaTab() {
 
     const finalPrice = form.jenis === 'Peminjaman' ? 0 : (form.hargaManual !== null ? form.hargaManual : calculatedPrice)
 
+    // Reset hargaManual hanya untuk perubahan user; form yang dibuka programatik
+    // (openEditForm mengisi hargaManual dari data tersimpan) jangan ikut ter-reset.
+    const skipHargaResetRef = useRef(false)
     useEffect(() => {
-        setForm((prev) => ({ ...prev, hargaManual: null }))
+        if (skipHargaResetRef.current) {
+            skipHargaResetRef.current = false
+            return
+        }
+        setForm((prev) => (prev.hargaManual === null ? prev : { ...prev, hargaManual: null }))
     }, [form.selectedIds, form.kategori, form.jenis])
 
     const toggleAlat = (id: string) => {
@@ -180,10 +219,12 @@ export default function SewaTab() {
         setEditingId(null)
         setForm(emptyForm())
         setFormSearch('')
+        setFormError(null)
         setIsFormOpen(true)
     }
 
     const openEditForm = (item: Sewa) => {
+        skipHargaResetRef.current = true
         setEditingId(item.id)
         const quantities: Record<string, number> = {}
         item.items.forEach((i) => {
@@ -204,20 +245,16 @@ export default function SewaTab() {
             statusPengembalian: item.statusPengembalian,
         })
         setFormSearch('')
+        setFormError(null)
         setIsFormOpen(true)
     }
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!form.namaPenyewa.trim()) {
-            alert('Nama penyewa harus diisi!')
-            return
-        }
-        if (form.selectedIds.length === 0) {
-            alert('Pilih minimal satu alat multimedia!')
-            return
-        }
+        if (!form.namaPenyewa.trim()) { setFormError('Nama penyewa harus diisi!'); return }
+        if (form.selectedIds.length === 0) { setFormError('Pilih minimal satu alat multimedia!'); return }
         setSubmitting(true)
+        setFormError(null)
         try {
             const payload = mapSewaToApi({
                 namaPenyewa: form.namaPenyewa,
@@ -243,7 +280,7 @@ export default function SewaTab() {
             setIsFormOpen(false)
             await handleRefresh()
         } catch (err: unknown) {
-            alert(getErrorMessage(err, 'Gagal menyimpan transaksi'))
+            setFormError(getErrorMessage(err, 'Gagal menyimpan transaksi'))
         } finally {
             setSubmitting(false)
         }
@@ -267,13 +304,59 @@ export default function SewaTab() {
         }
     }
 
-    const handleDelete = async (id: string, nama: string) => {
-        if (!confirm(`Hapus transaksi atas nama "${nama}"?`)) return
+    const confirmDelete = async () => {
+        if (!deleteTarget) return
+        setIsDeleting(true)
         try {
-            await apiFetch(`/staff-alat/sewa/${id}`, { method: 'DELETE' })
+            await apiFetch(`/staff-alat/sewa/${deleteTarget.id}`, { method: 'DELETE' })
+            setDeleteTarget(null)
             await handleRefresh()
         } catch (err: unknown) {
             alert(getErrorMessage(err, 'Gagal menghapus transaksi'))
+        } finally {
+            setIsDeleting(false)
+        }
+    }
+
+    const openPayment = async (item: Sewa) => {
+        setPaymentTarget(item)
+        setLedgerInfo(null)
+        setPayKeterangan('')
+        setPayError(null)
+        setIsLoadingLedger(true)
+        try {
+            const res = await apiFetch<ApiDataResponse<SewaLedgerRespon>>(`/staff-alat/sewa/${item.id}/kas`)
+            const info = res?.data || null
+            setLedgerInfo(info)
+            setPayAmount(String(info?.sisa ?? item.hargaSewa))
+        } catch (err: unknown) {
+            setPayError(getErrorMessage(err, 'Gagal memuat sisa pembayaran'))
+        } finally {
+            setIsLoadingLedger(false)
+        }
+    }
+
+    const handleRecordPayment = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!paymentTarget) return
+        const nilai = Math.abs(Number(payAmount.replace(/[^\d]/g, '')) || 0)
+        if (nilai <= 0) { setPayError('Nilai pembayaran harus lebih dari 0'); return }
+        setIsPaying(true)
+        setPayError(null)
+        try {
+            await apiFetch(`/staff-alat/sewa/${paymentTarget.id}/kas`, {
+                method: 'POST',
+                body: JSON.stringify({
+                    amount: nilai,
+                    keterangan: payKeterangan.trim() || undefined,
+                }),
+            })
+            setPaymentTarget(null)
+            await handleRefresh()
+        } catch (err: unknown) {
+            setPayError(getErrorMessage(err, 'Gagal mencatat pembayaran'))
+        } finally {
+            setIsPaying(false)
         }
     }
 
@@ -304,7 +387,7 @@ export default function SewaTab() {
                     </Button>
                     <Button variant="outline" onClick={async () => {
                         const { downloadSewaExcel } = await import('@/features/staff-alat/lib/excelService')
-                        downloadSewaExcel(filteredSewa)
+                        await downloadSewaExcel(filteredSewa)
                     }} tooltip="Ekspor transaksi ke Excel">
                         <Download size={16} className="text-emerald-500" /> Ekspor Excel
                     </Button>
@@ -318,13 +401,13 @@ export default function SewaTab() {
             <Card className="p-4 rounded-2xl">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="relative">
-                        <Search size={16} className="absolute left-3 top-3 text-slate-400" />
+                        <Search size={16} className="absolute left-3 top-3.5 sm:top-3 text-slate-400" />
                         <input
                             type="text"
                             placeholder="Cari nama penyewa atau catatan..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-9 pr-3 h-10 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                            className="w-full pl-9 pr-3 h-11 sm:h-10 text-[16px] sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500"
                         />
                     </div>
                     <div className="flex items-center gap-2">
@@ -395,23 +478,23 @@ export default function SewaTab() {
                                     const daysLeft = daysBetween(todayStr, item.tanggalPengembalian)
                                     const isOverdue = daysLeft < 0 && item.statusPengembalian === 'Belum Mengembalikan'
                                     return (
-                                        <tr key={item.id} className="hover:bg-blue-50/30 transition-colors">
+                                        <tr key={item.id} className="hover:bg-brand-50/30 transition-colors">
                                             <td className="p-4 font-mono text-xs text-slate-400">{index + 1}</td>
                                             <td className="p-4 font-semibold text-slate-900">
                                                 {item.namaPenyewa}
                                                 {item.catatan && (
-                                                    <span className="block text-[10px] font-normal text-slate-400 truncate max-w-[160px]">{item.catatan}</span>
+                                                    <span className="block text-xs sm:text-[10px] font-normal text-slate-400 truncate max-w-[160px]">{item.catatan}</span>
                                                 )}
                                             </td>
                                             <td className="p-4 max-w-[280px]">
                                                 <div className="flex flex-wrap gap-1.5">
                                                     {(item.items || []).map((i, tIdx) => (
-                                                        <span key={`${i.id}-${tIdx}`} className="inline-flex items-center gap-1 text-[11px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md text-slate-700">
+                                                        <span key={`${i.id}-${tIdx}`} className="inline-flex items-center gap-1 text-xs sm:text-[11px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md text-slate-700">
                                                             {i.alat?.gambar ? (
                                                                 <Image src={i.alat.gambar} alt={i.namaAlat || ''} width={14} height={14} className="w-3.5 h-3.5 rounded-sm object-cover shrink-0" referrerPolicy="no-referrer" unoptimized />
                                                             ) : null}
                                                             <span className="truncate max-w-[130px]" title={i.namaAlat || undefined}>{i.namaAlat || '(alat terhapus)'}</span>
-                                                            <span className="px-1 bg-indigo-100 text-indigo-600 font-bold rounded text-[9px]">x{i.jumlah}</span>
+                                                            <span className="px-1 bg-indigo-100 text-indigo-600 font-bold rounded text-xs sm:text-[9px]">x{i.jumlah}</span>
                                                         </span>
                                                     ))}
                                                 </div>
@@ -420,7 +503,7 @@ export default function SewaTab() {
                                                 {item.jenis === 'Peminjaman' ? (
                                                     <Badge className="bg-amber-100 text-amber-700 border-amber-200 font-black uppercase">Peminjaman</Badge>
                                                 ) : (
-                                                    <Badge className={`font-black uppercase ${item.kategori === 'Paket Santri' ? 'bg-purple-100 text-purple-700 border-purple-200' : 'bg-blue-100 text-blue-700 border-blue-200'}`}>
+                                                    <Badge className={`font-black uppercase ${item.kategori === 'Paket Santri' ? 'bg-purple-100 text-purple-700 border-purple-200' : 'bg-brand-100 text-brand-700 border-brand-200'}`}>
                                                         Sewa ({item.kategori})
                                                     </Badge>
                                                 )}
@@ -459,10 +542,15 @@ export default function SewaTab() {
                                             </td>
                                             <td className="p-4 text-center">
                                                 <div className="flex items-center justify-center gap-1.5">
-                                                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-lg text-blue-600 hover:bg-blue-50" tooltip="Ubah Transaksi" onClick={() => openEditForm(item)}>
+                                                    {item.jenis === 'Penyewaan' && item.status !== 'Lunas' && (
+                                                        <Button variant="ghost" size="sm" className="h-11 w-11 p-0 rounded-lg sm:h-8 sm:w-8 text-emerald-600 hover:bg-emerald-50" tooltip="Catat Pembayaran" onClick={() => openPayment(item)}>
+                                                            <Banknote size={14} />
+                                                        </Button>
+                                                    )}
+                                                    <Button variant="ghost" size="sm" className="h-11 w-11 p-0 rounded-lg sm:h-8 sm:w-8 text-brand-600 hover:bg-brand-50" tooltip="Ubah Transaksi" onClick={() => openEditForm(item)}>
                                                         <Edit2 size={14} />
                                                     </Button>
-                                                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-lg text-rose-500 hover:bg-rose-50" tooltip="Hapus" onClick={() => handleDelete(item.id, item.namaPenyewa)}>
+                                                    <Button variant="ghost" size="sm" className="h-11 w-11 p-0 rounded-lg sm:h-8 sm:w-8 text-rose-500 hover:bg-rose-50" tooltip="Hapus" onClick={() => setDeleteTarget(item)}>
                                                         <Trash2 size={14} />
                                                     </Button>
                                                 </div>
@@ -482,8 +570,8 @@ export default function SewaTab() {
                     <p className="text-xs text-slate-500">
                         Tarif ini disinkronkan dari menu <strong>Tarif Harga</strong>. Sistem otomatis memakainya untuk menaksir total sewa baru.
                     </p>
-                    <div className="border border-slate-200 rounded-xl overflow-hidden max-h-[350px] overflow-y-auto">
-                        <table className="w-full text-left border-collapse text-xs">
+                    <div className="border border-slate-200 rounded-xl overflow-x-auto max-h-[350px] overflow-y-auto">
+                        <table className="w-full min-w-[420px] text-left border-collapse text-xs">
                             <thead>
                                 <tr className="bg-slate-50 border-b border-slate-200 font-black uppercase tracking-wider text-slate-500">
                                     <th className="p-3">Nama Alat</th>
@@ -499,7 +587,7 @@ export default function SewaTab() {
                                     <tr key={p.id} className="hover:bg-slate-50">
                                         <td className="p-3 font-semibold text-slate-900">{p.namaAlat}</td>
                                         <td className="p-3">
-                                            <Badge className={p.kategori === 'Paket Santri' ? 'bg-purple-100 text-purple-700 border-purple-200' : 'bg-blue-100 text-blue-700 border-blue-200'}>
+                                            <Badge className={p.kategori === 'Paket Santri' ? 'bg-purple-100 text-purple-700 border-purple-200' : 'bg-brand-100 text-brand-700 border-brand-200'}>
                                                 {p.kategori}
                                             </Badge>
                                         </td>
@@ -524,6 +612,11 @@ export default function SewaTab() {
                 size="xl"
             >
                 <form onSubmit={handleSubmit} className="space-y-5 py-2">
+                    {formError && (
+                        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+                            {formError}
+                        </div>
+                    )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <Input label="Nama Penerima / Penyewa" required placeholder="Contoh: Panitia Kajian Ahad" value={form.namaPenyewa} onChange={(e) => setForm({ ...form, namaPenyewa: e.target.value })} />
                         <div>
@@ -533,7 +626,7 @@ export default function SewaTab() {
                                     type="button"
                                     onClick={() => setForm({ ...form, jenis: 'Penyewaan' })}
                                     className={`py-2 px-3 rounded-xl border font-bold text-xs transition-all ${
-                                        form.jenis === 'Penyewaan' ? 'bg-blue-600 text-white border-blue-600 shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
+                                        form.jenis === 'Penyewaan' ? 'bg-brand-600 text-white border-brand-600 shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
                                     }`}
                                 >
                                     Penyewaan (Berbayar)
@@ -558,7 +651,7 @@ export default function SewaTab() {
                         </div>
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                                Kategori Tarif {form.jenis === 'Peminjaman' && <span className="text-amber-500 text-[10px]">(Khusus Penyewaan)</span>}
+                                Kategori Tarif {form.jenis === 'Peminjaman' && <span className="text-amber-500 text-xs sm:text-[10px]">(Khusus Penyewaan)</span>}
                             </label>
                             <div className="grid grid-cols-2 gap-2">
                                 <button
@@ -569,7 +662,7 @@ export default function SewaTab() {
                                         form.jenis === 'Peminjaman'
                                             ? 'bg-slate-50 border-slate-100 text-slate-300 cursor-not-allowed'
                                             : form.kategori === 'Umum'
-                                                ? 'bg-blue-600 text-white border-blue-600 shadow-md'
+                                                ? 'bg-brand-600 text-white border-brand-600 shadow-md'
                                                 : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
                                     }`}
                                 >
@@ -583,7 +676,7 @@ export default function SewaTab() {
                                         form.jenis === 'Peminjaman'
                                             ? 'bg-slate-50 border-slate-100 text-slate-300 cursor-not-allowed'
                                             : form.kategori === 'Paket Santri'
-                                                ? 'bg-purple-600 text-white border-purple-600 shadow-md'
+                                                ? 'bg-brand-600 text-white border-brand-600 shadow-md'
                                                 : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
                                     }`}
                                 >
@@ -599,7 +692,7 @@ export default function SewaTab() {
                             <label className="block text-sm font-medium text-slate-700">
                                 Pilih Alat Multimedia <span className="text-rose-500">*</span>
                             </label>
-                            <span className="text-[10px] bg-blue-100 text-blue-700 font-bold px-2 py-0.5 rounded-full">{form.selectedIds.length} Alat Terpilih</span>
+                            <span className="text-xs sm:text-[10px] bg-brand-100 text-brand-700 font-bold px-2 py-0.5 rounded-full">{form.selectedIds.length} Alat Terpilih</span>
                         </div>
                         <div className="relative">
                             <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
@@ -608,7 +701,7 @@ export default function SewaTab() {
                                 placeholder="Cari alat multimedia..."
                                 value={formSearch}
                                 onChange={(e) => setFormSearch(e.target.value)}
-                                className="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500"
+                                className="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-brand-500"
                             />
                         </div>
                         <div className="border border-slate-200 rounded-xl p-3 bg-slate-50/50 max-h-[200px] overflow-y-auto space-y-2">
@@ -626,11 +719,11 @@ export default function SewaTab() {
                                             key={a.id}
                                             onClick={() => toggleAlat(a.id)}
                                             className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all border ${
-                                                isChecked ? 'bg-blue-50 border-blue-300' : 'bg-white border-transparent hover:border-slate-200'
+                                                isChecked ? 'bg-brand-50 border-brand-300' : 'bg-white border-transparent hover:border-slate-200'
                                             }`}
                                         >
                                             <div className="flex items-center gap-2.5 min-w-0">
-                                                <input type="checkbox" checked={isChecked} readOnly className="rounded text-blue-600 border-slate-300 pointer-events-none" />
+                                                <input type="checkbox" checked={isChecked} readOnly className="rounded text-brand-600 border-slate-300 pointer-events-none" />
                                                 {a.gambar ? (
                                                     <Image src={a.gambar} alt={a.nama} width={32} height={32} className="w-8 h-8 rounded object-cover shrink-0" referrerPolicy="no-referrer" unoptimized />
                                                 ) : (
@@ -639,14 +732,16 @@ export default function SewaTab() {
                                                 <div className="min-w-0">
                                                     <p className="text-xs font-semibold text-slate-900 truncate leading-tight">{a.nama}</p>
                                                     <div className="flex items-center gap-1 mt-0.5">
-                                                        <span className="text-[9px] bg-slate-100 text-slate-500 font-semibold px-1.5 rounded">{a.kategori}</span>
-                                                        <span className="text-[9px] bg-white text-slate-500 font-semibold px-1.5 rounded border border-slate-200">Stok: {a.jumlah || 1}</span>
+                                                        <span className="text-xs sm:text-[9px] bg-slate-100 text-slate-500 font-semibold px-1.5 rounded">{a.kategori}</span>
+                                                        <span className={`text-xs sm:text-[9px] font-semibold px-1.5 rounded ${a.jumlah_tersedia > 0 ? 'bg-white text-slate-500 border border-slate-200' : 'bg-rose-100 text-rose-600'}`}>
+                                                            Siap: {a.jumlah_tersedia}/{a.jumlah || 1}
+                                                        </span>
                                                     </div>
                                                 </div>
                                             </div>
                                             {isChecked && (
                                                 <div className="flex items-center gap-1.5 ml-auto mr-3 bg-white px-2 py-0.5 rounded-lg border border-slate-200" onClick={(e) => e.stopPropagation()}>
-                                                    <span className="text-[10px] text-slate-500 font-bold uppercase">Jumlah:</span>
+                                                    <span className="text-xs sm:text-[10px] text-slate-500 font-bold uppercase">Jumlah:</span>
                                                     <input
                                                         type="number"
                                                         min={1}
@@ -655,7 +750,7 @@ export default function SewaTab() {
                                                             const val = Math.max(1, parseInt(e.target.value) || 1)
                                                             setForm((prev) => ({ ...prev, quantities: { ...prev.quantities, [a.id]: val } }))
                                                         }}
-                                                        className="w-10 bg-transparent text-center text-xs font-mono font-bold text-blue-600 focus:outline-none"
+                                                        className="w-10 bg-transparent text-center text-xs font-mono font-bold text-brand-600 focus:outline-none"
                                                     />
                                                 </div>
                                             )}
@@ -677,7 +772,7 @@ export default function SewaTab() {
                     {form.jenis === 'Penyewaan' && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 border border-slate-200 rounded-2xl p-4">
                             <div className="space-y-1.5">
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Estimasi Tarif Sistem ({form.kategori})</span>
+                                <span className="text-xs sm:text-[10px] font-black text-slate-400 uppercase tracking-wider block">Estimasi Tarif Sistem ({form.kategori})</span>
                                 <p className="text-xl font-mono font-black text-emerald-600">{formatRupiah(calculatedPrice)}</p>
                                 {form.selectedIds.length > 0 ? (
                                     <div className="mt-2 space-y-1 bg-white p-2.5 rounded-xl border border-slate-200 max-h-36 overflow-y-auto">
@@ -691,8 +786,8 @@ export default function SewaTab() {
                                             const unitPrice = priceItem ? priceItem.harga : 0
                                             return (
                                                 <div key={id} className="flex items-center justify-between text-xs py-1 border-b border-slate-100 last:border-none gap-2">
-                                                    <span className="truncate max-w-[140px] text-slate-600" title={item.nama}>{item.nama} <span className="text-[10px] opacity-60">({qty}x)</span></span>
-                                                    <span className="font-mono text-[11px] shrink-0 text-emerald-600">
+                                                    <span className="truncate max-w-[140px] text-slate-600" title={item.nama}>{item.nama} <span className="text-xs sm:text-[10px] opacity-60">({qty}x)</span></span>
+                                                    <span className="font-mono text-xs sm:text-[11px] shrink-0 text-emerald-600">
                                                         {qty} × {formatRupiah(unitPrice)} = <strong>{formatRupiah(unitPrice * qty)}</strong>
                                                     </span>
                                                 </div>
@@ -700,7 +795,7 @@ export default function SewaTab() {
                                         })}
                                     </div>
                                 ) : (
-                                    <p className="text-[10px] text-slate-400">Pilih alat untuk melihat rincian estimasi tarif.</p>
+                                    <p className="text-xs sm:text-[10px] text-slate-400">Pilih alat untuk melihat rincian estimasi tarif.</p>
                                 )}
                             </div>
                             <div className="space-y-1.5 flex flex-col justify-start">
@@ -720,9 +815,9 @@ export default function SewaTab() {
                                             setForm((prev) => ({ ...prev, hargaManual: isNaN(num) ? null : Math.max(0, num) }))
                                         }
                                     }}
-                                    className="h-10 w-full px-3 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 font-mono"
+                                    className="h-11 sm:h-10 w-full px-3 text-[16px] sm:text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand-600 font-mono"
                                 />
-                                <span className="text-[10px] text-amber-600">
+                                <span className="text-xs sm:text-[10px] text-amber-600">
                                     * Kosongkan untuk otomatis memakai estimasi sistem ({formatRupiah(calculatedPrice)}).
                                 </span>
                             </div>
@@ -767,6 +862,60 @@ export default function SewaTab() {
                     </div>
                 </form>
             </Modal>
+
+            {/* Pembayaran kas (mencatat entri ledger, bukan menimpa saldo) */}
+            <Modal
+                isOpen={!!paymentTarget}
+                onClose={() => setPaymentTarget(null)}
+                title="Catat Pembayaran Sewa"
+                description={paymentTarget ? `Transaksi atas nama ${paymentTarget.namaPenyewa}` : undefined}
+            >
+                <form onSubmit={handleRecordPayment} className="space-y-4 py-2">
+                    {payError && (
+                        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{payError}</div>
+                    )}
+                    {isLoadingLedger ? (
+                        <p className="py-6 text-center text-sm text-slate-400">Memuat riwayat pembayaran...</p>
+                    ) : ledgerInfo && (
+                        <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-center">
+                            <div>
+                                <p className="text-xs sm:text-[10px] font-black uppercase tracking-wider text-slate-400">Tagihan</p>
+                                <p className="font-mono text-sm font-black text-slate-800 break-all">{formatRupiah(ledgerInfo.harga_sewa)}</p>
+                            </div>
+                            <div>
+                                <p className="text-xs sm:text-[10px] font-black uppercase tracking-wider text-slate-400">Dibayar</p>
+                                <p className="font-mono text-sm font-black text-emerald-600 break-all">{formatRupiah(ledgerInfo.dibayar)}</p>
+                            </div>
+                            <div>
+                                <p className="text-xs sm:text-[10px] font-black uppercase tracking-wider text-slate-400">Sisa</p>
+                                <p className="font-mono text-sm font-black text-rose-500 break-all">{formatRupiah(ledgerInfo.sisa)}</p>
+                            </div>
+                        </div>
+                    )}
+                    <Input label="Nilai Pembayaran (Rp)" required inputMode="numeric" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
+                    <Input label="Keterangan (Opsional)" placeholder="Contoh: DP tunai dari panitia" value={payKeterangan} onChange={(e) => setPayKeterangan(e.target.value)} />
+                    <p className="text-xs text-slate-500">
+                        Status naik ke Lunas otomatis begitu akumulasi pembayaran mencapai tagihan.
+                    </p>
+                    <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+                        <Button type="button" variant="outline" onClick={() => setPaymentTarget(null)}>Batal</Button>
+                        <Button type="submit" isLoading={isPaying} className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">
+                            Catat Pembayaran
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
+
+            <ConfirmDialog
+                isOpen={!!deleteTarget}
+                title={`Hapus transaksi "${deleteTarget?.namaPenyewa ?? ''}"?`}
+                description="Unit yang masih ditahan transaksi ini akan dilepas dan pembayaran terkait dibatalkan lewat entri ledger."
+                confirmLabel="Hapus Transaksi"
+                tone="danger"
+                isLoading={isDeleting}
+                onConfirm={confirmDelete}
+                onClose={() => setDeleteTarget(null)}
+            />
         </div>
     )
 }

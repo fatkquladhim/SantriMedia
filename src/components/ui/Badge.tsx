@@ -12,10 +12,10 @@ interface BadgeProps {
 const variants: Record<BadgeVariant, string> = {
     default: 'bg-slate-100 text-slate-800 border-slate-200',
     outline: 'bg-transparent text-slate-600 border-slate-200',
-    success: 'bg-blue-50 text-blue-700 border-blue-100',
+    success: 'bg-brand-50 text-brand-700 border-brand-100',
     warning: 'bg-amber-50 text-amber-700 border-amber-100',
     error: 'bg-rose-50 text-rose-700 border-rose-100',
-    info: 'bg-blue-50 text-blue-700 border-blue-100',
+    info: 'bg-brand-50 text-brand-700 border-brand-100',
 }
 
 export function Badge({ children, variant = 'default', className = '' }: BadgeProps) {

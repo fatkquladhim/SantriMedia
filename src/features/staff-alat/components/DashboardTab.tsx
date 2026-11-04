@@ -6,7 +6,8 @@ import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Button } from '@/components/ui/Button'
-import { Alat, Sewa, StaffAlatProfil, mapAlatFromApi, mapSewaFromApi, mapProfilFromApi } from '@/features/staff-alat/lib/staffAlatTypes'
+import { mapAlatFromApi, mapSewaFromApi } from '@/features/staff-alat/lib/staffAlatTypes'
+import type { Alat, Sewa } from '@/features/staff-alat/lib/staffAlatTypes'
 import {
     calculateRentedCountForTool,
     calculateTotalRentedUnitsOnDashboard,
@@ -15,6 +16,7 @@ import {
 } from '@/features/staff-alat/lib/staffAlatUtils'
 import { Package, Clock, Wrench, TrendingUp, AlertTriangle, CheckCircle2, Eye, ChevronRight } from 'lucide-react'
 import Image from 'next/image'
+import type { ApiDataResponse } from '@/types/api'
 
 interface DashboardTabProps {
     onNavigate: (tab: 'alat' | 'sewa') => void
@@ -23,21 +25,22 @@ interface DashboardTabProps {
 export default function DashboardTab({ onNavigate }: DashboardTabProps) {
     const [viewImage, setViewImage] = useState<{ src: string; name: string } | null>(null)
 
-    const { data: alatRes, isLoading: isLoadingAlat, fetchData: fetchAlat } = useApi('/inventaris?limit=100', { immediate: false })
-    const { data: sewaRes, isLoading: isLoadingSewa, fetchData: fetchSewa } = useApi('/staff-alat/sewa?limit=100', { immediate: false })
-    const { data: profilRes, isLoading: isLoadingProfil, fetchData: fetchProfil } = useApi('/staff-alat/profil', { immediate: false })
+    // Sumber statistik = endpoint dashboard/stats (array penuh, tanpa paginasi limit=100)
+    const { data: statsRes, isLoading: isLoadingStats, fetchData: fetchStats } = useApi<ApiDataResponse<{
+        alat: Parameters<typeof mapAlatFromApi>[0][]
+        sewa: Parameters<typeof mapSewaFromApi>[0][]
+        uangAlat: number
+    }>>('/staff-alat/dashboard/stats', { immediate: false })
 
-    const alat: Alat[] = useMemo(() => (alatRes?.data || []).map(mapAlatFromApi), [alatRes])
-    const sewa: Sewa[] = useMemo(() => (sewaRes?.data || []).map(mapSewaFromApi), [sewaRes])
-    const profil: StaffAlatProfil | null = useMemo(() => (profilRes?.data ? mapProfilFromApi(profilRes.data) : null), [profilRes])
+    const alat: Alat[] = useMemo(() => (statsRes?.data?.alat || []).map(mapAlatFromApi), [statsRes])
+    const sewa: Sewa[] = useMemo(() => (statsRes?.data?.sewa || []).map(mapSewaFromApi), [statsRes])
+    const uangAlat = statsRes?.data?.uangAlat || 0
 
-    const isLoading = isLoadingAlat || isLoadingSewa || isLoadingProfil
+    const isLoading = isLoadingStats
 
     useEffect(() => {
-        fetchAlat()
-        fetchSewa()
-        fetchProfil()
-    }, [fetchAlat, fetchSewa, fetchProfil])
+        fetchStats()
+    }, [fetchStats])
 
     const handleNavigate = (t: 'alat' | 'sewa') => {
         invalidateCache('/inventaris?limit=100')
@@ -65,7 +68,7 @@ export default function DashboardTab({ onNavigate }: DashboardTabProps) {
         return { totalAlat, totalRentedUnits, damagedAlat, criticalSewa, rentedAlatWithQty }
     }, [alat, sewa, todayStr])
 
-    if (isLoading && alat.length === 0 && sewa.length === 0 && !profil) {
+    if (isLoading && alat.length === 0 && sewa.length === 0) {
         return (
             <div className="space-y-6">
                 <div className="grid md:grid-cols-4 gap-4">
@@ -84,14 +87,14 @@ export default function DashboardTab({ onNavigate }: DashboardTabProps) {
         rusak_ringan: 'bg-amber-50 text-amber-700 border-amber-200',
         rusak_berat: 'bg-rose-50 text-rose-700 border-rose-200',
         maintenance: 'bg-yellow-50 text-yellow-700 border-yellow-200',
-        hilang: 'bg-sky-50 text-sky-700 border-sky-200',
+        hilang: 'bg-brand-50 text-brand-700 border-brand-200',
     }
 
     const statCards = [
-        { label: 'Total Inventaris', value: `${stats.totalAlat} Unit`, icon: Package, color: 'text-blue-600', bg: 'bg-blue-50' },
+        { label: 'Total Inventaris', value: `${stats.totalAlat} Unit`, icon: Package, color: 'text-brand-600', bg: 'bg-brand-50' },
         { label: 'Sedang Disewa', value: `${stats.totalRentedUnits} Unit`, icon: Clock, color: 'text-purple-600', bg: 'bg-purple-50' },
         { label: 'Rusak / Perbaikan', value: `${stats.damagedAlat.length} Unit`, icon: Wrench, color: 'text-amber-600', bg: 'bg-amber-50' },
-        { label: 'Saldo Uang Alat', value: formatRupiah(profil?.uangAlat || 0), icon: TrendingUp, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+        { label: 'Saldo Uang Alat', value: formatRupiah(uangAlat), icon: TrendingUp, color: 'text-emerald-600', bg: 'bg-emerald-50' },
     ]
 
     return (
@@ -117,7 +120,7 @@ export default function DashboardTab({ onNavigate }: DashboardTabProps) {
                             <stat.icon size={24} />
                         </div>
                         <div className="min-w-0">
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{stat.label}</p>
+                            <p className="text-xs sm:text-[10px] font-black text-slate-400 uppercase tracking-widest">{stat.label}</p>
                             <p className="text-xl font-black text-slate-900 truncate">{stat.value}</p>
                         </div>
                     </Card>
@@ -159,7 +162,7 @@ export default function DashboardTab({ onNavigate }: DashboardTabProps) {
                                                 </Badge>
                                             </div>
                                             <p className="text-xs text-slate-600 truncate max-w-[300px]">Barang: <span className="font-semibold">{barang}</span></p>
-                                            <p className="text-[11px] font-mono text-slate-500">
+                                            <p className="text-xs sm:text-[11px] font-mono text-slate-500">
                                                 Batas: {s.tanggalPengembalian} ({isOverdue ? `Terlambat ${Math.abs(daysLeft)} hari` : 'Besok / Hari ini'})
                                             </p>
                                         </div>
@@ -167,7 +170,7 @@ export default function DashboardTab({ onNavigate }: DashboardTabProps) {
                                             <span className="font-mono text-xs font-bold text-slate-900 block">{formatRupiah(s.hargaSewa)}</span>
                                             <button
                                                 onClick={() => onNavigate('sewa')}
-                                                className="text-[10px] font-bold text-sky-600 hover:underline mt-2 inline-flex items-center"
+                                                className="text-xs sm:text-[10px] font-bold text-brand-600 hover:underline mt-2 inline-flex items-center"
                                             >
                                                 Detail <ChevronRight size={12} />
                                             </button>
@@ -234,7 +237,7 @@ export default function DashboardTab({ onNavigate }: DashboardTabProps) {
                                             <div className="min-w-0">
                                                 <div className="flex items-center gap-1.5">
                                                     <h4 className="font-semibold text-sm text-slate-900 truncate">{a.nama}</h4>
-                                                    <span className="text-[10px] font-mono font-bold bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded border border-purple-200">
+                                                    <span className="text-xs sm:text-[10px] font-mono font-bold bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded border border-purple-200">
                                                         {rentedQty} unit
                                                     </span>
                                                 </div>
@@ -244,7 +247,7 @@ export default function DashboardTab({ onNavigate }: DashboardTabProps) {
                                             </div>
                                         </div>
                                         <div className="text-right shrink-0">
-                                            <span className="text-[11px] font-mono text-slate-400 block">Batas Pengembalian</span>
+                                            <span className="text-xs sm:text-[11px] font-mono text-slate-400 block">Batas Pengembalian</span>
                                             <span className="text-xs font-bold font-mono text-amber-500">{nearestReturn}</span>
                                         </div>
                                     </div>
@@ -262,7 +265,7 @@ export default function DashboardTab({ onNavigate }: DashboardTabProps) {
                         <Wrench size={20} className="text-amber-500" />
                         <h3 className="font-black text-slate-900 uppercase text-sm tracking-tight">Alat Rusak, Perbaikan, & Hilang</h3>
                     </div>
-                    <Button variant="link" size="sm" className="text-sky-600 font-bold" onClick={() => handleNavigate('alat')}>
+                    <Button variant="link" size="sm" className="text-brand-600 font-bold" onClick={() => handleNavigate('alat')}>
                         Lihat Semua Alat <ChevronRight size={14} />
                     </Button>
                 </div>
@@ -300,12 +303,12 @@ export default function DashboardTab({ onNavigate }: DashboardTabProps) {
                                 <div className="min-w-0 space-y-1">
                                     <h4 className="font-semibold text-xs text-slate-900 truncate">{a.nama}</h4>
                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-[9px] bg-white text-slate-600 px-1.5 py-0.5 rounded border border-slate-200">{a.kategori}</span>
-                                        <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold border ${condStyles[a.kondisi] || 'bg-slate-100 text-slate-600'}`}>
+                                        <span className="text-xs sm:text-[9px] bg-white text-slate-600 px-1.5 py-0.5 rounded border border-slate-200">{a.kategori}</span>
+                                        <span className={`text-xs sm:text-[9px] px-1.5 py-0.5 rounded font-bold border ${condStyles[a.kondisi] || 'bg-slate-100 text-slate-600'}`}>
                                             {a.kondisi}
                                         </span>
                                     </div>
-                                    <p className="text-[10px] text-slate-500 truncate">{a.keterangan || 'Tanpa keterangan.'}</p>
+                                    <p className="text-xs sm:text-[10px] text-slate-500 truncate">{a.keterangan || 'Tanpa keterangan.'}</p>
                                 </div>
                             </div>
                         ))}

@@ -2,6 +2,11 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+/** Rute yang boleh diakses tanpa login. */
+const PUBLIC_ROUTES = ['/login', '/register', '/pending']
+/** Rute callback auth ( penukaran kode / magic link ) tidak boleh di-redirect. */
+const AUTH_CALLBACK_ROUTES = ['/auth']
+
 export async function updateSession(request: NextRequest) {
     let supabaseResponse = NextResponse.next({ request })
 
@@ -24,50 +29,66 @@ export async function updateSession(request: NextRequest) {
         }
     )
 
-    // Get user session
     const {
         data: { user },
     } = await supabase.auth.getUser()
 
     const { pathname } = request.nextUrl
+    const isAuthCallback = AUTH_CALLBACK_ROUTES.some((r) => pathname.startsWith(r))
+    const isPendingPage = pathname === '/pending'
+    const isPublicRoute = !isAuthCallback && (PUBLIC_ROUTES.some((r) => pathname.startsWith(r)) || isPendingPage)
 
-    // Define public routes
-    const publicRoutes = ['/login', '/register', '/auth/callback', '/auth/confirm']
-    const isPublicRoute = publicRoutes.some(route => pathname.startsWith(route))
-
-    // RULE 1: Not logged in + accessing protected route -> redirect to /login
-    if (!user && !isPublicRoute) {
+    // RULE 1 - belum login, mau buka rute terproteksi -> /login
+    if (!user && !isPublicRoute && !isAuthCallback) {
         const url = request.nextUrl.clone()
         url.pathname = '/login'
         return NextResponse.redirect(url)
     }
 
-    // RULE 2: Logged in + accessing login/register -> redirect to /dashboard
-    if (user && isPublicRoute && !pathname.startsWith('/auth')) {
+    // RULE 2 - sudah login tapi buka halaman auth -> lempar ke dashboard
+    if (user && (pathname === '/login' || pathname === '/register')) {
         const url = request.nextUrl.clone()
         url.pathname = '/dashboard'
         return NextResponse.redirect(url)
     }
 
-    // Read profile completeness from JWT claims (injected by custom_access_token_hook)
-    // Falls back to DB query if claim is missing (e.g., old tokens)
-    const isProfileComplete = (user as any)?.user_metadata?.is_profile_complete ?? false;
-    const role = (user as any)?.user_metadata?.role;
-    const isAdmin = role === 'admin';
+    if (!user) return supabaseResponse
 
-    // RULE 3: Profile Completeness Gate
-    if (user && !isPublicRoute && pathname !== '/dashboard/profile' && !pathname.startsWith('/auth')) {
-        if (!isProfileComplete && !isAdmin) {
-            const url = request.nextUrl.clone()
-            url.pathname = '/dashboard/profile'
-            return NextResponse.redirect(url)
-        }
+    // Klaim kustom datang dari public.custom_access_token_hook() yang
+    // disuntikkan ke JWT. WAJIB dibaca lewat getClaims() - bukan
+    // user_metadata - karena hook menulis ke payload JWT, dan
+    // getClaims() sekaligus memverifikasi tanda tangan JWT.
+    const { data: claimsData } = await supabase.auth.getClaims()
+    const claims = (claimsData?.claims ?? {}) as Record<string, unknown>
+
+    // Kalau hook belum diaktifkan di Dashboard, klaim tidak ada.
+    // Dalam kondisi itu jangan dikunci ke /pending: user yang SUDAH
+    // aktif akan ikut terkunci. Biarkan halaman client yang
+    // mengambil keputusan dari /auth/me (sumber kebenaran).
+    const hasHookClaims = claims.account_status !== undefined
+
+    const accountStatus = (claims.account_status as string) ?? null
+    const isProfileComplete = (claims.is_profile_complete as boolean) ?? null
+    const isActive = accountStatus === 'active'
+
+    // RULE 3 - akun belum disetujui -> layar tunggu
+    if (hasHookClaims && !isActive && !isAuthCallback && pathname !== '/pending') {
+        const url = request.nextUrl.clone()
+        url.pathname = '/pending'
+        return NextResponse.redirect(url)
     }
 
-    // RULE 4: Profile is complete but accessing /complete-profile (legacy) -> redirect to /dashboard
-    if (user && pathname === '/complete-profile') {
+    // RULE 4 - sudah aktif, tapi profil belum lengkap -> lengkapi profil
+    if (isActive && isProfileComplete === false && !isAuthCallback && pathname !== '/dashboard/profile') {
         const url = request.nextUrl.clone()
-        url.pathname = isProfileComplete ? '/dashboard' : '/dashboard/profile'
+        url.pathname = '/dashboard/profile'
+        return NextResponse.redirect(url)
+    }
+
+    // RULE 5 - sudah aktif dan profil lengkap, tapi buka /pending -> dashboard
+    if (isActive && isProfileComplete === true && isPendingPage) {
+        const url = request.nextUrl.clone()
+        url.pathname = '/dashboard'
         return NextResponse.redirect(url)
     }
 
