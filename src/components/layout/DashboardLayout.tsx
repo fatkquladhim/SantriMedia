@@ -3,6 +3,7 @@
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
 import { BottomNav } from './BottomNav'
+import { PwaSupport } from '@/components/pwa/PwaSupport'
 import { useAuthStore } from '@/stores/authStore'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -35,6 +36,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 <Header />
                 <main className="flex-1 overflow-y-auto p-4 pb-24 lg:p-8 lg:pb-8 custom-scrollbar">
                     <div className="mx-auto max-w-[1400px]">
+                        <PwaSupport />
                         {children}
                     </div>
                 </main>

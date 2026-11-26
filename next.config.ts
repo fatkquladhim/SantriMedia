@@ -13,6 +13,17 @@ const nextConfig: NextConfig = {
     const backend = process.env.BACKEND_PROXY_URL || 'http://localhost:5000';
     return [{ source: '/api/v1/:path*', destination: `${backend}/api/v1/:path*` }];
   },
+  async headers() {
+    return [
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Content-Type', value: 'application/javascript; charset=utf-8' },
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+        ],
+      },
+    ];
+  },
   // Cloudflare quick tunnel memberi hostname acak *.trycloudflare.com; tanpa ini
   // next dev menolak request lintas origin.
   allowedDevOrigins: ['*.trycloudflare.com'],

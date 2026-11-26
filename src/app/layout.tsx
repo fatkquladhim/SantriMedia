@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import { AuthProvider } from '@/providers/AuthProvider'
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-sans",
@@ -10,19 +11,30 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
+  applicationName: "Santri Media",
   title: {
     default: "Santri Media - Portal Ekosistem & Literasi Digital",
     template: "%s · Santri Media",
   },
   description:
     "Portal ekosistem digital santri kreatif dan inovatif. Wadah kolaborasi teknologi & multimedia.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Santri Media",
+  },
+  icons: {
+    apple: "/icons/apple-touch-icon.png",
+  },
+  formatDetection: {
+    telephone: false,
+  },
 };
 
 export const viewport: Viewport = {
   themeColor: "#0ea5e9",
+  viewportFit: "cover",
 };
-
-import { AuthProvider } from '@/providers/AuthProvider'
 
 export default function RootLayout({
   children,

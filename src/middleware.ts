@@ -16,6 +16,6 @@ export const config = {
          * - favicon.ico (favicon file)
          * - .png, .jpg, .jpeg, .svg, .webp (images)
          */
-        '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+        '/((?!api|_next/static|_next/image|favicon.ico|manifest\\.webmanifest|sw\\.js|offline\\.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
     ],
 }
