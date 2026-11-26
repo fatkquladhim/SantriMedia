@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAuthStore } from '@/stores/authStore'
 import DashboardTab from '@/features/staff-alat/components/DashboardTab'
@@ -29,7 +28,6 @@ function getInitialTab(): TabKey {
 }
 
 export default function StaffAlatPage() {
-    const router = useRouter()
     const { user, hasAnyPermission } = useAuthStore()
     const [tab, setTab] = useState<TabKey>(getInitialTab)
 
@@ -42,13 +40,13 @@ export default function StaffAlatPage() {
         window.history.replaceState(null, '', url.toString())
     }
 
-    // Store belum ter-hydrasi saat render pertama: tanpa gerbang ini staf/ admin
+    // Store belum ter-hydrasi saat render pertama: tanpa gerbang ini staf/admin
     // yang berhak justru melihat "Akses Ditolak" sedetik sebelum kontennya muncul.
     if (!user) {
         return (
             <div className="space-y-6" aria-busy="true">
-                <div className="h-28 rounded-[40px] bg-slate-100 animate-pulse"></div>
-                <div className="h-64 rounded-[40px] bg-slate-100 animate-pulse"></div>
+                <div className="h-28 rounded-3xl bg-slate-100 animate-pulse"></div>
+                <div className="h-64 rounded-3xl bg-slate-100 animate-pulse"></div>
             </div>
         )
     }
@@ -70,9 +68,8 @@ export default function StaffAlatPage() {
 
     return (
         <div className="space-y-8 pb-20">
-            {/* Page header */}
             <div className="flex items-center gap-5">
-                <div className="w-16 h-16 rounded-3xl bg-slate-900 flex items-center justify-center text-white shadow-xl border border-white/10">
+                <div className="w-16 h-16 rounded-2xl bg-slate-900 flex items-center justify-center text-white shadow-xl border border-white/10">
                     <Wrench size={32} />
                 </div>
                 <div>
@@ -81,11 +78,13 @@ export default function StaffAlatPage() {
                 </div>
             </div>
 
-            {/* Tabs */}
-            <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-4">
+            <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-4" role="tablist" aria-label="Menu Staff Alat">
                 {TABS.map(({ key, label, icon: Icon }) => (
                     <button
                         key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === key}
                         onClick={() => switchTab(key)}
                         className={`inline-flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
                             tab === key
@@ -99,7 +98,6 @@ export default function StaffAlatPage() {
                 ))}
             </div>
 
-            {/* Tab content */}
             {tab === 'dashboard' && (
                 <DashboardTab onNavigate={(t) => switchTab(t)} />
             )}

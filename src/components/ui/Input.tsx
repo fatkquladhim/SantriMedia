@@ -1,4 +1,3 @@
-// src/components/ui/Input.tsx
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
@@ -10,10 +9,13 @@ export interface InputProps
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
     ({ className, type, error, label, id, ...props }, ref) => {
+        const fallbackId = React.useId()
+        const inputId = id || fallbackId
+
         return (
             <div className="w-full">
                 {label && (
-                    <label htmlFor={id} className="block text-sm font-medium text-slate-700 mb-1.5">
+                    <label htmlFor={inputId} className="block text-sm font-medium text-slate-700 mb-1.5">
                         {label}
                     </label>
                 )}
@@ -25,7 +27,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                         className
                     )}
                     ref={ref}
-                    id={id}
+                    id={inputId}
                     {...props}
                 />
                 {error && (

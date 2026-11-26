@@ -746,6 +746,7 @@ export type Database = {
           judul: string
           poin: number
           priority: Database["public"]["Enums"]["task_priority"]
+          scheduled_at: string | null
           status: Database["public"]["Enums"]["task_status"]
           updated_at: string
         }
@@ -762,6 +763,7 @@ export type Database = {
           judul: string
           poin?: number
           priority?: Database["public"]["Enums"]["task_priority"]
+          scheduled_at?: string | null
           status?: Database["public"]["Enums"]["task_status"]
           updated_at?: string
         }
@@ -778,6 +780,7 @@ export type Database = {
           judul?: string
           poin?: number
           priority?: Database["public"]["Enums"]["task_priority"]
+          scheduled_at?: string | null
           status?: Database["public"]["Enums"]["task_status"]
           updated_at?: string
         }

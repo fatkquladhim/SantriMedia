@@ -1,18 +1,16 @@
 // src/config/sidebarMenu.ts
 import {
     LayoutDashboard,
-    Users,
     ClipboardList,
     Moon,
     Package,
     BarChart3,
     Building2,
-    Monitor,
     Shield,
     Bot,
-    Settings,
     Wrench,
     UserCheck,
+    ClipboardCheck,
     type LucideIcon,
 } from 'lucide-react'
 import type { BaseRole, DynamicPermission } from '@/stores/authStore'
@@ -37,7 +35,6 @@ export interface SidebarMenuGroup {
 }
 
 export const sidebarMenuConfig: SidebarMenuGroup[] = [
-    // ===== MAIN =====
     {
         id: 'main',
         label: 'Menu Utama',
@@ -71,8 +68,6 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
             },
         ],
     },
-
-    // ===== MODUL KHUSUS (Dynamic Permissions) =====
     {
         id: 'special',
         label: 'Modul Khusus',
@@ -92,6 +87,14 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
                 permissions: ['staf_alat'],
             },
             {
+                id: 'approval-peminjaman',
+                label: 'Approval Peminjaman',
+                icon: ClipboardCheck,
+                href: '/dashboard/admin/inventaris',
+                // Diperlukan agar halaman validasi peminjaman muncul di menu staf alat.
+                permissions: ['staf_alat'],
+            },
+            {
                 id: 'kepegawaian',
                 label: 'Kepegawaian & Penilaian',
                 icon: BarChart3,
@@ -100,8 +103,6 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
             },
         ],
     },
-
-    // ===== SISTEM & ADM =====
     {
         id: 'admin',
         label: 'Sistem & SDM',
@@ -121,6 +122,13 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
                 roles: ['admin'],
             },
             {
+                id: 'monitor-izin',
+                label: 'Monitor Izin Global',
+                icon: Moon,
+                href: '/dashboard/admin/izin',
+                adminOnly: true,
+            },
+            {
                 id: 'ai-agent',
                 label: 'Panel AI Agent',
                 icon: Bot,
@@ -129,8 +137,6 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
             },
         ],
     },
-
-    // ===== DATA MASTER =====
     {
         id: 'master',
         label: 'Data Master',

@@ -1,119 +1,216 @@
 'use client'
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
+import { useState } from 'react'
+import { useApi } from '@/hooks/useApi'
+import { apiFetch, getApiErrorMessage } from '@/lib/api'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Bot, Zap, Brain, ShieldCheck, Activity, Settings2, PlayCircle } from 'lucide-react'
+import { Select } from '@/components/ui/Select'
+import { Input } from '@/components/ui/Input'
+import { Bot, Sparkles, Cpu, ShieldCheck, PlayCircle } from 'lucide-react'
+import type { ApiDataResponse, ApiListResponse, DivisionSummary, UserApi } from '@/types/api'
+import { getApiListData } from '@/types/api'
 
-export default function AdminAIPanelPage() {
-    const agents = [
-        {
-            id: 'task-dispatcher',
-            name: 'AI Task Dispatcher',
-            description: 'Menganalisis beban kerja dan merekomendasikan penugasan staf yang optimal.',
-            status: 'active',
-            icon: Zap,
-            color: 'text-amber-600',
-            bg: 'bg-amber-100'
-        },
-        {
-            id: 'grading-assistant',
-            name: 'Grading Assistant',
-            description: 'Memberikan saran nilai (grade) berdasarkan performa tugas dan kedisiplinan.',
-            status: 'active',
-            icon: Brain,
-            color: 'text-brand-600',
-            bg: 'bg-brand-100'
-        },
-        {
-            id: 'inventory-anomaly',
-            name: 'Inventory Anomaly Radar',
-            description: 'Mendeteksi pola peminjaman alat yang tidak wajar atau risiko kehilangan.',
-            status: 'active',
-            icon: ShieldCheck,
-            color: 'text-brand-600',
-            bg: 'bg-brand-100'
+type LogEntry = { time: string; agent: string; text: string; isError?: boolean }
+
+export default function AdminAiAgentPage() {
+    const { data: divisionsData } = useApi<ApiListResponse<DivisionSummary> | DivisionSummary[]>('/divisi', { immediate: true })
+    const { data: usersData } = useApi<ApiListResponse<UserApi>>('/users', { immediate: true })
+
+    const divisions = getApiListData(divisionsData)
+    const users = usersData?.data || []
+
+    const [divisiId, setDivisiId] = useState('')
+    const [taskDesc, setTaskDesc] = useState('Liputan dokumentasi foto dan video kegiatan kajian akbar')
+    const [selectedUserId, setSelectedUserId] = useState('')
+    const [periode, setPeriode] = useState(() => new Date().toISOString().slice(0, 7))
+    const [runningAgent, setRunningAgent] = useState<string | null>(null)
+    const [logs, setLogs] = useState<LogEntry[]>([])
+
+    const appendLog = (agent: string, text: string, isError = false) => {
+        const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        setLogs((prev) => [{ time, agent, text, isError }, ...prev.slice(0, 19)])
+    }
+
+    const runTaskDispatcher = async () => {
+        const targetDivisi = divisiId || divisions[0]?.id
+        if (!targetDivisi) {
+            appendLog('Task Dispatcher', 'Pilih divisi terlebih dahulu.', true)
+            return
         }
-    ]
+        setRunningAgent('dispatcher')
+        try {
+            const res = await apiFetch<ApiDataResponse<unknown>>('/ai/task-dispatch', {
+                method: 'POST',
+                body: JSON.stringify({ divisi_id: targetDivisi, task_description: taskDesc }),
+            })
+            appendLog('Task Dispatcher', JSON.stringify(res.data))
+        } catch (err) {
+            appendLog('Task Dispatcher', getApiErrorMessage(err, 'Gagal menjalankan Task Dispatcher.'), true)
+        } finally {
+            setRunningAgent(null)
+        }
+    }
+
+    const runGradingAssistant = async () => {
+        const targetUser = selectedUserId || users[0]?.id
+        if (!targetUser) {
+            appendLog('Grading Assistant', 'Pilih anggota terlebih dahulu.', true)
+            return
+        }
+        setRunningAgent('grading')
+        try {
+            const res = await apiFetch<ApiDataResponse<unknown>>(`/ai/grade-recommend/${targetUser}?periode=${encodeURIComponent(periode)}`)
+            appendLog('Grading Assistant', JSON.stringify(res.data))
+        } catch (err) {
+            appendLog('Grading Assistant', getApiErrorMessage(err, 'Gagal menjalankan Grading Assistant.'), true)
+        } finally {
+            setRunningAgent(null)
+        }
+    }
+
+    const runInventoryAnomaly = async () => {
+        setRunningAgent('anomaly')
+        try {
+            const res = await apiFetch<ApiDataResponse<unknown>>('/ai/inventory-anomaly')
+            appendLog('Inventory Anomaly', JSON.stringify(res.data))
+        } catch (err) {
+            appendLog('Inventory Anomaly', getApiErrorMessage(err, 'Gagal menjalankan deteksi anomali inventaris.'), true)
+        } finally {
+            setRunningAgent(null)
+        }
+    }
 
     return (
         <div className="space-y-6 animate-in fade-in duration-500">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold text-slate-900">AI Agent Intelligence Panel</h1>
-                    <p className="text-slate-500 mt-1">Pantau dan kelola assistan kecerdasan buatan sistem ERP.</p>
+                    <h1 className="text-3xl font-bold text-slate-900">Panel AI Agent</h1>
+                    <p className="text-slate-500 mt-1">Uji langsung asisten rekomendasi tugas, evaluasi grade, dan deteksi anomali inventaris.</p>
                 </div>
-                <div className="flex items-center gap-3">
-                    <Badge variant="success" className="h-8 px-4 flex items-center gap-2">
-                        <Activity size={14} className="animate-pulse" />
-                        Semua Agent Online
-                    </Badge>
-                </div>
+                <Badge variant="info" className="h-8 px-4 flex items-center gap-2 w-fit">
+                    <Bot size={14} />
+                    3 Endpoint Terhubung
+                </Badge>
             </div>
 
             <div className="grid gap-6 md:grid-cols-3">
-                {agents.map((agent) => {
-                    const Icon = agent.icon
-                    return (
-                        <Card key={agent.id} className="relative overflow-hidden group hover:shadow-lg transition-all duration-300">
-                            <div className={`absolute top-0 right-0 p-8 opacity-5 group-hover:scale-110 transition-transform ${agent.color}`}>
-                                <Icon size={80} />
-                            </div>
-                            <CardHeader>
-                                <div className={`p-3 w-fit rounded-xl ${agent.bg} ${agent.color} mb-2`}>
-                                    <Icon size={24} />
-                                </div>
-                                <CardTitle>{agent.name}</CardTitle>
-                                <CardDescription className="min-h-[3rem]">{agent.description}</CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="flex items-center justify-between text-sm">
-                                    <span className="text-slate-500">Status Operasi</span>
-                                    <Badge variant="success">Running</Badge>
-                                </div>
-                                <div className="flex items-center justify-between text-sm">
-                                    <span className="text-slate-500">Uptime</span>
-                                    <span className="font-medium">99.9%</span>
-                                </div>
-                                <div className="pt-4 flex gap-2">
-                                    <Button className="flex-1 flex items-center justify-center gap-2">
-                                        <PlayCircle size={16} />
-                                        Test Agent
-                                    </Button>
-                                    <Button variant="outline" className="p-2 h-11 w-11 sm:h-10 sm:w-10 flex items-center justify-center">
-                                        <Settings2 size={16} />
-                                    </Button>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    )
-                })}
+                {/* 1. Task Dispatcher */}
+                <Card className="flex flex-col justify-between">
+                    <CardHeader>
+                        <div className="p-3 w-fit rounded-xl bg-brand-100 text-brand-600 mb-2">
+                            <Cpu size={24} />
+                        </div>
+                        <CardTitle>Task Dispatcher</CardTitle>
+                        <CardDescription>Rekomendasi pembagian tugas berdasarkan beban kerja anggota divisi.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                        <Select
+                            label="Divisi"
+                            value={divisiId || divisions[0]?.id || ''}
+                            onChange={(e) => setDivisiId(e.target.value)}
+                            options={divisions.map((d) => ({ value: d.id, label: d.nama }))}
+                        />
+                        <Input
+                            label="Deskripsi Tugas"
+                            value={taskDesc}
+                            onChange={(e) => setTaskDesc(e.target.value)}
+                        />
+                        <Button
+                            className="w-full flex items-center justify-center gap-2 mt-2"
+                            isLoading={runningAgent === 'dispatcher'}
+                            onClick={runTaskDispatcher}
+                        >
+                            <PlayCircle size={16} />
+                            Jalankan Rekomendasi
+                        </Button>
+                    </CardContent>
+                </Card>
+
+                {/* 2. Grading Assistant */}
+                <Card className="flex flex-col justify-between">
+                    <CardHeader>
+                        <div className="p-3 w-fit rounded-xl bg-amber-100 text-amber-600 mb-2">
+                            <Sparkles size={24} />
+                        </div>
+                        <CardTitle>Grading Assistant</CardTitle>
+                        <CardDescription>Kalkulasi rekomendasi grade dari riwayat penyelesaian tugas dan ketepatan waktu.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                        <Select
+                            label="Anggota"
+                            value={selectedUserId || users[0]?.id || ''}
+                            onChange={(e) => setSelectedUserId(e.target.value)}
+                            options={users.map((u) => ({ value: u.id, label: u.full_name || u.email || u.id }))}
+                        />
+                        <Input
+                            type="month"
+                            label="Periode"
+                            value={periode}
+                            onChange={(e) => setPeriode(e.target.value)}
+                        />
+                        <Button
+                            className="w-full flex items-center justify-center gap-2 mt-2"
+                            isLoading={runningAgent === 'grading'}
+                            onClick={runGradingAssistant}
+                        >
+                            <PlayCircle size={16} />
+                            Hitung Rekomendasi Grade
+                        </Button>
+                    </CardContent>
+                </Card>
+
+                {/* 3. Inventory Anomaly */}
+                <Card className="flex flex-col justify-between">
+                    <CardHeader>
+                        <div className="p-3 w-fit rounded-xl bg-emerald-100 text-emerald-600 mb-2">
+                            <ShieldCheck size={24} />
+                        </div>
+                        <CardTitle>Inventory Anomaly</CardTitle>
+                        <CardDescription>Pindai ketidaksesuaian stok alat, keterlambatan peminjaman, dan jadwal maintenance.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                        <p className="text-xs text-slate-500">
+                            Memeriksa tabel inventaris dan riwayat peminjaman aktif secara langsung dari database.
+                        </p>
+                        <Button
+                            className="w-full flex items-center justify-center gap-2"
+                            isLoading={runningAgent === 'anomaly'}
+                            onClick={runInventoryAnomaly}
+                        >
+                            <PlayCircle size={16} />
+                            Pindai Anomali Sekarang
+                        </Button>
+                    </CardContent>
+                </Card>
             </div>
 
-            <Card className="bg-slate-900 text-white overflow-hidden relative">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-brand-500/10 blur-[100px] rounded-full -mr-32 -mt-32"></div>
-                <div className="absolute bottom-0 left-0 w-64 h-64 bg-brand-500/10 blur-[100px] rounded-full -ml-32 -mb-32"></div>
+            <Card className="bg-slate-900 text-white overflow-hidden">
                 <CardHeader>
-                    <div className="flex items-center gap-3 mb-2">
+                    <div className="flex items-center gap-3">
                         <Bot className="text-brand-400" />
-                        <CardTitle>Global AI Training & Logs</CardTitle>
+                        <CardTitle>Log Respons Eksekusi AI</CardTitle>
                     </div>
                 </CardHeader>
                 <CardContent>
-                    <div className="space-y-3 font-mono text-sm text-brand-100/70">
-                        <p className="flex items-center gap-2">
-                            <span className="text-brand-400 font-bold">[SYSTEM]</span> Initializing neural link via OpenRouter...
+                    {logs.length === 0 ? (
+                        <p className="text-sm text-slate-400 font-mono">
+                            Belum ada eksekusi. Tekan salah satu tombol di atas untuk melihat respons asli dari backend `/api/v1/ai/*`.
                         </p>
-                        <p className="flex items-center gap-2">
-                            <span className="text-brand-400 font-bold">[MODEL]</span> glm-4.5-air connected and ready.
-                        </p>
-                        <p className="flex items-center gap-2">
-                            <span className="text-brand-400 font-bold">[SYNC]</span> Metadata profiles cached for 42 users.
-                        </p>
-                        <div className="pt-4 border-t border-white/10 mt-4">
-                            <p className="text-white/40 italic text-xs">{'// Semua prediksi agent diproses menggunakan context pesantren terpadu.'}</p>
+                    ) : (
+                        <div className="space-y-2 font-mono text-xs max-h-80 overflow-y-auto custom-scrollbar">
+                            {logs.map((entry, idx) => (
+                                <div key={idx} className={`p-3 rounded-xl border ${entry.isError ? 'bg-rose-950/40 border-rose-800 text-rose-200' : 'bg-slate-800/70 border-slate-700 text-brand-100'}`}>
+                                    <div className="flex items-center justify-between text-[11px] opacity-75 mb-1">
+                                        <span className="font-bold">[{entry.agent}]</span>
+                                        <span>{entry.time}</span>
+                                    </div>
+                                    <pre className="whitespace-pre-wrap break-words text-xs">{entry.text}</pre>
+                                </div>
+                            ))}
                         </div>
-                    </div>
+                    )}
                 </CardContent>
             </Card>
         </div>

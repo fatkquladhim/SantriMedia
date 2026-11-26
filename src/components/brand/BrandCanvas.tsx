@@ -1,6 +1,4 @@
-// src/components/brand/BrandCanvas.tsx
 // Kerangka halaman auth "framed card" + panel hero sky dengan divider awan organik.
-// Struktur & nilai visual diambil persis dari desain acuan (stitch_santri_media_login_redesign (2)).
 
 import Image from 'next/image'
 
@@ -14,7 +12,6 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
     )
 }
 
-/** Divider awan organik — sisi kanan panel hero (desktop). */
 function CloudWaveDivider() {
     return (
         <div className="pointer-events-none absolute inset-y-0 -right-0.5 z-10 hidden w-[140px] lg:block">
@@ -28,7 +25,6 @@ function CloudWaveDivider() {
     )
 }
 
-/** Divider gelombang horizontal — transisi hero ke form (mobile). */
 function WaveBottomDivider() {
     return (
         <div className="pointer-events-none absolute -bottom-px left-0 right-0 z-10 block lg:hidden">
@@ -54,10 +50,10 @@ export function BrandHero({
 }) {
     return (
         <section
-            className={`relative z-0 flex min-h-[340px] w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-600 via-brand-500 to-brand-400 p-6 text-white sm:p-10 lg:min-h-[640px] lg:w-[52%] lg:p-12 ${className}`}
+            className={`relative z-0 flex min-h-[340px] w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-700 via-brand-600 to-brand-500 p-6 text-white sm:p-10 lg:min-h-[640px] lg:w-[52%] lg:p-12 ${className}`}
         >
-            <div className="pointer-events-none absolute -left-20 -top-20 h-80 w-80 animate-glow-pulse rounded-full bg-brand-200/25 blur-3xl" />
-            <div className="pointer-events-none absolute -left-10 bottom-10 h-64 w-64 rounded-full bg-brand-700/25 blur-2xl" />
+            <div className="pointer-events-none absolute -left-20 -top-20 h-80 w-80 rounded-full bg-brand-200/20 blur-3xl" />
+            <div className="pointer-events-none absolute -left-10 bottom-10 h-64 w-64 rounded-full bg-brand-800/25 blur-2xl" />
 
             <div className="relative z-10 pt-2 text-center lg:pt-0 lg:text-left">
                 {eyebrow && (
@@ -99,9 +95,9 @@ export function BrandShowcase({
             id={id}
             className={`relative z-10 mx-auto my-auto flex w-full max-w-md animate-fade-in-up flex-col items-center py-1 text-center sm:py-6 ${className}`}
         >
-            <div className="group relative mb-4 cursor-pointer animate-float">
-                <div className="absolute -inset-3 rounded-full bg-gradient-to-r from-brand-200/40 via-white/30 to-brand-400/30 opacity-70 blur-xl transition duration-500 group-hover:opacity-90" />
-                <div className="relative flex h-20 w-20 items-center justify-center rounded-full border border-white/60 bg-white/90 p-3 shadow-lg shadow-brand-950/20 ring-4 ring-white/20 backdrop-blur-md transition-transform duration-300 group-hover:scale-105 sm:h-28 sm:w-28">
+            <div className="relative mb-4">
+                <div className="absolute -inset-3 rounded-full bg-gradient-to-r from-brand-200/40 via-white/30 to-brand-400/30 opacity-70 blur-xl" />
+                <div className="relative flex h-20 w-20 items-center justify-center rounded-full border border-white/60 bg-white/95 p-3 shadow-lg shadow-brand-950/20 ring-4 ring-white/20 sm:h-28 sm:w-28">
                     <Image
                         src="/logo.png"
                         alt="Logo Santri Media"
@@ -126,7 +122,7 @@ export function BrandShowcase({
             {pills && (
                 <div className="mt-4 flex max-w-md flex-wrap items-center justify-center gap-2 sm:mt-6">
                     {pills.map((pill) => (
-                        <span key={pill} className="brand-pill backdrop-blur-md">
+                        <span key={pill} className="brand-pill">
                             {pill}
                         </span>
                     ))}

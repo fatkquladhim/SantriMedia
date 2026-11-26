@@ -29,9 +29,10 @@ export async function updateSession(request: NextRequest) {
         }
     )
 
-    const {
-        data: { user },
-    } = await supabase.auth.getUser()
+    // Verifikasi JWT dan refresh sesi lewat getClaims() untuk menghindari roundtrip ekstra per navigasi.
+    const { data: claimsData } = await supabase.auth.getClaims()
+    const claims = (claimsData?.claims ?? null) as Record<string, unknown> | null
+    const isAuthenticated = Boolean(claims?.sub)
 
     const { pathname } = request.nextUrl
     const isAuthCallback = AUTH_CALLBACK_ROUTES.some((r) => pathname.startsWith(r))
@@ -39,27 +40,20 @@ export async function updateSession(request: NextRequest) {
     const isPublicRoute = !isAuthCallback && (PUBLIC_ROUTES.some((r) => pathname.startsWith(r)) || isPendingPage)
 
     // RULE 1 - belum login, mau buka rute terproteksi -> /login
-    if (!user && !isPublicRoute && !isAuthCallback) {
+    if (!isAuthenticated && !isPublicRoute && !isAuthCallback) {
         const url = request.nextUrl.clone()
         url.pathname = '/login'
         return NextResponse.redirect(url)
     }
 
     // RULE 2 - sudah login tapi buka halaman auth -> lempar ke dashboard
-    if (user && (pathname === '/login' || pathname === '/register')) {
+    if (isAuthenticated && (pathname === '/login' || pathname === '/register')) {
         const url = request.nextUrl.clone()
         url.pathname = '/dashboard'
         return NextResponse.redirect(url)
     }
 
-    if (!user) return supabaseResponse
-
-    // Klaim kustom datang dari public.custom_access_token_hook() yang
-    // disuntikkan ke JWT. WAJIB dibaca lewat getClaims() - bukan
-    // user_metadata - karena hook menulis ke payload JWT, dan
-    // getClaims() sekaligus memverifikasi tanda tangan JWT.
-    const { data: claimsData } = await supabase.auth.getClaims()
-    const claims = (claimsData?.claims ?? {}) as Record<string, unknown>
+    if (!isAuthenticated || !claims) return supabaseResponse
 
     // Kalau hook belum diaktifkan di Dashboard, klaim tidak ada.
     // Dalam kondisi itu jangan dikunci ke /pending: user yang SUDAH

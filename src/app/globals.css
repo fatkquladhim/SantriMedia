@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  /* Brand — sky scale, sama persis dengan token `brand` di desain acuan */
+  /* Brand: sky scale, sesuai token desain acuan */
   --color-brand-50: #f0f9ff;
   --color-brand-100: #e0f2fe;
   --color-brand-200: #bae6fd;
@@ -53,24 +53,18 @@
 }
 
 @utility glass-panel {
-  /* Pengaturan Dasar & Light Mode */
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  background-color: rgba(255, 255, 255, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.05);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background-color: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  box-shadow: 0 4px 16px 0 rgba(15, 23, 42, 0.04);
 
-  /* Pengaturan Dark Mode di dalam Utility */
   @variant dark {
-    background-color: rgba(0, 0, 0, 0.2);
+    background-color: rgba(15, 23, 42, 0.75);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+    box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.3);
   }
 }
-
-/* ============================================================
-   Brand layer — Santri Media (sky + cloud wave)
-   ============================================================ */
 
 @utility brand-pill {
   display: inline-flex;
@@ -191,8 +185,7 @@
     --border: 214 32% 91%;
     --input: 214 32% 91%;
     --ring: 199 89% 48%;
-    --radius: 1.5rem;
-    /* 24px very soft, rounder corners */
+    --radius: 1rem;
   }
 
   .dark {
@@ -226,6 +219,24 @@
 
   body {
     @apply bg-background text-foreground;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="option"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
   }
 }
 

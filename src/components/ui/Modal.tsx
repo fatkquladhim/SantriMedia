@@ -1,4 +1,3 @@
-// src/components/ui/Modal.tsx
 import React, { useEffect } from 'react'
 import { X } from 'lucide-react'
 import { createPortal } from 'react-dom'
@@ -20,8 +19,7 @@ const sizes = {
     xl: 'max-w-4xl',
 }
 
-// Modal bisa bertumpuk (form alat + kelola kategori), jadi scroll-lock dan Esc harus mengikuti
-// urutan paling atas supaya menutup satu dialog tidak melepas lock atau menutup semua dialog.
+// Modal bisa bertumpuk (form alat + kelola kategori), jadi scroll-lock dan Esc mengikuti urutan paling atas.
 const modalStack: symbol[] = []
 
 export function Modal({
@@ -34,6 +32,7 @@ export function Modal({
     size = 'md'
 }: ModalProps) {
     const stackId = React.useMemo(() => Symbol('modal'), [])
+    const titleId = React.useId()
 
     useEffect(() => {
         if (!isOpen) return
@@ -55,38 +54,39 @@ export function Modal({
 
     return createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            {/* Backdrop */}
             <div
-                className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-300"
+                className="absolute inset-0 bg-slate-900/45 animate-in fade-in duration-150"
                 onClick={onClose}
+                aria-hidden="true"
             />
 
-            {/* Modal Content */}
-            <div className={`
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={titleId}
+                className={`
                 relative w-full ${sizes[size]} bg-white rounded-xl shadow-2xl border border-slate-200 
-                flex flex-col animate-in zoom-in-95 duration-300 overflow-hidden
+                flex flex-col animate-in zoom-in-95 duration-150 overflow-hidden
             `}>
-                {/* Header */}
                 <div className="p-4 border-b border-slate-100 flex items-start justify-between sm:p-6">
                     <div className="space-y-1">
-                        <h3 className="text-xl font-bold text-slate-900">{title}</h3>
+                        <h3 id={titleId} className="text-xl font-bold text-slate-900">{title}</h3>
                         {description && <p className="text-sm text-slate-500">{description}</p>}
                     </div>
                     <button
+                        type="button"
                         onClick={onClose}
-                        aria-label="Tutup"
+                        aria-label="Tutup dialog"
                         className="flex min-h-[44px] min-w-[44px] items-center justify-center p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-colors -mr-2"
                     >
-                        <X size={20} />
+                        <X size={20} aria-hidden="true" />
                     </button>
                 </div>
 
-                {/* Body */}
                 <div className="overflow-y-auto p-4 max-h-[70vh] sm:p-6">
                     {children}
                 </div>
 
-                {/* Footer */}
                 {footer && (
                     <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end gap-3 sm:p-6">
                         {footer}

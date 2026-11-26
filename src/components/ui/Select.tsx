@@ -1,4 +1,3 @@
-// src/components/ui/Select.tsx
 import React from 'react'
 
 interface Option {
@@ -13,16 +12,21 @@ interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
     placeholder?: string
 }
 
-export function Select({ label, options, error, placeholder, className = '', ...props }: SelectProps) {
+export function Select({ label, options, error, placeholder, className = '', id, ...props }: SelectProps) {
+    const fallbackId = React.useId()
+    const selectId = id || fallbackId
+
     return (
         <div className="space-y-1.5 w-full">
             {label && (
-                <label className="text-sm font-medium text-slate-700">
+                <label htmlFor={selectId} className="text-sm font-medium text-slate-700 block">
                     {label}
                     {props.required && <span className="text-rose-500 ml-1">*</span>}
                 </label>
             )}
             <select
+                id={selectId}
+                aria-label={!label ? (placeholder || 'Pilih opsi') : undefined}
                 className={`
           flex h-11 sm:h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-[16px] sm:text-sm 
           ring-offset-white file:border-0 file:bg-transparent file:text-sm file:font-medium 

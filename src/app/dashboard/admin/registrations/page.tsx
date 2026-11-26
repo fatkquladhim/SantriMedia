@@ -1,4 +1,3 @@
-// src/app/dashboard/admin/registrations/page.tsx
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
@@ -86,7 +85,7 @@ export default function RegistrationsPage() {
                 type: 'ok',
                 text: d.email_sent
                     ? `${d.email} disetujui. NIS: ${d.nomor_induk}`
-                    : `${d.email} disetujui (NIS ${d.nomor_induk}), tetapi email tidak terkirim — anggota tetap bisa login dengan kata sandi.`,
+                    : `${d.email} disetujui (NIS ${d.nomor_induk}), tetapi email tidak terkirim. Anggota tetap bisa login dengan kata sandi.`,
             })
             load()
         } catch (err: unknown) {
@@ -149,22 +148,25 @@ export default function RegistrationsPage() {
                     }`}
                 >
                     {notice.type === 'ok' ? (
-                        <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+                        <CheckCircle2 size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
                     ) : (
-                        <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                        <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
                     )}
                     <p className="flex-1">{notice.text}</p>
-                    <button onClick={() => setNotice(null)} className="text-xs underline">
+                    <button type="button" onClick={() => setNotice(null)} className="text-xs underline">
                         tutup
                     </button>
                 </div>
             )}
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex gap-2 flex-wrap">
+                <div className="flex gap-2 flex-wrap" role="tablist" aria-label="Filter status pendaftaran">
                     {TABS.map((t) => (
                         <button
                             key={t.key}
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === t.key}
                             onClick={() => setTab(t.key)}
                             className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium transition ${
                                 tab === t.key
@@ -179,9 +181,11 @@ export default function RegistrationsPage() {
                 <div className="relative w-full sm:w-72">
                     <Search
                         size={16}
+                        aria-hidden="true"
                         className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
                     />
                     <Input
+                        aria-label="Cari email pendaftar"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Cari email..."
@@ -193,16 +197,16 @@ export default function RegistrationsPage() {
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                        <UserCheck size={18} className="text-brand-600" />
+                        <UserCheck size={18} className="text-brand-600" aria-hidden="true" />
                         Daftar Pendaftaran
                     </CardTitle>
                     <CardDescription>
-                        {loading ? 'Memuat...' : `${rows.length} data ditampilkan`}
+                        {loading ? 'Memuat daftar pendaftaran...' : `${rows.length} data ditampilkan`}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="p-0">
                     {rows.length === 0 && !loading ? (
-                        <p className="p-8 text-center text-slate-400 text-sm">Tidak ada data.</p>
+                        <p className="p-8 text-center text-slate-500 text-sm">Belum ada data pendaftaran pada tab ini.</p>
                     ) : (
                         <div className="divide-y divide-slate-100">
                             {rows.map((r) => (
@@ -228,11 +232,11 @@ export default function RegistrationsPage() {
                                             </Badge>
                                             {r.email_verified ? (
                                                 <Badge variant="success" className="gap-1">
-                                                    <MailCheck size={12} /> email terverifikasi
+                                                    <MailCheck size={12} aria-hidden="true" /> email terverifikasi
                                                 </Badge>
                                             ) : (
                                                 <Badge variant="warning" className="gap-1">
-                                                    <MailWarning size={12} /> email belum diverifikasi
+                                                    <MailWarning size={12} aria-hidden="true" /> email belum diverifikasi
                                                 </Badge>
                                             )}
                                             {r.nomor_induk && (
@@ -262,7 +266,7 @@ export default function RegistrationsPage() {
                                                     }
                                                     className="bg-emerald-600 hover:bg-emerald-700 text-white"
                                                 >
-                                                    <UserCheck size={14} className="mr-1.5" />
+                                                    <UserCheck size={14} className="mr-1.5" aria-hidden="true" />
                                                     Setujui
                                                 </Button>
                                                 <Button
@@ -271,7 +275,7 @@ export default function RegistrationsPage() {
                                                     onClick={() => setRejectTarget(r)}
                                                     disabled={busyId === r.id}
                                                 >
-                                                    <UserX size={14} className="mr-1.5" />
+                                                    <UserX size={14} className="mr-1.5" aria-hidden="true" />
                                                     Tolak
                                                 </Button>
                                             </>
@@ -283,12 +287,12 @@ export default function RegistrationsPage() {
                                                 onClick={() => reinstate(r.id)}
                                                 disabled={busyId === r.id}
                                             >
-                                                <RotateCcw size={14} className="mr-1.5" />
+                                                <RotateCcw size={14} className="mr-1.5" aria-hidden="true" />
                                                 Kembalikan
                                             </Button>
                                         )}
                                         {r.status === 'active' && (
-                                            <span className="text-xs text-slate-400 self-center">
+                                            <span className="text-xs text-slate-500 self-center">
                                                 Diproses {r.approved_at ? new Date(r.approved_at).toLocaleDateString('id-ID') : '-'}
                                             </span>
                                         )}

@@ -416,13 +416,14 @@ export default function DataAlatTab() {
             <Card className="p-4 rounded-2xl">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="relative">
-                        <Search size={16} className="absolute left-3 top-3.5 sm:top-3 text-slate-400" />
+                        <Search size={16} className="absolute left-3 top-3.5 sm:top-3 text-slate-400" aria-hidden="true" />
                         <input
                             type="text"
+                            aria-label="Cari nama alat atau keterangan"
                             placeholder="Cari nama alat atau keterangan..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-9 pr-3 h-11 sm:h-10 text-[16px] sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500"
+                            className="w-full pl-9 pr-3 h-11 sm:h-10 text-[16px] sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus-visible:outline-none focus-visible:border-brand-500"
                         />
                     </div>
                     <div className="flex items-center gap-2">
@@ -453,7 +454,7 @@ export default function DataAlatTab() {
                         <Scale size={18} className="text-amber-600 shrink-0 mt-0.5" />
                         <div className="min-w-0 flex-1">
                             <p className="text-sm font-bold text-amber-800">
-                                Selisih stok — {stokDrift.length} alat
+                                Selisih stok: {stokDrift.length} alat
                             </p>
                             <p className="text-xs text-amber-700 mt-0.5">
                                 Stok siap di data alat tidak sama dengan unit yang masih tertahan peminjaman/penyewaan.
@@ -672,8 +673,9 @@ export default function DataAlatTab() {
                         </div>
                     )}
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">Keterangan Alat</label>
+                        <label htmlFor="alat-keterangan" className="block text-sm font-medium text-slate-700 mb-1.5">Keterangan Alat</label>
                         <textarea
+                            id="alat-keterangan"
                             rows={3}
                             placeholder="Contoh: No Seri 8374829, kelengkapan tas, charger, baterai cadangan..."
                             value={form.keterangan}

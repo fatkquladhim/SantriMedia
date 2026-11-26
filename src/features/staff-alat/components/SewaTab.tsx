@@ -401,13 +401,14 @@ export default function SewaTab() {
             <Card className="p-4 rounded-2xl">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="relative">
-                        <Search size={16} className="absolute left-3 top-3.5 sm:top-3 text-slate-400" />
+                        <Search size={16} className="absolute left-3 top-3.5 sm:top-3 text-slate-400" aria-hidden="true" />
                         <input
                             type="text"
+                            aria-label="Cari nama penyewa atau catatan"
                             placeholder="Cari nama penyewa atau catatan..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-9 pr-3 h-11 sm:h-10 text-[16px] sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500"
+                            className="w-full pl-9 pr-3 h-11 sm:h-10 text-[16px] sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus-visible:outline-none focus-visible:border-brand-500"
                         />
                     </div>
                     <div className="flex items-center gap-2">
@@ -517,9 +518,10 @@ export default function SewaTab() {
                                             </td>
                                             <td className="p-4">
                                                 <select
+                                                    aria-label={`Status pembayaran ${item.namaPenyewa}`}
                                                     value={item.status}
                                                     onChange={(e) => handleStatusChange(item.id, e.target.value as StatusSewa)}
-                                                    className={`text-xs font-bold px-2 py-1 rounded-full cursor-pointer border focus:outline-none ${keteranganStyles[item.status] || 'bg-slate-100 text-slate-600'}`}
+                                                    className={`text-xs font-bold px-2 py-1 rounded-full cursor-pointer border focus-visible:outline-none ${keteranganStyles[item.status] || 'bg-slate-100 text-slate-600'}`}
                                                 >
                                                     <option value="Belum Lunas">Belum Lunas</option>
                                                     <option value="Lunas">Lunas</option>
@@ -528,9 +530,10 @@ export default function SewaTab() {
                                             </td>
                                             <td className="p-4">
                                                 <select
+                                                    aria-label={`Status pengembalian ${item.namaPenyewa}`}
                                                     value={item.statusPengembalian}
                                                     onChange={(e) => handleReturnChange(item.id, e.target.value as ReturnStatus)}
-                                                    className={`text-xs font-bold px-2 py-1 rounded-full cursor-pointer border focus:outline-none ${
+                                                    className={`text-xs font-bold px-2 py-1 rounded-full cursor-pointer border focus-visible:outline-none ${
                                                         item.statusPengembalian === 'Sudah Mengembalikan'
                                                             ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
                                                             : 'bg-amber-100 text-amber-700 border-amber-200'
@@ -695,13 +698,14 @@ export default function SewaTab() {
                             <span className="text-xs sm:text-[10px] bg-brand-100 text-brand-700 font-bold px-2 py-0.5 rounded-full">{form.selectedIds.length} Alat Terpilih</span>
                         </div>
                         <div className="relative">
-                            <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
+                            <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" aria-hidden="true" />
                             <input
                                 type="text"
+                                aria-label="Cari alat multimedia untuk transaksi"
                                 placeholder="Cari alat multimedia..."
                                 value={formSearch}
                                 onChange={(e) => setFormSearch(e.target.value)}
-                                className="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-brand-500"
+                                className="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus-visible:outline-none focus-visible:border-brand-500"
                             />
                         </div>
                         <div className="border border-slate-200 rounded-xl p-3 bg-slate-50/50 max-h-[200px] overflow-y-auto space-y-2">
@@ -799,10 +803,11 @@ export default function SewaTab() {
                                 )}
                             </div>
                             <div className="space-y-1.5 flex flex-col justify-start">
-                                <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                                    <DollarSign size={14} /> Harga Final Disepakati (Rp)
+                                <label htmlFor="sewa-harga-manual" className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                                    <DollarSign size={14} aria-hidden="true" /> Harga Final Disepakati (Rp)
                                 </label>
                                 <input
+                                    id="sewa-harga-manual"
                                     type="number"
                                     min={0}
                                     placeholder={formatRupiah(calculatedPrice)}
@@ -815,7 +820,7 @@ export default function SewaTab() {
                                             setForm((prev) => ({ ...prev, hargaManual: isNaN(num) ? null : Math.max(0, num) }))
                                         }
                                     }}
-                                    className="h-11 sm:h-10 w-full px-3 text-[16px] sm:text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand-600 font-mono"
+                                    className="h-11 sm:h-10 w-full px-3 text-[16px] sm:text-sm bg-white border border-slate-300 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 font-mono"
                                 />
                                 <span className="text-xs sm:text-[10px] text-amber-600">
                                     * Kosongkan untuk otomatis memakai estimasi sistem ({formatRupiah(calculatedPrice)}).

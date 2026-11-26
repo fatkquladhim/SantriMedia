@@ -11,8 +11,8 @@ import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import {
-    HargaSewaItem, KategoriSewa,
-    mapHargaFromApi, mapHargaToApi,
+    Alat, HargaSewaItem, KategoriSewa,
+    mapAlatFromApi, mapHargaFromApi, mapHargaToApi,
 } from '@/features/staff-alat/lib/staffAlatTypes'
 import { formatRupiah, getErrorMessage } from '@/features/staff-alat/lib/staffAlatUtils'
 import {
@@ -37,6 +37,8 @@ const emptyForm: TarifForm = {
     alatId: null,
 }
 
+const LEGACY_ALAT_VALUE = '__legacy__'
+
 export default function TarifTab() {
     const [searchTerm, setSearchTerm] = useState('')
     const [selectedCategory, setSelectedCategory] = useState<'Semua' | KategoriSewa>('Semua')
@@ -56,16 +58,39 @@ export default function TarifTab() {
     const [formError, setFormError] = useState<string | null>(null)
 
     const { data: hargaRes, isLoading: isLoadingHarga, error: hargaError, fetchData: fetchHarga } = useApi<ApiListResponse<Parameters<typeof mapHargaFromApi>[0]>>('/staff-alat/harga-sewa?limit=100', { immediate: false })
+    const { data: alatRes, isLoading: isLoadingAlat, fetchData: fetchAlat } = useApi<ApiListResponse<Parameters<typeof mapAlatFromApi>[0]>>('/inventaris?limit=100', { immediate: false })
+
     const hargaSewaList: HargaSewaItem[] = useMemo(() => (hargaRes?.data || []).map(mapHargaFromApi), [hargaRes])
+    const alatList: Alat[] = useMemo(() => {
+        return (alatRes?.data || [])
+            .map(mapAlatFromApi)
+            .sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
+    }, [alatRes])
 
     useEffect(() => {
         fetchHarga()
-    }, [fetchHarga])
+        fetchAlat()
+    }, [fetchHarga, fetchAlat])
 
     const handleRefresh = async () => {
         invalidateCache('/staff-alat/harga-sewa?limit=100')
         await fetchHarga()
     }
+
+    const alatOptions = useMemo(() => {
+        const opts = alatList.map((a) => ({
+            value: a.id,
+            label: `${a.nama} (${a.kategori})`,
+        }))
+        // Pertahankan nilai lama saat edit tarif legacy yang belum/tidak lagi tertaut ke inventaris.
+        if (editingId && form.namaAlat && !alatList.some((a) => a.id === form.alatId)) {
+            opts.unshift({
+                value: form.alatId || LEGACY_ALAT_VALUE,
+                label: `${form.namaAlat} (Data lama)`,
+            })
+        }
+        return opts
+    }, [alatList, editingId, form.alatId, form.namaAlat])
 
     const filteredList = useMemo(() => {
         return hargaSewaList.filter((item) => {
@@ -75,9 +100,22 @@ export default function TarifTab() {
         })
     }, [hargaSewaList, searchTerm, selectedCategory])
 
+    const handleAlatSelect = (selectedId: string) => {
+        const found = alatList.find((a) => a.id === selectedId)
+        if (!found) return
+        setForm((prev) => ({
+            ...prev,
+            alatId: found.id,
+            namaAlat: found.nama,
+        }))
+    }
+
     const handleAddSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!form.namaAlat.trim()) { setFormError('Nama alat wajib diisi'); return }
+        if (!form.alatId || !form.namaAlat.trim()) {
+            setFormError('Pilih nama alat dari daftar inventaris')
+            return
+        }
         setSubmitting(true)
         setFormError(null)
         try {
@@ -97,12 +135,15 @@ export default function TarifTab() {
     const openEditForm = (item: HargaSewaItem) => {
         setEditingId(item.id)
         setFormError(null)
+        const matchedAlat = item.alatId
+            ? alatList.find((a) => a.id === item.alatId)
+            : alatList.find((a) => a.nama.trim().toLowerCase() === item.namaAlat.trim().toLowerCase())
         setForm({
-            namaAlat: item.namaAlat,
+            namaAlat: matchedAlat ? matchedAlat.nama : item.namaAlat,
             kategori: item.kategori,
             jumlah: item.jumlah || 1,
             harga: item.harga,
-            alatId: item.alatId,
+            alatId: matchedAlat ? matchedAlat.id : item.alatId,
         })
         setIsFormOpen(true)
     }
@@ -110,13 +151,16 @@ export default function TarifTab() {
     const handleEditSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         if (!editingId) return
-        if (!form.namaAlat.trim()) { setFormError('Nama alat wajib diisi'); return }
+        if (!form.namaAlat.trim()) { setFormError('Pilih nama alat dari daftar inventaris'); return }
         setSubmitting(true)
         setFormError(null)
         try {
             await apiFetch(`/staff-alat/harga-sewa/${editingId}`, {
                 method: 'PUT',
-                body: JSON.stringify(mapHargaToApi(form)),
+                body: JSON.stringify(mapHargaToApi({
+                    ...form,
+                    alatId: form.alatId === LEGACY_ALAT_VALUE ? null : form.alatId,
+                })),
             })
             setIsFormOpen(false)
             await handleRefresh()
@@ -210,7 +254,6 @@ export default function TarifTab() {
 
     return (
         <div className="space-y-6">
-            {/* Header */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase flex items-center gap-2.5">
@@ -241,7 +284,6 @@ export default function TarifTab() {
                 </div>
             </div>
 
-            {/* Info banner */}
             <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-start gap-3 text-xs leading-relaxed text-amber-800">
                 <Info size={18} className="text-amber-500 shrink-0 mt-0.5" />
                 <div>
@@ -250,7 +292,6 @@ export default function TarifTab() {
                 </div>
             </div>
 
-            {/* Import result */}
             {importResult && (
                 <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start justify-between gap-3 text-xs leading-relaxed text-emerald-800">
                     <span className="flex items-start gap-2">
@@ -261,7 +302,6 @@ export default function TarifTab() {
                 </div>
             )}
 
-            {/* Overview */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Card className="p-5 rounded-2xl border-amber-200">
                     <p className="text-xs sm:text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Master Tarif</p>
@@ -277,17 +317,17 @@ export default function TarifTab() {
                 </Card>
             </div>
 
-            {/* Table */}
             <Card className="p-5 rounded-2xl">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-100">
                     <div className="relative flex-1">
-                        <Search size={16} className="absolute left-3.5 top-3.5 sm:top-3 text-slate-400" />
+                        <Search size={16} className="absolute left-3.5 top-3.5 sm:top-3 text-slate-400" aria-hidden="true" />
                         <input
                             type="text"
+                            aria-label="Cari tarif nama alat"
                             placeholder="Cari nama alat..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-10 pr-4 h-11 sm:h-10 bg-slate-50 border border-slate-200 rounded-xl text-[16px] sm:text-sm focus:outline-none focus:border-amber-500"
+                            className="w-full pl-10 pr-4 h-11 sm:h-10 bg-slate-50 border border-slate-200 rounded-xl text-[16px] sm:text-sm focus-visible:outline-none focus-visible:border-amber-500"
                         />
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -295,6 +335,7 @@ export default function TarifTab() {
                         {(['Semua', 'Umum', 'Paket Santri'] as const).map((cat) => (
                             <button
                                 key={cat}
+                                type="button"
                                 onClick={() => setSelectedCategory(cat)}
                                 className={`min-h-[44px] px-4 py-2.5 sm:min-h-0 sm:px-3 sm:py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                                     selectedCategory === cat ? 'bg-amber-500 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
@@ -355,7 +396,6 @@ export default function TarifTab() {
                 </div>
             </Card>
 
-            {/* Add/Edit Form Modal */}
             <Modal
                 isOpen={isFormOpen}
                 onClose={() => setIsFormOpen(false)}
@@ -368,7 +408,20 @@ export default function TarifTab() {
                             {formError}
                         </div>
                     )}
-                    <Input label="Nama Alat" required placeholder="Contoh: Kamera Sony A6400" value={form.namaAlat} onChange={(e) => setForm({ ...form, namaAlat: e.target.value })} />
+                    <Select
+                        label="Nama Alat"
+                        required
+                        disabled={isLoadingAlat}
+                        placeholder={isLoadingAlat ? 'Memuat daftar alat...' : 'Pilih alat dari inventaris...'}
+                        value={form.alatId || (editingId && form.namaAlat ? LEGACY_ALAT_VALUE : '')}
+                        onChange={(e) => handleAlatSelect(e.target.value)}
+                        options={alatOptions}
+                    />
+                    {!isLoadingAlat && alatList.length === 0 && (
+                        <p className="text-xs text-amber-700">
+                            Belum ada data alat di inventaris. Tambahkan alat terlebih dahulu pada tab Data Alat.
+                        </p>
+                    )}
                     <Select
                         label="Kategori Tarif"
                         value={form.kategori}
@@ -384,14 +437,13 @@ export default function TarifTab() {
                     </div>
                     <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
                         <Button type="button" variant="outline" onClick={() => setIsFormOpen(false)}>Batal</Button>
-                        <Button type="submit" isLoading={submitting} className="bg-amber-500 hover:bg-amber-600 text-white rounded-xl">
+                        <Button type="submit" isLoading={submitting} disabled={!isLoadingAlat && alatList.length === 0 && !editingId} className="bg-amber-500 hover:bg-amber-600 text-white rounded-xl">
                             {editingId ? 'Simpan Perubahan' : 'Simpan Tarif'}
                         </Button>
                     </div>
                 </form>
             </Modal>
 
-            {/* Import Confirm Modal */}
             <Modal
                 isOpen={isImportOpen}
                 onClose={() => setIsImportOpen(false)}

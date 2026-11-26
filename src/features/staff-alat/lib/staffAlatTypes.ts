@@ -1,5 +1,4 @@
-// src/features/staff-alat/lib/staffAlatTypes.ts
-// Types + snake_case ↔ camelCase mappers untuk modul staff-alat.
+// Types + snake_case <-> camelCase mappers untuk modul staff-alat.
 // Semua mapping dilakukan di layer ini, tidak di komponen.
 
 export type KondisiAlat = 'baik' | 'rusak_ringan' | 'rusak_berat' | 'maintenance' | 'hilang'
@@ -10,8 +9,6 @@ export type JenisSewa = 'Penyewaan' | 'Peminjaman'
 export type ReturnStatus = 'Belum Mengembalikan' | 'Sudah Mengembalikan'
 
 export type StatusAlat = 'Tersedia' | 'Disewa' | 'Dipakai' | 'Diperbaiki' | 'Tidak Ada/Rusak'
-
-// ===== Domain types (camelCase) =====
 
 export interface Alat {
     id: string
@@ -95,8 +92,6 @@ export interface StaffAlatProfil {
     logoUrl: string | null
 }
 
-// ===== Mapping kondisi =====
-
 export const KONDISI_LABEL: Record<KondisiAlat, string> = {
     baik: 'Baik',
     rusak_ringan: 'Rusak Bisa Digunakan',
@@ -120,8 +115,6 @@ export function mapKondisiToLabel(kondisi: string): string {
 export function mapKondisiToValue(label: string): KondisiAlat {
     return KONDISI_LABEL_TO_VALUE[label] || 'baik'
 }
-
-// ===== Mappers Alat =====
 
 interface AlatApiRow {
     id: string
@@ -153,7 +146,7 @@ export function mapAlatFromApi(row: AlatApiRow): Alat {
         keterangan: row.keterangan || null,
         is_enabled: row.is_enabled ?? row.is_available ?? true,
         // is_available diturunkan DB dari is_enabled + jumlah_tersedia, jadi fallback
-        // tidak boleh memakai jumlah (total unit) — itu akan menyembunyikan alat yang sedang dipakai.
+        // tidak boleh memakai jumlah (total unit) karena akan menyembunyikan alat yang sedang dipakai.
         is_available: row.is_available ?? ((row.is_enabled ?? true) && tersedia > 0),
         serial_number: row.serial_number || null,
         lokasi_penyimpanan: row.lokasi_penyimpanan || null,
@@ -176,8 +169,6 @@ export function mapAlatToApi(data: Partial<Alat>): Record<string, unknown> {
     if (data.lokasi_penyimpanan !== undefined) out.lokasi_penyimpanan = data.lokasi_penyimpanan || null
     return out
 }
-
-// ===== Mappers Sewa =====
 
 interface SewaItemApiRow {
     id: string
@@ -273,8 +264,6 @@ export function mapSewaToApi(data: { namaPenyewa?: string; jenis?: JenisSewa; ka
     }
 }
 
-// ===== Mappers Tarif =====
-
 interface HargaApiRow {
     id: string
     nama_alat: string
@@ -305,8 +294,6 @@ export function mapHargaToApi(data: Partial<HargaSewaItem>): Record<string, unkn
     return out
 }
 
-// ===== Mappers Profil =====
-
 interface ProfilApiRow {
     id: string
     nama_staff: string
@@ -333,8 +320,6 @@ export function mapProfilToApi(data: Partial<StaffAlatProfil>): Record<string, u
     return out
 }
 
-// ===== Mappers Ledger Kas =====
-
 interface KasEntriApiRow {
     id: string
     occurred_at: string
@@ -357,8 +342,6 @@ export function mapKasFromApi(row: KasEntriApiRow): KasEntri {
         keterangan: row.keterangan,
     }
 }
-
-// ===== Mappers Kamus Kategori =====
 
 interface KategoriApiRow {
     id: string

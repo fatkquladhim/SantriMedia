@@ -223,7 +223,7 @@ export function KategoriAlatModal({ isOpen, onClose, kategori, onChanged }: Kate
             <ConfirmDialog
                 isOpen={!!deleteTarget}
                 title={`Hapus kategori "${deleteTarget?.nama ?? ''}"?`}
-                description="Kategori yang masih dipakai alat tidak bisa dihapus — nonaktifkan saja agar riwayat tetap terbaca."
+                description="Kategori yang masih dipakai alat tidak bisa dihapus. Nonaktifkan saja agar riwayat tetap terbaca."
                 confirmLabel="Hapus Kategori"
                 tone="danger"
                 isLoading={isDeleting}

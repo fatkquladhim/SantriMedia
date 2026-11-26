@@ -1,4 +1,3 @@
-// src/features/staff-alat/lib/excelService.ts
 // Port excelService.ts proyek sumber (tanpa Google Drive). Ekspor alat/sewa/tarif/profil.
 
 import ExcelJS from 'exceljs'
@@ -74,10 +73,6 @@ async function readSpreadsheet(file: File): Promise<SpreadsheetSheet[]> {
     }))
 }
 
-// ============================================================
-// Ekspor Alat
-// ============================================================
-
 export async function downloadAlatExcel(alatList: Alat[], fileName = 'Data_Alat_Mediatech.xlsx') {
     const rows = (alatList || []).map((item, idx) => ({
         'No': idx + 1,
@@ -93,10 +88,6 @@ export async function downloadAlatExcel(alatList: Alat[], fileName = 'Data_Alat_
     addJsonWorksheet(workbook, 'Data Alat', rows, [6, 40, 15, 25, 12, 40, 20, 15])
     await downloadWorkbook(workbook, fileName)
 }
-
-// ============================================================
-// Ekspor Sewa
-// ============================================================
 
 export async function downloadSewaExcel(sewaList: Sewa[], fileName = 'Data_Penyewaan_Mediatech.xlsx') {
     const rows = (sewaList || []).map((item, idx) => {
@@ -126,10 +117,6 @@ export async function downloadSewaExcel(sewaList: Sewa[], fileName = 'Data_Penye
     await downloadWorkbook(workbook, fileName)
 }
 
-// ============================================================
-// Ekspor Tarif
-// ============================================================
-
 export async function downloadTarifExcel(hargaSewaList: HargaSewaItem[], fileName = 'Mediatech_Tarif_Harga_Sewa.xlsx') {
     const rows = (hargaSewaList || []).map((item) => ({
         'ID Tarif': item.id,
@@ -142,10 +129,6 @@ export async function downloadTarifExcel(hargaSewaList: HargaSewaItem[], fileNam
     addJsonWorksheet(workbook, 'Tarif Harga', rows, [36, 40, 14, 12, 16])
     await downloadWorkbook(workbook, fileName)
 }
-
-// ============================================================
-// Ekspor Backup 4-Sheet (profil & kas)
-// ============================================================
 
 export interface BackupPayload {
     alat: Alat[]
@@ -201,14 +184,10 @@ export async function downloadExcelBackup(payload: BackupPayload, fileName = 'Me
     await downloadWorkbook(workbook, fileName)
 }
 
-// ============================================================
-// Parser Excel (alat & tarif)
-// ============================================================
-
 export interface ParsedAlatItem {
     nama: string
     kategori: string
-    kondisi: string // label kondisi (Baik, dst)
+    kondisi: string
     jumlah: number
     keterangan: string
 }
@@ -247,7 +226,6 @@ export function parseKondisi(str: string): string {
     return 'Baik'
 }
 
-/** Parse file Excel (.xlsx/.csv) atau Word (.docx) menjadi daftar alat. */
 export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): Promise<ParsedAlatItem[]> {
     const filename = file.name.toLowerCase()
     const extracted: ParsedAlatItem[] = []
@@ -471,7 +449,6 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
     return extracted
 }
 
-/** Parse file Excel tarif (.xlsx/.csv) menjadi daftar tarif. */
 export async function parseTarifFile(file: File): Promise<ParsedTarifItem[]> {
     const sheets = await readSpreadsheet(file)
     const sheet = sheets.find(({ name }) => name === 'Tarif Harga') || sheets[0]

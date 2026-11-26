@@ -6,7 +6,6 @@ import { invalidateCache } from '@/hooks/useApi'
 import type { ApiDataResponse, UserApi } from '@/types/api'
 import { getUserPermissionNames } from '@/types/api'
 
-// ===== Types =====
 export type BaseRole = 'admin' | 'user'
 
 export type AccountStatus = 'pending' | 'active' | 'rejected'
@@ -118,7 +117,6 @@ export const useAuthStore = create<AuthState>()(
                 set({ user: null, isAuthenticated: false, isLoading: false })
             },
 
-            // ===== Permission Helpers =====
             hasPermission: (permission) => {
                 const { user } = get()
                 if (!user) return false

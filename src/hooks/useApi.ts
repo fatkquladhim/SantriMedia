@@ -1,4 +1,3 @@
-// src/hooks/useApi.ts
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { apiFetch } from '@/lib/api'
 
@@ -10,9 +9,7 @@ interface UseApiResponse<T> {
     mutate: (newData: T | ((prev: T | null) => T)) => void
 }
 
-// ===== Module-level In-Memory Cache =====
-// Stored outside React so data survives component unmount/remount (navigation).
-// This is the core fix: navigating away and back no longer triggers a full reload.
+// Disimpan di luar React agar cache bertahan saat komponen unmount/remount selama navigasi.
 interface CacheEntry {
     data: unknown
     fetchedAt: number
@@ -36,9 +33,6 @@ export function invalidateCache(endpoint?: string) {
 /**
  * Custom hook to handle data fetching via apiFetch wrapper.
  * Strategy: cache-first with stale-while-revalidate.
- * - Fresh (< 60s): return cache, no network call
- * - Stale (60s–5min): return cache immediately, revalidate in background
- * - Expired (> 5min): show loading, fetch, then render
  */
 export function useApi<T = unknown>(
     initialEndpoint: string,
@@ -46,7 +40,6 @@ export function useApi<T = unknown>(
 ): UseApiResponse<T> {
     const { immediate = true, initialData = null } = options
 
-    // Seed state from cache synchronously so there is no flash of empty content
     const getCachedData = (): T | null => {
         const entry = apiCache.get(initialEndpoint)
         if (!entry) return initialData ?? null
@@ -72,7 +65,6 @@ export function useApi<T = unknown>(
         async (overrideEndpoint?: string): Promise<T | null> => {
             const endpoint = overrideEndpoint || initialEndpoint
 
-            // Deduplicate: if a request for this endpoint is already in-flight, await it
             const existing = apiCache.get(endpoint)
             if (existing?.inFlight) {
                 try {
@@ -91,7 +83,6 @@ export function useApi<T = unknown>(
 
             const request = apiFetch(endpoint)
 
-            // Store the in-flight promise so concurrent callers can share it
             apiCache.set(endpoint, { data: existing?.data ?? null, fetchedAt: existing?.fetchedAt ?? 0, inFlight: request })
 
             try {
@@ -123,18 +114,14 @@ export function useApi<T = unknown>(
         const age = entry ? Date.now() - entry.fetchedAt : Infinity
 
         if (age < CACHE_TTL_MS) {
-            // Fresh — nothing to do, state already seeded from cache above
             return
         }
 
         if (age < STALE_TTL_MS) {
-            // Stale — show cached data immediately, revalidate silently in background
-            // (setIsLoading stays false, no spinner)
             fetchData()
             return
         }
 
-        // Expired or no cache — full fetch with loading spinner
         fetchData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [initialEndpoint, immediate])
@@ -149,7 +136,6 @@ export function useApi<T = unknown>(
                 ? (newData as (previous: T | null) => T)(data)
                 : newData
             setData(resolved)
-            // Keep cache in sync with optimistic updates
             const entry = apiCache.get(initialEndpoint)
             if (entry) {
                 apiCache.set(initialEndpoint, { ...entry, data: resolved })

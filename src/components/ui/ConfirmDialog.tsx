@@ -1,7 +1,6 @@
 'use client'
 
-// src/components/ui/ConfirmDialog.tsx
-// Pengganti window.confirm()/prompt() — tidak bisa di-styling dan terblokir di beberapa browser mobile.
+// Pengganti window.confirm()/prompt() yang tidak bisa di-styling dan terblokir di beberapa browser mobile.
 import { useState } from 'react'
 import { Modal } from './Modal'
 import { Button } from './Button'
@@ -13,9 +12,7 @@ interface ConfirmDialogProps {
     confirmLabel?: string
     cancelLabel?: string
     tone?: 'brand' | 'danger'
-    /** Minta alasan lewat input, bukan window.prompt(). */
     requireReason?: boolean
-    /** Tetap minta alasan, tapi boleh dikosongkan. */
     optionalReason?: boolean
     reasonLabel?: string
     isLoading?: boolean
@@ -24,8 +21,7 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog({ isOpen, ...props }: ConfirmDialogProps) {
-    // Tubuh dialog di-mount ulang setiap kali dibuka, jadi alasan tidak perlu
-    // di-reset lewat effect (dan ikut bersih saat target konfirmasi berganti).
+    // Tubuh dialog di-mount ulang setiap kali dibuka agar alasan otomatis di-reset.
     if (!isOpen) return null
     return (
         <Modal isOpen onClose={props.onClose} title={props.title} description={props.description} size="sm">
@@ -62,7 +58,7 @@ function ConfirmBody({
                         value={reason}
                         onChange={(e) => setReason(e.target.value)}
                         rows={3}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[16px] sm:text-sm focus:border-brand-500 focus:outline-none"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[16px] sm:text-sm focus-visible:border-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/30"
                         placeholder="Tulis alasan singkat..."
                     />
                 </div>

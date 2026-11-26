@@ -388,8 +388,8 @@ export default function ProfilKasTab() {
 
                             <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
                                 <div className="flex items-center gap-2 text-sm text-slate-600">
-                                    <User size={16} className="text-brand-500" />
-                                    <span><strong>{profil?.namaStaff}</strong> — Menjabat sejak {profil?.sejak}</span>
+                                    <User size={16} className="text-brand-500" aria-hidden="true" />
+                                    <span><strong>{profil?.namaStaff}</strong> (Menjabat sejak {profil?.sejak})</span>
                                 </div>
                                 <Button
                                     className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl"

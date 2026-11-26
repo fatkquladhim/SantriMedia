@@ -1,4 +1,3 @@
-// src/app/(auth)/login/page.tsx
 'use client'
 
 import { useState, Suspense, useEffect } from 'react'
@@ -85,9 +84,7 @@ function LoginForm() {
         clearSessionCache()
         await fetchUser()
 
-        // Arahkan berdasarkan status akun yang baru diambil dari backend.
-        // Lebih andal daripada mengandalkan JWT, karena token yang baru
-        // diterbitkan bisa saja belum memuat status terbaru.
+        // Arahkan berdasarkan status akun terbaru dari backend, bukan klaim JWT lama.
         const u = useAuthStore.getState().user
         if (!u) {
             router.push('/login')
@@ -110,8 +107,7 @@ function LoginForm() {
         const { error: authError } = await supabase.auth.signInWithOAuth({
             provider,
             options: {
-                // Harus kembali ke origin yang sedang dibuka visitor (localhost
-                // atau devtunnels), bukan nilai build-time.
+                // Kembali ke origin yang sedang dibuka visitor (localhost atau devtunnels), bukan nilai build-time.
                 redirectTo: `${window.location.origin}/auth/callback`,
                 queryParams: provider === 'google' ? {
                     access_type: 'offline',
@@ -162,7 +158,7 @@ function LoginForm() {
 
                 {visibleError && (
                     <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-600 sm:text-sm">
-                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                         <p>{visibleError}</p>
                     </div>
                 )}
@@ -216,7 +212,7 @@ function LoginForm() {
                                 type="button"
                                 aria-label="Tampilkan atau sembunyikan kata sandi"
                                 onClick={() => setShowPassword((v) => !v)}
-                                className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-600 focus:outline-none"
+                                className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-lg"
                             >
                                 {showPassword ? (
                                     <svg className="h-4 w-4 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -239,7 +235,7 @@ function LoginForm() {
                             type="checkbox"
                             checked={remember}
                             onChange={(e) => setRemember(e.target.checked)}
-                            className="h-4 w-4 shrink-0 rounded border-slate-300 accent-brand-600 focus:ring-brand-500"
+                            className="h-4 w-4 shrink-0 rounded border-slate-300 accent-brand-600 focus-visible:ring-brand-500"
                         />
                         <label htmlFor="remember" className="relative ml-2 cursor-pointer select-none text-xs text-slate-600 before:absolute before:-inset-y-3.5 before:-inset-x-2 before:content-['']">
                             Ingat saya di perangkat ini
@@ -250,7 +246,7 @@ function LoginForm() {
                         <button type="submit" disabled={isLoading || oauthLoading !== null} className={submitCls}>
                             {isLoading ? (
                                 <>
-                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                                     Memeriksa...
                                 </>
                             ) : (
@@ -271,7 +267,7 @@ function LoginForm() {
                         className={circleCls + ' hover:bg-slate-50'}
                     >
                         {oauthLoading === 'google' ? (
-                            <Loader2 className="h-4 w-4 animate-spin text-slate-400 sm:h-5 sm:w-5" />
+                            <Loader2 className="h-4 w-4 animate-spin text-slate-400 sm:h-5 sm:w-5" aria-hidden="true" />
                         ) : (
                             <svg className="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z" fill="#EA4335" />
@@ -289,7 +285,7 @@ function LoginForm() {
                         className={circleCls + ' hover:bg-slate-50'}
                     >
                         {oauthLoading === 'github' ? (
-                            <Loader2 className="h-4 w-4 animate-spin text-slate-400 sm:h-5 sm:w-5" />
+                            <Loader2 className="h-4 w-4 animate-spin text-slate-400 sm:h-5 sm:w-5" aria-hidden="true" />
                         ) : (
                             <svg className="h-4 w-4 text-slate-800 sm:h-5 sm:w-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" fillRule="evenodd" />
@@ -330,7 +326,7 @@ export default function LoginPage() {
     return (
         <Suspense fallback={
             <div className="flex min-h-screen items-center justify-center bg-brand-50">
-                <Loader2 className="h-6 w-6 animate-spin text-brand-500" />
+                <Loader2 className="h-6 w-6 animate-spin text-brand-500" aria-label="Memuat halaman login" />
             </div>
         }>
             <LoginForm />
