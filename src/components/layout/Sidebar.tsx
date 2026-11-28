@@ -8,16 +8,16 @@ import { useSidebarStore } from '@/stores/sidebarStore'
 import { sidebarMenuConfig } from '@/config/sidebarMenu'
 import { filterSidebarMenu } from '@/lib/filterSidebarMenu'
 import { BrandMark } from '@/components/brand/Logo'
-import { LogOut } from 'lucide-react'
+import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 
 // Desktop only: di HP navigasi ditangani BottomNav + sheet Menu.
 export function Sidebar() {
     const pathname = usePathname()
     const { user, logout } = useAuthStore()
-    const { isOpen } = useSidebarStore()
+    const { isOpen, toggle } = useSidebarStore()
 
     if (!user) return (
-        <div className="w-64 h-[100dvh] bg-white/70 dark:bg-slate-900/70 hidden lg:block border-r border-slate-200/80 dark:border-slate-800/60 animate-pulse shrink-0" />
+        <div className="w-64 h-[calc(100dvh-2rem)] m-4 rounded-2xl bg-white/60 dark:bg-slate-900/60 hidden lg:block border border-slate-200/70 dark:border-slate-800/50 animate-pulse shrink-0" />
     )
 
     const filteredMenu = filterSidebarMenu(sidebarMenuConfig, {
@@ -29,21 +29,33 @@ export function Sidebar() {
         <aside
             aria-label="Navigasi utama"
             className={cn(
-                'hidden lg:flex sticky top-0 z-30 h-[100dvh] shrink-0 transition-all duration-300 ease-in-out overflow-hidden flex-col',
+                'hidden lg:flex sticky top-4 z-30 h-[calc(100dvh-2rem)] m-4 rounded-2xl shadow-sm shrink-0 transition-all duration-300 ease-in-out overflow-hidden flex-col',
                 isOpen ? 'w-64' : 'w-20',
-                'bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800/60'
+                'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/60'
             )}
         >
             <div className={cn(
-                'h-16 lg:h-20 flex items-center shrink-0 border-b border-slate-200/80 dark:border-slate-800/80 transition-all duration-300',
-                isOpen ? 'px-5' : 'px-0 justify-center'
+                'shrink-0 border-b border-slate-100 dark:border-slate-800/70 transition-all duration-300',
+                isOpen
+                    ? 'h-20 flex items-center justify-between gap-2 px-4'
+                    : 'flex flex-col items-center gap-2 py-3.5 px-2'
             )}>
-                <Link href="/dashboard" className={cn('flex min-h-[44px] items-center gap-3', isOpen ? 'w-full' : 'justify-center')}>
+                <Link href="/dashboard" className={cn('flex min-h-[44px] items-center gap-3 min-w-0', isOpen ? 'flex-1' : 'justify-center')}>
                     <BrandMark size={36} className="shrink-0" />
                     <span className={cn('font-display text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100 truncate transition-opacity duration-300', !isOpen && 'hidden')}>
                         Santri Media
                     </span>
                 </Link>
+                <button
+                    type="button"
+                    aria-label={isOpen ? 'Ciutkan sidebar' : 'Bentangkan sidebar'}
+                    aria-expanded={isOpen}
+                    onClick={toggle}
+                    title={isOpen ? 'Ciutkan sidebar' : 'Bentangkan sidebar'}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 dark:border-slate-700/60 bg-slate-50/70 dark:bg-slate-800/50 text-slate-500 hover:text-brand-600 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                    {isOpen ? <PanelLeftClose size={18} aria-hidden="true" /> : <PanelLeftOpen size={18} aria-hidden="true" />}
+                </button>
             </div>
 
             <nav aria-label="Menu aplikasi" className="flex-1 overflow-y-auto overflow-x-hidden py-4 custom-scrollbar">
@@ -55,7 +67,9 @@ export function Sidebar() {
                             </p>
 
                             {group.items.map((item) => {
-                                const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`)
+                                const isActive = item.href === '/dashboard'
+                                    ? pathname === '/dashboard'
+                                    : pathname === item.href || pathname.startsWith(`${item.href}/`)
                                 const Icon = item.icon
 
                                 return (
