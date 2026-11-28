@@ -27,7 +27,7 @@ export default function PendingPage() {
     // Halaman ini hanya untuk akun yang belum active. Kalau ternyata
     // sudah active, middleware akan mengarahkan ke dashboard.
     useEffect(() => {
-        if (!isLoading && !isAuthenticated) router.replace('/login')
+        if (!isLoading && !isAuthenticated) router.replace('/login', { scroll: false })
     }, [isLoading, isAuthenticated, router])
 
     const handleRefresh = async () => {
@@ -39,7 +39,7 @@ export default function PendingPage() {
         await fetchUser()
         setRefreshing(false)
         if (useAuthStore.getState().user?.status === 'active') {
-            router.replace('/dashboard/profile')
+            router.replace('/dashboard/profile', { scroll: false })
         }
     }
 
@@ -91,7 +91,7 @@ export default function PendingPage() {
                         <div className="mt-4 flex flex-col gap-3 sm:mt-6 sm:flex-row">
                             <button
                                 type="button"
-                                onClick={() => logout().then(() => router.push('/login'))}
+                                onClick={() => logout().then(() => router.push('/login', { scroll: false }))}
                                 className={btnPrimary}
                             >
                                 <LogOut size={16} />
@@ -151,7 +151,7 @@ export default function PendingPage() {
                             </button>
                             <button
                                 type="button"
-                                onClick={() => logout().then(() => router.push('/login'))}
+                                onClick={() => logout().then(() => router.push('/login', { scroll: false }))}
                                 className={btnGhost}
                             >
                                 <LogOut size={16} />

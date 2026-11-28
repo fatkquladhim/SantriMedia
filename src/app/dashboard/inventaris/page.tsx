@@ -37,10 +37,10 @@ export default function InventarisPage() {
 
     useEffect(() => {
         if (user) {
-            fetchCatalog()
-            fetchBorrows()
-            fetchKategori()
-            fetchTarif()
+            fetchCatalog(undefined, true)
+            fetchBorrows(undefined, true)
+            fetchKategori(undefined, true)
+            fetchTarif(undefined, true)
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user])

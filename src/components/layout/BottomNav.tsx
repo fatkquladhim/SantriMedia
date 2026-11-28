@@ -75,6 +75,7 @@ export function BottomNav() {
         const active = isActive(item.href)
         return (
             <Link
+                scroll={false}
                 key={item.id}
                 href={item.href}
                 onClick={closeMenu}
@@ -151,6 +152,7 @@ export function BottomNav() {
                             const active = isActive(href, exact) && !isMenuOpen
                             return (
                                 <Link
+                                    scroll={false}
                                     key={id}
                                     href={href}
                                     onClick={closeMenu}

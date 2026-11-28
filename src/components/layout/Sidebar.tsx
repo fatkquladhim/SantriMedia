@@ -36,7 +36,7 @@ export function Sidebar() {
                 )}
             >
                 <div className="h-20 flex items-center px-4 shrink-0 transition-all duration-300">
-                    <Link href="/dashboard" className="flex min-h-[44px] items-center gap-3 w-full">
+                    <Link scroll={false} href="/dashboard" className="flex min-h-[44px] items-center gap-3 w-full">
                         <BrandMark size={38} className="shrink-0" />
                         <span className={cn('font-display text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100 truncate transition-opacity duration-300', !isOpen && 'hidden')}>
                             Santri Media
@@ -53,14 +53,14 @@ export function Sidebar() {
                                 </p>
 
                                 {group.items.map((item) => {
-                                    const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`)
+                                    const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(`${item.href}/`))
                                     const Icon = item.icon
 
                                     return (
                                         <Link
+                                            scroll={false}
                                             key={item.id}
                                             href={item.href}
-                                            prefetch={true}
                                             aria-label={!isOpen ? item.label : undefined}
                                             aria-current={isActive ? 'page' : undefined}
                                             className={cn(

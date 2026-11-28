@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApi, invalidateCache } from '@/hooks/useApi'
+import { queryCache } from '@/lib/queryCache'
 import { apiFetch } from '@/lib/api'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -113,18 +114,21 @@ export default function SewaTab() {
     const isLoading = isLoadingSewa || isLoadingAlat || isLoadingHarga
 
     useEffect(() => {
-        fetchSewa()
-        fetchAlat()
-        fetchHarga()
+        fetchSewa(undefined, true)
+        fetchAlat(undefined, true)
+        fetchHarga(undefined, true)
         // Status "Terlambat" normalnya dipasang cron 07:00; kalau server baru hidup
         // setelah jam itu, tab ini yang memicunya. Notifikasi sudah dedup 24 jam.
         // shortcut: dipanggil tiap tab dibuka, <100 transaksi aktif.
-        apiFetch('/staff-alat/scan-deadlines', { method: 'POST' })
-            .then(() => {
-                invalidateCache('/staff-alat/sewa?limit=100')
-                return fetchSewa()
-            })
-            .catch(() => {})
+        void queryCache.fetch('scan-deadlines', async () => {
+            const result = await apiFetch<{ data: { updated: number } }>('/staff-alat/scan-deadlines', { method: 'POST' })
+            if (result.data.updated > 0) {
+                queryCache.invalidate('/staff-alat/sewa', true)
+                queryCache.invalidate('/staff-alat/dashboard/stats', true)
+                await fetchSewa()
+            }
+            return true
+        })
     }, [fetchSewa, fetchAlat, fetchHarga])
 
     const handleRefresh = async () => {

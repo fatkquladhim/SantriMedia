@@ -603,7 +603,7 @@ function KanbanView() {
     const [evidenceFile, setEvidenceFile] = useState<File | null>(null)
     const [isUploading, setIsUploading] = useState(false)
 
-    useEffect(() => { if (user) fetchData() }, [user, fetchData])
+    useEffect(() => { if (user) fetchData(undefined, true) }, [user, fetchData])
 
     const showNotification = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type })

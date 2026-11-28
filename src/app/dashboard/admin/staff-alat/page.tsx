@@ -1,13 +1,16 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense } from 'react'
+import { useUrlTab } from '@/hooks/useUrlTab'
+import Loading from './loading'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useAuthStore } from '@/stores/authStore'
 import DashboardTab from '@/features/staff-alat/components/DashboardTab'
-import DataAlatTab from '@/features/staff-alat/components/DataAlatTab'
-import SewaTab from '@/features/staff-alat/components/SewaTab'
-import TarifTab from '@/features/staff-alat/components/TarifTab'
-import ProfilKasTab from '@/features/staff-alat/components/ProfilKasTab'
+const DataAlatTab = dynamic(() => import('@/features/staff-alat/components/DataAlatTab'))
+const SewaTab = dynamic(() => import('@/features/staff-alat/components/SewaTab'))
+const TarifTab = dynamic(() => import('@/features/staff-alat/components/TarifTab'))
+const ProfilKasTab = dynamic(() => import('@/features/staff-alat/components/ProfilKasTab'))
 import { LayoutDashboard, Boxes, ClipboardList, Tag, User, X, Wrench } from 'lucide-react'
 
 type TabKey = 'dashboard' | 'alat' | 'sewa' | 'tarif' | 'profil'
@@ -20,27 +23,16 @@ const TABS: { key: TabKey; label: string; icon: React.ComponentType<{ size?: num
     { key: 'profil', label: 'Profil & Kas', icon: User },
 ]
 
-function getInitialTab(): TabKey {
-    if (typeof window === 'undefined') return 'dashboard'
-    const param = new URLSearchParams(window.location.search).get('tab')
-    if (param && TABS.some((t) => t.key === param)) return param as TabKey
-    return 'dashboard'
+export default function StaffAlatPage() {
+    return <Suspense fallback={<Loading />}><StaffAlatContent /></Suspense>
 }
 
-export default function StaffAlatPage() {
+function StaffAlatContent() {
     const { user, hasAnyPermission } = useAuthStore()
-    const [tab, setTab] = useState<TabKey>(getInitialTab)
-
+    const [tab, switchTab] = useUrlTab(TABS.map(item => item.key), 'dashboard')
     const allowed = hasAnyPermission('staf_alat')
 
-    const switchTab = (next: TabKey) => {
-        setTab(next)
-        const url = new URL(window.location.href)
-        url.searchParams.set('tab', next)
-        window.history.replaceState(null, '', url.toString())
-    }
-
-    // Store belum ter-hydrasi saat render pertama: tanpa gerbang ini staf/admin
+    // Store belum ter-hydrasi saat render pertama: tanpa gerbang ini staf/ admin
     // yang berhak justru melihat "Akses Ditolak" sedetik sebelum kontennya muncul.
     if (!user) {
         return (
@@ -59,7 +51,7 @@ export default function StaffAlatPage() {
                 </div>
                 <h2 className="text-2xl font-black text-slate-800">Akses Ditolak</h2>
                 <p className="text-slate-500 max-w-sm">Mohon maaf, halaman ini hanya dapat diakses oleh Staf Alat (Mediatech) atau Admin.</p>
-                <Link href="/dashboard" prefetch={true} className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center rounded-xl px-8 bg-slate-800 text-white">
+                <Link scroll={false} href="/dashboard" prefetch={true} className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center rounded-xl px-8 bg-slate-800 text-white">
                     Kembali ke Dashboard
                 </Link>
             </div>
@@ -86,6 +78,7 @@ export default function StaffAlatPage() {
                         role="tab"
                         aria-selected={tab === key}
                         onClick={() => switchTab(key)}
+                        aria-pressed={tab === key}
                         className={`inline-flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
                             tab === key
                                 ? 'bg-slate-900 text-white shadow-lg'

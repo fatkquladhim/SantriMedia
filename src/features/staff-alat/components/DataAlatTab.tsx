@@ -136,10 +136,10 @@ export default function DataAlatTab() {
     const isLoading = isLoadingAlat || isLoadingSewa
 
     useEffect(() => {
-        fetchAlat()
-        fetchKategori()
-        fetchSewa()
-        fetchOpname()
+        fetchAlat(undefined, true)
+        fetchKategori(undefined, true)
+        fetchSewa(undefined, true)
+        fetchOpname(undefined, true)
     }, [fetchAlat, fetchKategori, fetchSewa, fetchOpname])
 
     const handleRefresh = async () => {

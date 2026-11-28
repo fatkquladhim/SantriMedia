@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { useApi, invalidateCache } from '@/hooks/useApi'
+import { useApi } from '@/hooks/useApi'
 import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -9,8 +9,6 @@ import { Button } from '@/components/ui/Button'
 import { mapAlatFromApi, mapSewaFromApi } from '@/features/staff-alat/lib/staffAlatTypes'
 import type { Alat, Sewa } from '@/features/staff-alat/lib/staffAlatTypes'
 import {
-    calculateRentedCountForTool,
-    calculateTotalRentedUnitsOnDashboard,
     daysBetween,
     formatRupiah,
 } from '@/features/staff-alat/lib/staffAlatUtils'
@@ -25,7 +23,6 @@ interface DashboardTabProps {
 export default function DashboardTab({ onNavigate }: DashboardTabProps) {
     const [viewImage, setViewImage] = useState<{ src: string; name: string } | null>(null)
 
-    // Sumber statistik = endpoint dashboard/stats (array penuh, tanpa paginasi limit=100)
     const { data: statsRes, isLoading: isLoadingStats, fetchData: fetchStats } = useApi<ApiDataResponse<{
         alat: Parameters<typeof mapAlatFromApi>[0][]
         sewa: Parameters<typeof mapSewaFromApi>[0][]
@@ -39,13 +36,10 @@ export default function DashboardTab({ onNavigate }: DashboardTabProps) {
     const isLoading = isLoadingStats
 
     useEffect(() => {
-        fetchStats()
+        fetchStats(undefined, true)
     }, [fetchStats])
 
     const handleNavigate = (t: 'alat' | 'sewa') => {
-        invalidateCache('/inventaris?limit=100')
-        invalidateCache('/staff-alat/sewa?limit=100')
-        invalidateCache('/inventaris/kategori')
         onNavigate(t)
     }
 
@@ -53,7 +47,21 @@ export default function DashboardTab({ onNavigate }: DashboardTabProps) {
 
     const stats = useMemo(() => {
         const totalAlat = alat.reduce((sum, a) => sum + (a.jumlah || 1), 0)
-        const totalRentedUnits = calculateTotalRentedUnitsOnDashboard(sewa)
+        let totalRentedUnits = 0
+        const rentals = new Map<string, { qty: number; renters: Set<string>; nearest: string }>()
+        for (const rental of sewa) {
+            if (rental.statusPengembalian ? rental.statusPengembalian !== 'Belum Mengembalikan' : rental.status === 'Lunas') continue
+            for (const item of rental.items || []) {
+                const qty = item.jumlah || 1
+                totalRentedUnits += qty
+                if (!item.alatId) continue
+                const info = rentals.get(item.alatId) ?? { qty: 0, renters: new Set<string>(), nearest: rental.tanggalPengembalian }
+                info.qty += qty
+                info.renters.add(rental.namaPenyewa)
+                if (rental.tanggalPengembalian < info.nearest) info.nearest = rental.tanggalPengembalian
+                rentals.set(item.alatId, info)
+            }
+        }
         const damagedAlat = alat.filter(
             (a) => a.kondisi === 'rusak_ringan' || a.kondisi === 'rusak_berat' || a.kondisi === 'maintenance' || a.kondisi === 'hilang'
         )
@@ -62,9 +70,10 @@ export default function DashboardTab({ onNavigate }: DashboardTabProps) {
             const daysLeft = daysBetween(todayStr, s.tanggalPengembalian)
             return daysLeft <= 1 || s.status === 'Terlambat'
         })
-        const rentedAlatWithQty = alat
-            .map((a) => ({ tool: a, rentedQty: calculateRentedCountForTool(a, sewa) }))
-            .filter((item) => item.rentedQty > 0)
+        const rentedAlatWithQty = alat.flatMap(tool => {
+            const info = rentals.get(tool.id)
+            return info ? [{ tool, ...info }] : []
+        })
         return { totalAlat, totalRentedUnits, damagedAlat, criticalSewa, rentedAlatWithQty }
     }, [alat, sewa, todayStr])
 
@@ -199,14 +208,8 @@ export default function DashboardTab({ onNavigate }: DashboardTabProps) {
                                 <p className="text-xs text-slate-500">Semua alat multimedia saat ini berada di sekretariat.</p>
                             </div>
                         ) : (
-                            stats.rentedAlatWithQty.map(({ tool: a, rentedQty }) => {
-                                const renters = sewa
-                                    .filter((s) => (s.items || []).some((i) => i.alatId === a.id))
-                                    .map((s) => s.namaPenyewa)
-                                const renterNames = Array.from(new Set(renters)).join(', ')
-                                const nearestReturn = renters.length > 0
-                                    ? sewa.filter((s) => (s.items || []).some((i) => i.alatId === a.id)).map((s) => s.tanggalPengembalian).sort()[0]
-                                    : '-'
+                            stats.rentedAlatWithQty.map(({ tool: a, qty: rentedQty, renters, nearest: nearestReturn }) => {
+                                const renterNames = [...renters].join(', ')
                                 return (
                                     <div
                                         key={a.id}

@@ -7,7 +7,7 @@ export default function AdminRBACRedirect() {
     const router = useRouter()
 
     useEffect(() => {
-        router.replace('/dashboard/admin/access')
+        router.replace('/dashboard/admin/access', { scroll: false })
     }, [router])
 
     return null

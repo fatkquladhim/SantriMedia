@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
@@ -43,8 +43,8 @@ export default function ProfilePage() {
         avatarUrl: user?.avatarUrl ?? '',
     })
 
-    useEffect(() => {
-        if (isEditModalOpen && user) {
+    function openEditModal() {
+        if (user) {
             setFormData({
                 fullName: user.fullName ?? '',
                 bio: user.bio ?? '',
@@ -55,8 +55,9 @@ export default function ProfilePage() {
             })
             setSubmitError(null)
             setUploadError(null)
+            setIsEditModalOpen(true)
         }
-    }, [isEditModalOpen, user])
+    }
 
     if (!user) return null
 
@@ -135,7 +136,7 @@ export default function ProfilePage() {
                         </div>
                     </div>
                     <Button 
-                        onClick={() => setIsEditModalOpen(true)}
+                        onClick={openEditModal}
                         className="bg-amber-600 hover:bg-amber-700 text-white px-6 h-11 rounded-xl font-bold shrink-0"
                     >
                         Lengkapi Sekarang
@@ -195,7 +196,7 @@ export default function ProfilePage() {
                                 <button
                                     type="button"
                                     aria-label="Edit profil"
-                                    onClick={() => setIsEditModalOpen(true)}
+                                    onClick={openEditModal}
                                     className="w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-white/10 hover:bg-brand-600 text-white flex items-center justify-center self-center lg:self-auto transition-all"
                                 >
                                     <Edit3 size={18} aria-hidden="true" />

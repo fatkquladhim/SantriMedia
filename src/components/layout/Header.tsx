@@ -111,15 +111,17 @@ export function Header() {
     }
 
     const handleMarkRead = async (id: string, link?: string | null) => {
+        const target = link ? URL.parse(link, window.location.origin) : null
+        const internal = target?.origin === window.location.origin
+        if (internal) {
+            setIsNotifOpen(false)
+            router.push(target.pathname + target.search + target.hash, { scroll: false })
+        }
         try {
             await apiFetch(`/notifications/${id}/read`, { method: 'PATCH' })
-            fetchNotifs()
-            if (link) {
-                if (link.startsWith('/')) {
-                    router.push(link)
-                } else {
-                    window.location.assign(link)
-                }
+            void fetchNotifs()
+            if (target && !internal && ['https:', 'http:'].includes(target.protocol)) {
+                window.location.assign(target.href)
             }
         } catch (err) {
             console.error(err)
@@ -204,16 +206,16 @@ export function Header() {
                                 ) : (
                                     notifications.map((notif) => (
                                         <button
-                                            key={notif.id}
                                             type="button"
+                                            key={notif.id}
                                             onClick={() => handleMarkRead(notif.id, notif.link)}
-                                            className="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-50 dark:border-slate-800/50 last:border-0 transition-colors group"
+                                            className="block w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-50 dark:border-slate-800/50 last:border-0 transition-colors cursor-pointer group"
                                         >
-                                            <div className="flex justify-between gap-2">
-                                                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 line-clamp-1 group-hover:text-brand-600 transition-colors">{notif.title}</p>
-                                                {!notif.is_read && <div className="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0 mt-1.5" aria-hidden="true"></div>}
-                                            </div>
-                                            <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{notif.message}</p>
+                                            <span className="flex justify-between gap-2">
+                                                <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 line-clamp-1 group-hover:text-brand-600 transition-colors">{notif.title}</span>
+                                                {!notif.is_read && <span className="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0 mt-1.5 animate-pulse"></span>}
+                                            </span>
+                                            <span className="text-xs text-slate-500 mt-0.5 line-clamp-2">{notif.message}</span>
                                         </button>
                                     ))
                                 )}
@@ -253,6 +255,7 @@ export function Header() {
                             
                             <div className="p-2">
                                 <Link 
+                                    scroll={false}
                                     href="/dashboard/profile"
                                     prefetch={true}
                                     onClick={() => setIsProfileOpen(false)}
@@ -261,6 +264,7 @@ export function Header() {
                                     <UserIcon size={18} aria-hidden="true" /> Profil Saya
                                 </Link>
                                 <Link 
+                                    scroll={false}
                                     href="/dashboard/settings"
                                     prefetch={true}
                                     onClick={() => setIsProfileOpen(false)}

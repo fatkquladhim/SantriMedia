@@ -23,10 +23,10 @@ export default function IzinPage() {
     useEffect(() => {
         if (user) {
             if (isAdmin) {
-                router.push('/dashboard')
+                router.push('/dashboard', { scroll: false })
                 return
             }
-            fetchData()
+            fetchData(undefined, true)
         }
     }, [user, fetchData, isAdmin, router])
 

@@ -68,8 +68,8 @@ export default function TarifTab() {
     }, [alatRes])
 
     useEffect(() => {
-        fetchHarga()
-        fetchAlat()
+        fetchHarga(undefined, true)
+        fetchAlat(undefined, true)
     }, [fetchHarga, fetchAlat])
 
     const handleRefresh = async () => {
