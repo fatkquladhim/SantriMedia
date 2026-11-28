@@ -1,8 +1,12 @@
+import { queryCache } from './queryCache';
+// src/lib/api.ts
 import { createClient } from '@/lib/supabase/client';
 
 // Cache sesi selama 50 detik (di bawah masa aktif token 1 jam) untuk menghemat ~50-100ms per request.
 let _sessionCache: { token: string; expiresAt: number } | null = null;
 let _pendingTokenPromise: Promise<string | null> | null = null;
+
+let sessionVersion = 0;
 
 async function getCachedToken(): Promise<string | null> {
     const now = Date.now();
@@ -12,10 +16,12 @@ async function getCachedToken(): Promise<string | null> {
     if (_pendingTokenPromise) {
         return _pendingTokenPromise;
     }
+    const version = sessionVersion;
     _pendingTokenPromise = (async () => {
         try {
             const supabase = createClient();
             const { data: { session } } = await supabase.auth.getSession();
+            if (version !== sessionVersion) return null;
             if (!session?.access_token) {
                 _sessionCache = null;
                 return null;
@@ -23,7 +29,7 @@ async function getCachedToken(): Promise<string | null> {
             _sessionCache = { token: session.access_token, expiresAt: Date.now() + 50_000 };
             return _sessionCache.token;
         } finally {
-            _pendingTokenPromise = null;
+            if (version === sessionVersion) _pendingTokenPromise = null;
         }
     })();
     return _pendingTokenPromise;
@@ -31,6 +37,7 @@ async function getCachedToken(): Promise<string | null> {
 
 /** Call this on logout to clear the cached session token. */
 export function clearSessionCache() {
+    sessionVersion++;
     _sessionCache = null;
     _pendingTokenPromise = null;
 }
@@ -52,6 +59,15 @@ export class ApiError extends Error {
 }
 
 export async function apiFetch<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const invalidateWrites = () => {
+        if (!options.method || options.method.toUpperCase() === 'GET' || endpoint === '/staff-alat/scan-deadlines') return;
+        const root = '/' + endpoint.replace(/^\//, '').split(/[/?]/)[0];
+        queryCache.invalidate(root, true);
+        if (root === '/admin' || root === '/rbac') queryCache.invalidate('/users', true);
+        if (root === '/inventaris') queryCache.invalidate('/staff-alat/dashboard/stats', true);
+        if (root === '/staff-alat') queryCache.invalidate('/inventaris', true);
+    };
+    const version = sessionVersion;
     const token = await getCachedToken();
 
     const headers = new Headers(options.headers);
@@ -72,7 +88,8 @@ export async function apiFetch<T = unknown>(endpoint: string, options: RequestIn
         headers,
     });
 
-    if (response.status === 401) {
+    // If 401, token may have been rotated — clear cache and retry once
+    if (response.status === 401 && version === sessionVersion) {
         _sessionCache = null;
         const freshToken = await getCachedToken();
         if (freshToken) {
@@ -86,6 +103,7 @@ export async function apiFetch<T = unknown>(endpoint: string, options: RequestIn
                     retryData?.errors
                 );
             }
+            invalidateWrites();
             return retryData as T;
         }
         throw new ApiError(401, 'Sesi Anda telah berakhir. Silakan login kembali.');
@@ -101,6 +119,7 @@ export async function apiFetch<T = unknown>(endpoint: string, options: RequestIn
         );
     }
 
+    invalidateWrites();
     return data as T;
 }
 

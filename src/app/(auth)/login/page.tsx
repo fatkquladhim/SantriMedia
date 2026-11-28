@@ -87,15 +87,16 @@ function LoginForm() {
         // Arahkan berdasarkan status akun terbaru dari backend, bukan klaim JWT lama.
         const u = useAuthStore.getState().user
         if (!u) {
-            router.push('/login')
+            setError('Profil belum dapat dimuat. Silakan coba kembali.')
+            setIsLoading(false)
+            return
         } else if (u.status !== 'active') {
-            router.push('/pending')
+            router.replace('/pending', { scroll: false })
         } else if (!u.isProfileComplete) {
-            router.push('/dashboard/profile')
+            router.replace('/dashboard/profile', { scroll: false })
         } else {
-            router.push('/dashboard')
+            router.replace('/dashboard', { scroll: false })
         }
-        router.refresh()
     }
 
     const handleOAuthLogin = async (provider: 'google' | 'github') => {
@@ -310,7 +311,7 @@ function LoginForm() {
                         Belum punya akun?{' '}
                         <button
                             type="button"
-                            onClick={() => router.push('/register')}
+                            onClick={() => router.push('/register', { scroll: false })}
                             className="relative font-bold text-brand-600 transition hover:text-brand-700 hover:underline before:absolute before:-inset-y-3.5 before:-inset-x-1 before:content-['']"
                         >
                             Daftar sekarang

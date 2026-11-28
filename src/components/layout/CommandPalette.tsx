@@ -27,7 +27,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
 
     const allResults = useMemo(() => [
         ...(results?.tasks.map(t => ({ ...t, type: 'task', label: t.judul, icon: ClipboardList, href: '/dashboard/tasks' })) ?? []),
-        ...(results?.users.map(u => ({ ...u, type: 'user', label: u.full_name, icon: User, href: '/dashboard/admin/users' })) ?? []),
+        ...(results?.users.map(u => ({ ...u, type: 'user', label: u.full_name, icon: User, href: '/dashboard/admin/access?tab=users' })) ?? []),
         ...(results?.divisions.map(d => ({ ...d, type: 'divisi', label: d.nama, icon: Building2, href: '/dashboard/admin/divisi' })) ?? []),
         ...(results?.equipment.map(e => ({
             ...e,
@@ -39,37 +39,28 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
     ], [results, user?.baseRole])
 
     const handleSelect = useCallback((href: string) => {
-        router.push(href)
+        router.push(href, { scroll: false })
         onClose()
     }, [router, onClose])
 
     useEffect(() => {
-        if (!isOpen) {
-            setQuery('')
-            setResults(null)
-            setActiveIndex(0)
-        } else {
-            const t = setTimeout(() => inputRef.current?.focus(), 100)
-            return () => clearTimeout(t)
-        }
+        if (isOpen) inputRef.current?.focus({ preventScroll: true })
     }, [isOpen])
 
     useEffect(() => {
-        if (query.length < 2) {
-            setResults(null)
-            return
-        }
+        if (!isOpen || query.length < 2) return
         const controller = new AbortController()
         const timer = setTimeout(async () => {
             setIsLoading(true)
             try {
-                const res = await apiFetch<ApiDataResponse<SearchResults>>(`/search/global?q=${encodeURIComponent(query)}`)
+                const res = await apiFetch<ApiDataResponse<SearchResults>>(`/search/global?q=${encodeURIComponent(query)}`, { signal: controller.signal })
+                if (controller.signal.aborted) return
                 setResults(res.data)
                 setActiveIndex(0)
-            } catch (err: unknown) {
-                if (!(err instanceof Error) || err.name !== 'AbortError') setResults(null)
+            } catch {
+                if (!controller.signal.aborted) setResults(null)
             } finally {
-                setIsLoading(false)
+                if (!controller.signal.aborted) setIsLoading(false)
             }
         }, 300)
 
@@ -77,14 +68,14 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
             clearTimeout(timer)
             controller.abort()
         }
-    }, [query])
+    }, [isOpen, query])
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') { onClose(); return }
             if (e.key === 'ArrowDown') {
                 e.preventDefault()
-                setActiveIndex(prev => Math.min(prev + 1, allResults.length - 1))
+                setActiveIndex(prev => Math.min(prev + 1, Math.max(0, allResults.length - 1)))
             }
             if (e.key === 'ArrowUp') {
                 e.preventDefault()
@@ -119,7 +110,12 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                         placeholder="Cari tugas, santri, atau alat media... (minimal 2 karakter)"
                         className="w-full bg-transparent border-none outline-none text-xl font-bold text-slate-800 dark:text-white placeholder:text-slate-400 placeholder:font-medium"
                         value={query}
-                        onChange={(e) => setQuery(e.target.value)}
+                        onChange={(e) => {
+                            setQuery(e.target.value)
+                            setResults(null)
+                            setActiveIndex(0)
+                            setIsLoading(e.target.value.length >= 2)
+                        }}
                     />
                     <div className="hidden sm:flex shrink-0 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-black text-slate-500 uppercase tracking-widest border border-slate-200 dark:border-slate-700 shadow-inner">
                         ESC

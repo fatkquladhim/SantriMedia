@@ -1,6 +1,9 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useUrlTab } from '@/hooks/useUrlTab'
+import Loading from '../loading'
+
+import { Suspense, useState, useMemo } from 'react'
 import { apiFetch } from '@/lib/api'
 import { useApi } from '@/hooks/useApi'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card'
@@ -49,7 +52,11 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 export default function AdminAccessPage() {
-    const [activeTab, setActiveTab] = useState<Tab>('rbac')
+    return <Suspense fallback={<Loading />}><AccessContent /></Suspense>
+}
+
+function AccessContent() {
+    const [activeTab, setActiveTab] = useUrlTab<Tab>(['rbac', 'users'], 'rbac')
 
     return (
         <div className="space-y-6 animate-in fade-in duration-500">
@@ -64,6 +71,7 @@ export default function AdminAccessPage() {
                         role="tab"
                         aria-selected={activeTab === 'rbac'}
                         onClick={() => setActiveTab('rbac')}
+                        aria-pressed={activeTab === 'rbac'}
                         className={`min-h-[44px] px-5 py-2 rounded-lg font-bold text-sm transition-all ${activeTab === 'rbac' ? 'bg-white text-brand-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
                     >
                         RBAC
@@ -73,6 +81,7 @@ export default function AdminAccessPage() {
                         role="tab"
                         aria-selected={activeTab === 'users'}
                         onClick={() => setActiveTab('users')}
+                        aria-pressed={activeTab === 'users'}
                         className={`min-h-[44px] px-5 py-2 rounded-lg font-bold text-sm transition-all ${activeTab === 'users' ? 'bg-white text-brand-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
                     >
                         Users

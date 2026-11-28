@@ -59,7 +59,7 @@ export default function GlobalError({
                         <RefreshCw size={16} />
                         Coba Lagi
                     </button>
-                    <Link href="/dashboard" className="flex-1">
+                    <Link scroll={false} href="/dashboard" className="flex-1">
                         <button
                             type="button"
                             className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold tracking-wide text-slate-700 transition-all duration-200 hover:bg-slate-50 active:scale-[0.99] sm:min-h-[48px] sm:rounded-2xl sm:py-3.5 sm:text-sm"

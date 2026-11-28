@@ -59,7 +59,7 @@ export default function ApprovalIzinPage() {
                 </div>
                 <h2 className="text-2xl font-black text-slate-800">Akses Ditolak</h2>
                 <p className="text-slate-500 max-w-sm">Halaman ini hanya dapat diakses oleh Admin atau Staf Kantor Pesantren.</p>
-                <Link href="/dashboard">
+                <Link scroll={false} href="/dashboard">
                     <Button className="rounded-xl px-8 bg-slate-800 text-white">Kembali ke Dashboard</Button>
                 </Link>
             </div>

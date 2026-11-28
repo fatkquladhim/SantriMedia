@@ -1,7 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useUrlTab } from '@/hooks/useUrlTab'
+import Loading from '../loading'
+
+import { Suspense, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useApi } from '@/hooks/useApi'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import type { ApiDataResponse, ApiListResponse } from '@/types/api'
 import { Button } from '@/components/ui/Button'
@@ -27,20 +31,23 @@ interface Registration {
     approved_at: string | null
 }
 
-const TABS: { key: Status | 'all'; label: string }[] = [
+const TABS: { key: Status; label: string }[] = [
     { key: 'pending', label: 'Menunggu' },
     { key: 'active', label: 'Disetujui' },
     { key: 'rejected', label: 'Ditolak' },
 ]
 
 export default function RegistrationsPage() {
+    return <Suspense fallback={<Loading />}><RegistrationsContent /></Suspense>
+}
+
+function RegistrationsContent() {
     const { user, hasRole } = useAuthStore()
     const router = useRouter()
 
-    const [tab, setTab] = useState<Status | 'all'>('pending')
+    const [tab, setTab] = useUrlTab(TABS.map(item => item.key), 'pending')
     const [search, setSearch] = useState('')
-    const [rows, setRows] = useState<Registration[]>([])
-    const [loading, setLoading] = useState(true)
+    const [query, setQuery] = useState('')
     const [busyId, setBusyId] = useState<string | null>(null)
     const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
     const [rejectTarget, setRejectTarget] = useState<Registration | null>(null)
@@ -48,28 +55,22 @@ export default function RegistrationsPage() {
     const isAdmin = hasRole('admin')
 
     useEffect(() => {
-        if (user && !isAdmin) router.replace('/dashboard')
+        if (user && !isAdmin) router.replace('/dashboard', { scroll: false })
     }, [user, isAdmin, router])
 
-    const load = useCallback(async () => {
-        setLoading(true)
-        try {
-            const params = new URLSearchParams()
-            if (tab !== 'all') params.set('status', tab)
-            if (search.trim()) params.set('search', search.trim())
-            const res = await apiFetch<ApiListResponse<Registration>>(`/admin/registrations?${params.toString()}`)
-            setRows(res.data || [])
-        } catch (err: unknown) {
-            setNotice({ type: 'err', text: getApiErrorMessage(err, 'Gagal memuat daftar pendaftaran.') })
-        } finally {
-            setLoading(false)
-        }
-    }, [tab, search])
+    const params = new URLSearchParams({ status: tab })
+    if (query) params.set('search', query)
+    const { data, error, isLoading: loading, fetchData: load } = useApi<ApiListResponse<Registration>>(
+        `/admin/registrations?${params}`,
+        { immediate: !!user && isAdmin }
+    )
+    const rows = data?.data ?? []
+    const visibleNotice = notice ?? (error ? { type: 'err', text: error } : null)
 
     useEffect(() => {
-        const t = setTimeout(load, search ? 350 : 0)
-        return () => clearTimeout(t)
-    }, [load, search])
+        const timer = setTimeout(() => setQuery(search.trim()), 350)
+        return () => clearTimeout(timer)
+    }, [search])
 
     const approve = async (id: string) => {
         setBusyId(id)
@@ -139,20 +140,20 @@ export default function RegistrationsPage() {
                 </p>
             </div>
 
-            {notice && (
+            {visibleNotice && (
                 <div
                     className={`p-3 rounded-xl text-sm flex items-start gap-2 border ${
-                        notice.type === 'ok'
+                        visibleNotice.type === 'ok'
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : 'bg-red-50 text-red-600 border-red-200'
                     }`}
                 >
-                    {notice.type === 'ok' ? (
+                    {visibleNotice.type === 'ok' ? (
                         <CheckCircle2 size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
                     ) : (
                         <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
                     )}
-                    <p className="flex-1">{notice.text}</p>
+                    <p className="flex-1">{visibleNotice.text}</p>
                     <button type="button" onClick={() => setNotice(null)} className="text-xs underline">
                         tutup
                     </button>
@@ -168,6 +169,7 @@ export default function RegistrationsPage() {
                             role="tab"
                             aria-selected={tab === t.key}
                             onClick={() => setTab(t.key)}
+                            aria-pressed={tab === t.key}
                             className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium transition ${
                                 tab === t.key
                                     ? 'bg-brand-600 text-white shadow'

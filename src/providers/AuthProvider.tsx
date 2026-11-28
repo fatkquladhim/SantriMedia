@@ -2,6 +2,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { invalidateCache } from '@/hooks/useApi'
 import { useAuthStore } from '@/stores/authStore'
 import { clearSessionCache } from '@/lib/api'
 import { createClient } from '@/lib/supabase/client'
@@ -27,16 +28,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
                 // Always re-fetch on explicit sign-in or profile change
                 clearSessionCache()
+                if (session?.user.id !== useAuthStore.getState().user?.id) invalidateCache()
                 useAuthStore.getState().fetchUser()
             } else if (event === 'TOKEN_REFRESHED') {
                 // Token rotated — clear session cache so next apiFetch uses new token
                 clearSessionCache()
             } else if (!session) {
                 clearSessionCache()
+                invalidateCache()
                 useAuthStore.getState().setUser(null)
-                // Clear cached API data on sign-out so a different account
-                // does not see the previous user's cached responses.
-                import('@/hooks/useApi').then(({ invalidateCache }) => invalidateCache())
             }
         })
 

@@ -154,7 +154,7 @@ export default function RegisterPage() {
                     <div className="mt-4 sm:mt-6">
                         <button
                             type="button"
-                            onClick={() => router.push('/login')}
+                            onClick={() => router.push('/login', { scroll: false })}
                             className={submitCls}
                         >
                             Kembali ke Login
@@ -319,7 +319,7 @@ export default function RegisterPage() {
                         Sudah punya akun?{' '}
                         <button
                             type="button"
-                            onClick={() => router.push('/login')}
+                            onClick={() => router.push('/login', { scroll: false })}
                             className="relative font-bold text-brand-600 transition hover:text-brand-700 hover:underline before:absolute before:-inset-y-3.5 before:-inset-x-1 before:content-['']"
                         >
                             Masuk sekarang

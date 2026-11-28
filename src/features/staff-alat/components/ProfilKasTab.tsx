@@ -60,11 +60,11 @@ export default function ProfilKasTab() {
     const saldoKas = kasRes?.data?.saldo ?? profil?.uangAlat ?? 0
 
     useEffect(() => {
-        fetchProfil()
-        fetchAlat()
-        fetchSewa()
-        fetchHarga()
-        fetchKas()
+        fetchProfil(undefined, true)
+        fetchAlat(undefined, true)
+        fetchSewa(undefined, true)
+        fetchHarga(undefined, true)
+        fetchKas(undefined, true)
     }, [fetchProfil, fetchAlat, fetchSewa, fetchHarga, fetchKas])
 
     const handleRefresh = async () => {
@@ -73,11 +73,7 @@ export default function ProfilKasTab() {
         invalidateCache('/staff-alat/sewa?limit=100')
         invalidateCache('/staff-alat/harga-sewa?limit=100')
         invalidateCache('/staff-alat/kas?limit=50')
-        await fetchProfil()
-        await fetchAlat()
-        await fetchSewa()
-        await fetchHarga()
-        await fetchKas()
+        await Promise.all([fetchProfil(), fetchAlat(), fetchSewa(), fetchHarga(), fetchKas()])
     }
 
     const startEditing = () => {

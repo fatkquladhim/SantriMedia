@@ -209,12 +209,12 @@ export default function DashboardOverview() {
     const isStafAlat = hasAnyPermission('staf_alat')
     const isStafKantor = hasAnyPermission('staf_kantor')
 
-    const { data: tasksData, fetchData: fetchTasks } = useApi<ApiListResponse<TaskApi>>('/tasks?status=todo,in_progress,review&limit=1', { immediate: false })
-    const { data: profilesData, fetchData: fetchProfiles } = useApi<ApiListResponse<UserApi>>('/users?limit=1', { immediate: false })
-    const { data: invData, fetchData: fetchInv } = useApi<ApiListResponse<InventoryApi>>('/inventaris?is_available=false&limit=1', { immediate: false })
-    const { data: izinData, fetchData: fetchIzin } = useApi<ApiListResponse<IzinApi>>(
+    const { data: tasksData, isLoading: loadingTasks } = useApi<ApiListResponse<TaskApi>>('/tasks?status=todo,in_progress,review&limit=1', { immediate: !!user && (isAdmin || isKetua) })
+    const { data: profilesData, isLoading: loadingProfiles } = useApi<ApiListResponse<UserApi>>('/users?limit=1', { immediate: !!user && (isAdmin || isSDM) })
+    const { data: invData, isLoading: loadingInventory } = useApi<ApiListResponse<InventoryApi>>('/inventaris?is_available=false&limit=1', { immediate: !!user && (isAdmin || isStafAlat) })
+    const { data: izinData, isLoading: loadingIzin } = useApi<ApiListResponse<IzinApi>>(
         isKetua ? '/izin?status=approved&limit=1' : '/izin?status=approved',
-        { immediate: false }
+        { immediate: !!user && (isAdmin || isStafKantor) }
     )
     const { data: myTasks } = useApi<ApiListResponse<DashboardTask>>(
         user?.id ? `/tasks?assigned_to=${user.id}&status=todo,in_progress,review` : '',
@@ -225,7 +225,7 @@ export default function DashboardOverview() {
     const { data: divisiData, fetchData: fetchDivisi } = useApi<ApiListResponse<DivisionSummary>>('/divisi', { immediate: false })
     const { data: allTasksData, isLoading: isAllTasksLoading, fetchData: refreshTasks } = useApi<ApiListResponse<DashboardTask>>('/tasks', { immediate: !!isKetua })
 
-    const [isLoading, setIsLoading] = useState(false)
+    const isLoading = loadingTasks || loadingInventory || loadingProfiles || loadingIzin
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
 
@@ -233,19 +233,6 @@ export default function DashboardOverview() {
         () => new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
         []
     )
-
-    useEffect(() => {
-        if (!user) return
-        const loaders: Promise<unknown>[] = []
-        if (isAdmin || isKetua) loaders.push(fetchTasks())
-        if (isAdmin || isStafAlat) loaders.push(fetchInv())
-        if (isAdmin || isSDM) loaders.push(fetchProfiles())
-        if (isStafKantor || isAdmin) loaders.push(fetchIzin())
-        if (loaders.length === 0) return
-        setIsLoading(true)
-        Promise.all(loaders).finally(() => setIsLoading(false))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [user?.id])
 
     const members: TeamMember[] = teamData?.data || []
     const divisions: Division[] = divisiData?.data || []
@@ -275,7 +262,7 @@ export default function DashboardOverview() {
     }
 
     const openTaskModal = () => {
-        if (!divisiData) fetchDivisi()
+        if (!divisiData) fetchDivisi(undefined, true)
         setIsModalOpen(true)
     }
 
@@ -288,7 +275,7 @@ export default function DashboardOverview() {
     }
 
     const getStats = (): DashboardStat[] => {
-        const myActiveTasks = (myTasks?.data || []).length
+        const myActiveTasks = myTasks?.pagination?.total ?? myTasks?.data.length ?? 0
         if (isAdmin) return [
             { title: 'Total Anggota', value: profilesData?.pagination?.total || 0, icon: Users, color: 'text-brand-600', bg: 'bg-brand-50' },
             { title: 'Tugas Global', value: tasksData?.pagination?.total || 0, icon: ClipboardList, color: 'text-violet-600', bg: 'bg-violet-50' },
@@ -495,7 +482,7 @@ export default function DashboardOverview() {
                                     <h3 className="text-2xl font-black text-slate-900 tracking-tight">Agenda Saya</h3>
                                 </div>
                                 {(myTasks?.data || []).length > 0 && (
-                                    <Link href="/dashboard/tasks" prefetch={true}
+                                    <Link scroll={false} href="/dashboard/tasks" prefetch={true}
                                         className="text-xs font-bold text-brand-600 hover:underline flex items-center gap-1">
                                         Lihat semua <ArrowRight size={13} aria-hidden="true" />
                                     </Link>
@@ -555,7 +542,7 @@ export default function DashboardOverview() {
                                         </div>
                                     ))}
                                 </div>
-                                <Link href="/dashboard/approval/izin" prefetch={true}
+                                <Link scroll={false} href="/dashboard/approval/izin" prefetch={true}
                                     className="mt-auto w-full min-h-[44px] h-12 bg-white/10 hover:bg-white/20 text-white rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2">
                                     Kelola Izin <ArrowRight size={18} aria-hidden="true" />
                                 </Link>

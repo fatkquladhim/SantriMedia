@@ -1,6 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { Suspense, useState } from 'react'
+import { useUrlTab } from '@/hooks/useUrlTab'
+import Loading from './loading'
 import Link from 'next/link'
 import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
@@ -14,26 +16,25 @@ import { cn } from '@/lib/utils'
 import type { ApiListResponse, TableRow } from '@/types/api'
 
 export default function SettingsPage() {
+    return <Suspense fallback={<Loading />}><SettingsContent /></Suspense>
+}
+
+function SettingsContent() {
     const { user, setUser } = useAuthStore()
-    const [activeTab, setActiveTab] = useState<'profile' | 'account' | 'notif'>('profile')
+    const [activeTab, setActiveTab] = useUrlTab(['profile', 'account', 'notif'], 'profile')
     const [isSaving, setIsSaving] = useState(false)
     const [isUploading, setIsUploading] = useState(false)
     const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
 
-    const [fullName, setFullName] = useState('')
-    const [bio, setBio] = useState('')
-    const [avatarUrl, setAvatarUrl] = useState('')
+    const [fullNameDraft, setFullName] = useState<string>()
+    const fullName = fullNameDraft ?? user?.fullName ?? ''
+    const [bioDraft, setBio] = useState<string>()
+    const bio = bioDraft ?? user?.bio ?? ''
+    const [avatarUrlDraft, setAvatarUrl] = useState<string>()
+    const avatarUrl = avatarUrlDraft ?? user?.avatarUrl ?? ''
 
-    const { data: notifData, isLoading: isNotifLoading, fetchData: fetchNotifs } = useApi<ApiListResponse<TableRow<'notifications'>>>('/notifications?limit=20', { immediate: !!user })
+    const { data: notifData, isLoading: isNotifLoading, fetchData: fetchNotifs } = useApi<ApiListResponse<TableRow<'notifications'>>>('/notifications?limit=20', { immediate: !!user && activeTab === 'notif' })
     const notifications = notifData?.data || []
-
-    useEffect(() => {
-        if (user) {
-            setFullName(user.fullName || '')
-            setBio(user.bio || '')
-            setAvatarUrl(user.avatarUrl || '')
-        }
-    }, [user])
 
     if (!user) return null
 
@@ -171,7 +172,7 @@ export default function SettingsPage() {
                 <div className="min-w-0 lg:col-span-3">
                     <div className="bg-white p-5 sm:p-8 rounded-2xl border border-slate-200/80 shadow-sm space-y-8">
                         {activeTab === 'profile' && (
-                            <div className="space-y-8 animate-in fade-in duration-300">
+                            <div className="space-y-8">
                                 <div className="flex flex-col sm:flex-row items-center gap-6">
                                     <div className="relative group">
                                         <input
@@ -200,7 +201,7 @@ export default function SettingsPage() {
                                     <div className="text-center sm:text-left space-y-1.5">
                                         <h3 className="text-lg font-black text-slate-800">Foto Profil</h3>
                                         <p className="text-sm text-slate-500 max-w-xs">Klik gambar untuk mengunggah foto profil (PNG, JPG, WEBP, atau GIF).</p>
-                                        <Link href="/dashboard/profile" className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 hover:text-brand-700">
+                                        <Link scroll={false} href="/dashboard/profile" className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 hover:text-brand-700">
                                             Edit divisi, alamat & nomor HP di halaman Profil Lengkap <ExternalLink size={13} aria-hidden="true" />
                                         </Link>
                                     </div>
@@ -243,7 +244,7 @@ export default function SettingsPage() {
                         )}
 
                         {activeTab === 'account' && (
-                            <div className="space-y-6 animate-in fade-in duration-300">
+                            <div className="space-y-6">
                                 <div className="space-y-2">
                                     <label htmlFor="settings-email" className="text-lg font-black text-slate-800 block">Email Terdaftar</label>
                                     <div className="flex flex-col sm:flex-row gap-4 sm:items-center">
@@ -278,7 +279,7 @@ export default function SettingsPage() {
                         )}
 
                         {activeTab === 'notif' && (
-                            <div className="space-y-6 animate-in fade-in duration-300">
+                            <div className="space-y-6">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div>
                                         <h3 className="text-lg font-black text-slate-800">Riwayat Notifikasi</h3>
