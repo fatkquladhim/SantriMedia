@@ -5,7 +5,7 @@ import { format } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
 import {
     Calendar, CheckCircle2, Clock, ExternalLink, FolderOpen,
-    MessageSquare, RotateCcw, Send, User
+    MessageSquare, PlayCircle, RotateCcw, Send, User
 } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Badge } from '@/components/ui/Badge'
@@ -57,6 +57,7 @@ interface TaskDetailModalProps {
     task: TaskApi | null
     isOpen: boolean
     canReview: boolean
+    canClaimOpen?: boolean
     currentUserId?: string
     onClose: () => void
     onUpdated: () => void
@@ -67,6 +68,7 @@ export function TaskDetailModal({
     task,
     isOpen,
     canReview,
+    canClaimOpen = false,
     currentUserId,
     onClose,
     onUpdated,
@@ -102,7 +104,25 @@ export function TaskDetailModal({
     const driveEmbedUrl = getGoogleDriveEmbedUrl(task.evidence_url)
     const isDrive = isGoogleDriveUrl(task.evidence_url)
     const isDirectImg = isDirectImageUrl(task.evidence_url)
+    const canStartTask = Boolean(currentUserId && task.status === 'todo' && (task.assigned_to === currentUserId || (!task.assigned_to && canClaimOpen)))
     const canSubmitRevision = Boolean(currentUserId && task.assigned_to === currentUserId && task.status === 'in_progress')
+
+    const handleStartTask = async () => {
+        setIsUpdatingStatus(true)
+        try {
+            await apiFetch(`/tasks/${task.id}/status`, {
+                method: 'PATCH',
+                body: JSON.stringify({ status: 'in_progress' }),
+            })
+            onNotify('Tugas mulai dikerjakan')
+            onUpdated()
+            onClose()
+        } catch (err) {
+            onNotify(getApiErrorMessage(err, 'Gagal memulai pengerjaan tugas'), 'error')
+        } finally {
+            setIsUpdatingStatus(false)
+        }
+    }
 
     const handlePickDriveFile = (file: DriveFileApi) => {
         setRevUrl(file.webViewLink)
@@ -300,6 +320,27 @@ export function TaskDetailModal({
                                     <strong className="text-slate-800">Catatan penyerahan:</strong> {task.evidence_note}
                                 </p>
                             )}
+                        </div>
+                    )}
+
+                    {canStartTask && (
+                        <div className="p-4 rounded-xl bg-brand-50/50 border border-brand-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <p className="text-xs font-bold text-brand-900">
+                                    {task.assigned_to ? 'Mulai Kerjakan Tugas' : 'Tugas Terbuka Divisi'}
+                                </p>
+                                <p className="text-xs text-slate-600 mt-0.5">
+                                    Klik tombol berikut agar status berubah ke Dikerjakan dan Anda dapat mengirim hasil Google Drive.
+                                </p>
+                            </div>
+                            <Button
+                                type="button"
+                                onClick={handleStartTask}
+                                isLoading={isUpdatingStatus}
+                                className="rounded-xl gap-1.5 shrink-0"
+                            >
+                                <PlayCircle size={15} aria-hidden="true" /> {task.assigned_to ? 'Mulai Kerjakan' : 'Ambil & Kerjakan'}
+                            </Button>
                         </div>
                     )}
 

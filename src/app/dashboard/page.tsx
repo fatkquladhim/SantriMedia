@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
-import { apiFetch } from '@/lib/api'
+import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import {
     ClipboardList, Moon, Package, Award, ArrowRight, Users,
     Calendar, ShieldCheck, Activity, Plus, AlertCircle, CheckCircle2, Clock
@@ -283,6 +283,15 @@ export default function DashboardOverview() {
         } catch { showNotif('Gagal menugaskan tugas', 'error') }
     }
 
+    const claimTask = async (taskId: string) => {
+        try {
+            await apiFetch(`/tasks/${taskId}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'in_progress' }) })
+            showNotif('Tugas berhasil diambil dan mulai dikerjakan')
+            refreshTasks()
+            fetchTasks()
+        } catch (err: unknown) { showNotif(getApiErrorMessage(err, 'Gagal mengambil tugas'), 'error') }
+    }
+
     const getStats = (): DashboardStat[] => {
         const myActiveTasks = (myTasks?.data || []).length
         if (isAdmin) return [
@@ -454,15 +463,28 @@ export default function DashboardOverview() {
                                                 {t.deadline ? format(new Date(t.deadline), 'dd MMM yyyy', { locale: localeId }) : '-'}
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <select
-                                                    aria-label={`Tugaskan ${t.judul} ke anggota`}
-                                                    className="min-h-[44px] sm:min-h-0 text-[16px] sm:text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                                                    defaultValue=""
-                                                    onChange={(e) => { if (e.target.value) assignTask(t.id, e.target.value) }}
-                                                >
-                                                    <option value="" disabled>Pilih anggota...</option>
-                                                    {members.map(m => <option key={m.id} value={m.id}>{m.full_name}</option>)}
-                                                </select>
+                                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                                    <select
+                                                        aria-label={`Tugaskan ${t.judul} ke anggota`}
+                                                        className="min-h-[44px] sm:min-h-0 text-[16px] sm:text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                                                        defaultValue=""
+                                                        onChange={(e) => { if (e.target.value) assignTask(t.id, e.target.value) }}
+                                                    >
+                                                        <option value="" disabled>Pilih anggota...</option>
+                                                        {members.map(m => <option key={m.id} value={m.id}>{m.full_name}</option>)}
+                                                    </select>
+                                                    {!isAdmin && (
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            onClick={() => claimTask(t.id)}
+                                                            className="min-h-[44px] sm:min-h-0 sm:h-8 text-xs rounded-lg"
+                                                        >
+                                                            Ambil &amp; Kerjakan
+                                                        </Button>
+                                                    )}
+                                                </div>
                                             </TableCell>
                                         </TableRow>
                                     ))}

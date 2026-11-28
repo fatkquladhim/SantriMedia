@@ -43,8 +43,8 @@ const STATUS_LABEL: Record<string, string> = {
     cancelled: 'Dibatalkan',
 }
 
-type MonitorTab = 'active' | 'review' | 'upcoming' | 'done' | 'all'
-const VALID_MONITOR_TABS: readonly MonitorTab[] = ['active', 'review', 'upcoming', 'done', 'all']
+type MonitorTab = 'active' | 'mine' | 'review' | 'upcoming' | 'done' | 'all'
+const VALID_MONITOR_TABS: readonly MonitorTab[] = ['active', 'mine', 'review', 'upcoming', 'done', 'all']
 
 type KanbanTab = 'all' | 'mine'
 const VALID_KANBAN_TABS: readonly KanbanTab[] = ['all', 'mine']
@@ -97,11 +97,12 @@ function HistoriView() {
 
     const tabQuery = useMemo(() => {
         if (activeTab === 'active') return '&status=todo,in_progress,review'
+        if (activeTab === 'mine' && user?.id) return `&assigned_to=${user.id}`
         if (activeTab === 'review') return '&status=review'
         if (activeTab === 'upcoming') return '&scheduled=upcoming'
         if (activeTab === 'done') return '&status=done'
         return ''
-    }, [activeTab])
+    }, [activeTab, user?.id])
 
     const endpoint = `/tasks?page=${page}&limit=50`
         + tabQuery
@@ -110,6 +111,10 @@ function HistoriView() {
 
     const { data, isLoading, fetchData } = useApi<ApiListResponse<TaskApi>>(endpoint, { immediate: true })
     const { data: activeCountData, fetchData: fetchActiveCount } = useApi<ApiListResponse<TaskApi>>('/tasks?status=todo,in_progress,review&limit=1', { immediate: true })
+    const { data: myCountData, fetchData: fetchMyCount } = useApi<ApiListResponse<TaskApi>>(
+        user?.id ? `/tasks?assigned_to=${user.id}&status=todo,in_progress&limit=1` : '',
+        { immediate: Boolean(user?.id) }
+    )
     const { data: reviewCountData, fetchData: fetchReviewCount } = useApi<ApiListResponse<TaskApi>>('/tasks?status=review&limit=1', { immediate: true })
     const { data: upcomingCountData, fetchData: fetchUpcomingCount } = useApi<ApiListResponse<TaskApi>>('/tasks?scheduled=upcoming&limit=1', { immediate: true })
 
@@ -151,6 +156,7 @@ function HistoriView() {
     const refreshAll = () => {
         fetchData()
         fetchActiveCount()
+        if (user?.id) fetchMyCount()
         fetchReviewCount()
         fetchUpcomingCount()
     }
@@ -239,6 +245,14 @@ function HistoriView() {
         } catch (err: unknown) { showNotif(getApiErrorMessage(err, 'Gagal'), 'error') }
     }
 
+    const handleStartTask = async (taskId: string) => {
+        try {
+            await apiFetch(`/tasks/${taskId}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'in_progress' }) })
+            showNotif('Tugas mulai dikerjakan')
+            refreshAll()
+        } catch (err: unknown) { showNotif(getApiErrorMessage(err, 'Gagal memulai tugas'), 'error') }
+    }
+
     const handleDelete = async (taskId: string) => {
         setIsDeleting(true)
         try {
@@ -252,6 +266,7 @@ function HistoriView() {
 
     const monitorTabs: TabItem<MonitorTab>[] = [
         { id: 'active', label: 'Belum Selesai', badge: activeCountData?.pagination?.total },
+        { id: 'mine', label: 'Tugas Saya', badge: myCountData?.pagination?.total },
         { id: 'review', label: 'Menunggu ACC', badge: reviewCountData?.pagination?.total },
         { id: 'upcoming', label: 'Terjadwal', badge: upcomingCountData?.pagination?.total },
         { id: 'done', label: 'Selesai' },
@@ -341,6 +356,9 @@ function HistoriView() {
                             const isScheduledFuture = Boolean(t.scheduled_at && isFuture(new Date(t.scheduled_at)))
                             const isOverdue = Boolean(t.deadline && isPast(new Date(t.deadline)) && t.status !== 'done' && t.status !== 'cancelled')
                             const assigneeName = t.assigned_user?.full_name || t.assigned_name
+                            const isMyTask = Boolean(user?.id && t.assigned_to === user.id)
+                            const canClaimOpenRow = Boolean(!isAdmin && !t.assigned_to && t.status === 'todo')
+                            const canApproveRow = t.status === 'review' && (isAdmin || !isMyTask)
                             return (
                                 <TableRow key={t.id}>
                                     <TableCell>
@@ -404,6 +422,24 @@ function HistoriView() {
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex items-center justify-end gap-1">
+                                            {(canClaimOpenRow || (isMyTask && t.status === 'todo')) && (
+                                                <Button
+                                                    size="sm"
+                                                    onClick={() => handleStartTask(t.id)}
+                                                    className="h-11 px-3 sm:h-7 sm:px-2.5 text-xs sm:text-[10px] rounded-lg gap-1"
+                                                >
+                                                    <PlayCircle size={12} aria-hidden="true" /> {canClaimOpenRow ? 'Ambil Tugas' : 'Kerjakan'}
+                                                </Button>
+                                            )}
+                                            {isMyTask && t.status === 'in_progress' && (
+                                                <Button
+                                                    size="sm"
+                                                    onClick={() => setDetailTask(t)}
+                                                    className="h-11 px-3 sm:h-7 sm:px-2.5 text-xs sm:text-[10px] rounded-lg gap-1"
+                                                >
+                                                    Kirim Hasil
+                                                </Button>
+                                            )}
                                             <Button
                                                 size="sm"
                                                 variant="outline"
@@ -412,7 +448,7 @@ function HistoriView() {
                                             >
                                                 <MessageSquare size={12} aria-hidden="true" /> Detail
                                             </Button>
-                                            {t.status === 'review' && (
+                                            {canApproveRow && (
                                                 <Button size="sm" className="h-11 px-4 sm:h-7 sm:px-2.5 text-xs sm:text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
                                                     onClick={() => handleApprove(t.id)}>ACC</Button>
                                             )}
@@ -555,7 +591,8 @@ function HistoriView() {
             <TaskDetailModal
                 task={detailTask}
                 isOpen={!!detailTask}
-                canReview={true}
+                canReview={Boolean(detailTask && (isAdmin || detailTask.assigned_to !== user?.id))}
+                canClaimOpen={!isAdmin}
                 currentUserId={user?.id}
                 onClose={() => setDetailTask(null)}
                 onUpdated={refreshAll}
@@ -928,6 +965,7 @@ function KanbanView() {
                 task={detailTask}
                 isOpen={!!detailTask}
                 canReview={false}
+                canClaimOpen={true}
                 currentUserId={user?.id}
                 onClose={() => setDetailTask(null)}
                 onUpdated={fetchData}
