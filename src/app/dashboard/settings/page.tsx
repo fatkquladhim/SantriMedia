@@ -10,12 +10,22 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { TabNav, useUrlTab, type TabItem } from '@/components/ui/TabNav'
+import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { cn } from '@/lib/utils'
 import type { ApiListResponse, TableRow } from '@/types/api'
 
+type SettingsTabKey = 'profile' | 'account' | 'notif'
+const SETTINGS_TABS: TabItem<SettingsTabKey>[] = [
+    { id: 'profile', label: 'Profil Dasar', icon: User },
+    { id: 'account', label: 'Akun & Hak Akses', icon: Lock },
+    { id: 'notif', label: 'Notifikasi', icon: Bell },
+]
+const VALID_SETTINGS_TABS: readonly SettingsTabKey[] = ['profile', 'account', 'notif']
+
 export default function SettingsPage() {
     const { user, setUser } = useAuthStore()
-    const [activeTab, setActiveTab] = useState<'profile' | 'account' | 'notif'>('profile')
+    const [activeTab, setActiveTab] = useUrlTab<SettingsTabKey>(VALID_SETTINGS_TABS, 'profile')
     const [isSaving, setIsSaving] = useState(false)
     const [isUploading, setIsUploading] = useState(false)
     const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
@@ -103,14 +113,8 @@ export default function SettingsPage() {
         }
     }
 
-    const tabs = [
-        { id: 'profile' as const, label: 'Profil Dasar', icon: User },
-        { id: 'account' as const, label: 'Akun & Hak Akses', icon: Lock },
-        { id: 'notif' as const, label: 'Notifikasi', icon: Bell },
-    ]
-
     return (
-        <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
+        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div className="space-y-1">
                     <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900">Pengaturan</h1>
@@ -142,34 +146,15 @@ export default function SettingsPage() {
                 </div>
             )}
 
-            <div className="grid lg:grid-cols-4 gap-8">
-                <div className="min-w-0 lg:col-span-1 space-y-2" role="tablist" aria-label="Menu pengaturan">
-                    {tabs.map((tab) => {
-                        const Icon = tab.icon
-                        const isActive = activeTab === tab.id
-                        return (
-                            <button
-                                key={tab.id}
-                                type="button"
-                                role="tab"
-                                aria-selected={isActive}
-                                onClick={() => { setFeedback(null); setActiveTab(tab.id) }}
-                                className={cn(
-                                    'w-full min-h-[44px] flex items-center gap-4 px-5 py-3.5 rounded-xl font-bold text-sm transition-all',
-                                    isActive
-                                        ? 'bg-white text-brand-600 shadow-sm border border-brand-200'
-                                        : 'text-slate-600 hover:bg-white/60 hover:text-slate-800'
-                                )}
-                            >
-                                <Icon size={20} aria-hidden="true" className={isActive ? 'text-brand-600' : 'text-slate-400'} />
-                                {tab.label}
-                            </button>
-                        )
-                    })}
-                </div>
+            <TabNav
+                tabs={SETTINGS_TABS}
+                activeTab={activeTab}
+                onChange={(next) => { setFeedback(null); setActiveTab(next) }}
+                ariaLabel="Menu pengaturan"
+            />
 
-                <div className="min-w-0 lg:col-span-3">
-                    <div className="bg-white p-5 sm:p-8 rounded-2xl border border-slate-200/80 shadow-sm space-y-8">
+            <div className="min-w-0">
+                <div className="bg-white p-5 sm:p-8 rounded-2xl border border-slate-200/80 shadow-sm space-y-8">
                         {activeTab === 'profile' && (
                             <div className="space-y-8 animate-in fade-in duration-300">
                                 <div className="flex flex-col sm:flex-row items-center gap-6">
@@ -244,6 +229,11 @@ export default function SettingsPage() {
 
                         {activeTab === 'account' && (
                             <div className="space-y-6 animate-in fade-in duration-300">
+                                <div className="space-y-2.5 pb-4 border-b border-slate-100 dark:border-slate-800">
+                                    <h3 className="text-lg font-black text-slate-800">Tampilan &amp; Tema</h3>
+                                    <ThemeToggle variant="segmented" />
+                                </div>
+
                                 <div className="space-y-2">
                                     <label htmlFor="settings-email" className="text-lg font-black text-slate-800 block">Email Terdaftar</label>
                                     <div className="flex flex-col sm:flex-row gap-4 sm:items-center">
@@ -314,7 +304,6 @@ export default function SettingsPage() {
                                 )}
                             </div>
                         )}
-                    </div>
                 </div>
             </div>
         </div>

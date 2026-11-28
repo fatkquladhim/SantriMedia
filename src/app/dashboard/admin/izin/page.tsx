@@ -144,36 +144,6 @@ export default function GlobalIzinMonitorPage() {
                     />
                 )}
             </div>
-
-            <div className="grid md:grid-cols-3 gap-6">
-                 <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex items-start gap-4">
-                    <div className="p-3 rounded-xl bg-amber-50 text-amber-600">
-                        <Activity size={20} aria-hidden="true" />
-                    </div>
-                    <div>
-                        <h4 className="font-bold text-slate-800 text-sm">Menunggu</h4>
-                        <p className="text-xs text-slate-500 mt-1">Permohonan izin belum mendapatkan keputusan staf kantor.</p>
-                    </div>
-                 </div>
-                 <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex items-start gap-4">
-                    <div className="p-3 rounded-xl bg-brand-50 text-brand-600">
-                        <CheckCircle2 size={20} aria-hidden="true" />
-                    </div>
-                    <div>
-                        <h4 className="font-bold text-slate-800 text-sm">Disetujui</h4>
-                        <p className="text-xs text-slate-500 mt-1">Permohonan izin telah disetujui dan santri tercatat aktif lembur.</p>
-                    </div>
-                 </div>
-                 <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex items-start gap-4">
-                    <div className="p-3 rounded-xl bg-rose-50 text-rose-600">
-                        <AlertCircle size={20} aria-hidden="true" />
-                    </div>
-                    <div>
-                        <h4 className="font-bold text-slate-800 text-sm">Ditolak</h4>
-                        <p className="text-xs text-slate-500 mt-1">Permohonan izin tidak disetujui oleh staf kantor.</p>
-                    </div>
-                 </div>
-            </div>
         </div>
     )
 }

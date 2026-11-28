@@ -6,9 +6,12 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { 
     Bell, CheckCircle2, ChevronDown, 
-    User as UserIcon, Settings, LogOut 
+    User as UserIcon, Settings, LogOut,
+    PanelLeftClose, PanelLeftOpen
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
+import { useSidebarStore } from '@/stores/sidebarStore'
+import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -33,6 +36,7 @@ function getMobileTitle(pathname: string): string {
 
 export function Header() {
     const { user, logout } = useAuthStore()
+    const { isOpen: isSidebarOpen, toggle: toggleSidebar } = useSidebarStore()
     const router = useRouter()
     const pathname = usePathname()
     const mobileTitle = getMobileTitle(pathname)
@@ -148,7 +152,17 @@ export function Header() {
                 </span>
             </div>
 
-            <div className="hidden lg:flex items-center">
+            <div className="hidden lg:flex items-center gap-3">
+                <button
+                    type="button"
+                    aria-label={isSidebarOpen ? 'Ciutkan sidebar' : 'Bentangkan sidebar'}
+                    aria-expanded={isSidebarOpen}
+                    onClick={toggleSidebar}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200/80 dark:border-slate-700/60 bg-slate-50/70 dark:bg-slate-800/50 text-slate-500 hover:text-brand-600 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    title={isSidebarOpen ? 'Ciutkan sidebar' : 'Bentangkan sidebar'}
+                >
+                    {isSidebarOpen ? <PanelLeftClose size={18} aria-hidden="true" /> : <PanelLeftOpen size={18} aria-hidden="true" />}
+                </button>
                 <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                     <span className="font-normal text-slate-500">Selamat datang kembali,</span>
                     <span className="text-brand-700 dark:text-brand-400 capitalize">{user?.fullName?.split(' ')[0] || 'Pengguna'}</span>
@@ -168,6 +182,8 @@ export function Header() {
                         <span className="text-xs">⌘</span>K
                     </kbd>
                 </button>
+
+                <ThemeToggle variant="header" />
 
                 <div className="relative" ref={notifRef}>
                     <button

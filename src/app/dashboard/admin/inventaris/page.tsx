@@ -6,26 +6,28 @@ import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import { useAuthStore } from '@/stores/authStore'
 import type { ApiDataResponse, ApiListResponse, KategoriAlatApi } from '@/types/api'
 import { Button } from '@/components/ui/Button'
-import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { DataTable } from '@/components/ui/DataTable'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { 
-    Box, 
-    Plus, 
-    CheckCircle2, 
-    XCircle, 
-    RefreshCw, 
-    AlertCircle, 
-    Camera, 
+import { TabNav, useUrlTab, type TabItem } from '@/components/ui/TabNav'
+import {
+    Box,
+    Plus,
+    CheckCircle2,
+    XCircle,
+    RefreshCw,
+    AlertCircle,
+    Camera,
     HardDrive,
     User,
     ClipboardCheck,
     Trash2,
     Edit2,
-    Upload
+    Upload,
+    FileSpreadsheet,
+    MapPin,
 } from 'lucide-react'
 import { ColumnDef } from '@tanstack/react-table'
 import { format } from 'date-fns'
@@ -38,6 +40,7 @@ type InventoryItem = {
     jumlah?: number | null
     jumlah_tersedia?: number | null
     serial_number: string | null
+    lokasi_penyimpanan?: string | null
     is_enabled: boolean
     is_available: boolean
 }
@@ -55,9 +58,13 @@ type PendingAction =
     | { kind: 'approve' | 'return' | 'delete'; id: string; label: string }
     | { kind: 'reject'; id: string; label: string }
 
+type AdminInventarisTab = 'requests' | 'active' | 'catalog'
+const VALID_TABS: readonly AdminInventarisTab[] = ['requests', 'active', 'catalog']
+
 export default function AdminInventarisPage() {
     const { user, hasAnyPermission } = useAuthStore()
     const canManage = user?.baseRole === 'admin' || hasAnyPermission('staf_alat')
+    const [activeTab, switchTab] = useUrlTab<AdminInventarisTab>(VALID_TABS, 'requests')
 
     const { data: catalog, fetchData: fetchCatalog } = useApi<ApiListResponse<InventoryItem>>('/inventaris?limit=100', { immediate: true })
     const { data: requests, isLoading: isLoadingRequests, fetchData: fetchRequests } = useApi<ApiListResponse<BorrowRecord>>('/inventaris/pinjam?status=pending&limit=100', { immediate: true })
@@ -78,6 +85,7 @@ export default function AdminInventarisPage() {
         nama: '',
         kategori: '',
         serial_number: '',
+        lokasi_penyimpanan: '',
         is_enabled: true
     })
     const [importFile, setImportFile] = useState<File | null>(null)
@@ -111,7 +119,7 @@ export default function AdminInventarisPage() {
             }
             setIsItemModalOpen(false)
             setEditingItem(null)
-            setItemForm({ nama: '', kategori: kategoriOptions[0]?.nama || '', serial_number: '', is_enabled: true })
+            setItemForm({ nama: '', kategori: kategoriOptions[0]?.nama || '', serial_number: '', lokasi_penyimpanan: '', is_enabled: true })
             fetchCatalog()
         } catch (err) {
             setItemError(getApiErrorMessage(err, 'Gagal menyimpan alat'))
@@ -186,6 +194,16 @@ export default function AdminInventarisPage() {
         },
         { accessorKey: 'kategori', header: 'Kategori' },
         {
+            accessorKey: 'lokasi_penyimpanan',
+            header: 'Lokasi Simpan',
+            cell: ({ row }) => row.original.lokasi_penyimpanan ? (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700">
+                    <MapPin size={12} className="text-brand-600 shrink-0" aria-hidden="true" />
+                    {row.original.lokasi_penyimpanan}
+                </span>
+            ) : <span className="text-xs text-slate-400">-</span>
+        },
+        {
             id: 'stok',
             header: 'Stok Siap',
             cell: ({ row }) => (
@@ -225,6 +243,7 @@ export default function AdminInventarisPage() {
                                 nama: row.original.nama,
                                 kategori: row.original.kategori,
                                 serial_number: row.original.serial_number || '',
+                                lokasi_penyimpanan: row.original.lokasi_penyimpanan || '',
                                 is_enabled: row.original.is_enabled ?? row.original.is_available
                             })
                             setItemError(null)
@@ -248,11 +267,21 @@ export default function AdminInventarisPage() {
         }] : [])
     ]
 
+    const pendingCount = requests?.pagination?.total ?? requests?.data?.length ?? 0
+    const activeCount = activeBorrows?.pagination?.total ?? activeBorrows?.data?.length ?? 0
+    const catalogCount = catalog?.pagination?.total ?? catalog?.data?.length ?? 0
+
+    const tabs: TabItem<AdminInventarisTab>[] = [
+        { id: 'requests', label: 'Permohonan', icon: RefreshCw, badge: pendingCount },
+        { id: 'active', label: 'Sedang Dipinjam', icon: ClipboardCheck, badge: activeCount },
+        { id: 'catalog', label: 'Katalog Alat', icon: HardDrive, badge: catalogCount },
+    ]
+
     return (
-        <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
+        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-2xl bg-brand-600 flex items-center justify-center text-white shadow-sm">
+                    <div className="w-14 h-14 rounded-2xl bg-brand-600 flex items-center justify-center text-white shadow-xs">
                         <Box size={28} aria-hidden="true" />
                     </div>
                     <div>
@@ -263,13 +292,18 @@ export default function AdminInventarisPage() {
                 {canManage && (
                     <div className="flex flex-wrap gap-3">
                         <Button
-                            onClick={() => { setEditingItem(null); setItemError(null); setItemForm({ nama: '', kategori: kategoriOptions[0]?.nama || '', serial_number: '', is_enabled: true }); setIsItemModalOpen(true); }}
-                            className="h-11 px-5 rounded-xl bg-slate-900 text-white font-bold text-xs flex items-center gap-2 hover:bg-slate-800 transition-all shadow-sm"
+                            onClick={() => {
+                                setEditingItem(null)
+                                setItemError(null)
+                                setItemForm({ nama: '', kategori: kategoriOptions[0]?.nama || '', serial_number: '', lokasi_penyimpanan: '', is_enabled: true })
+                                setIsItemModalOpen(true)
+                            }}
+                            className="h-11 px-5 rounded-xl bg-slate-900 text-white font-bold text-xs flex items-center gap-2 hover:bg-slate-800 transition-all shadow-xs"
                         >
                             <Plus size={18} aria-hidden="true" /> Daftarkan Alat Baru
                         </Button>
-                        <Button 
-                            onClick={() => { setIsImportModalOpen(true); setImportResult(null); setImportError(null); setImportFile(null); }}
+                        <Button
+                            onClick={() => { setIsImportModalOpen(true); setImportResult(null); setImportError(null); setImportFile(null) }}
                             variant="outline"
                             className="h-11 px-5 rounded-xl border-slate-200 text-slate-700 font-bold text-xs flex items-center gap-2 hover:bg-slate-50 transition-all"
                         >
@@ -285,38 +319,21 @@ export default function AdminInventarisPage() {
                 </div>
             )}
 
-            <div className="grid md:grid-cols-3 gap-6">
-                {[
-                    { label: 'Menunggu Validasi', val: requests?.pagination?.total ?? requests?.data?.length ?? 0, icon: RefreshCw, color: 'text-amber-600', bg: 'bg-amber-50' },
-                    { label: 'Unit Di Luar', val: activeBorrows?.pagination?.total ?? activeBorrows?.data?.length ?? 0, icon: ClipboardCheck, color: 'text-brand-600', bg: 'bg-brand-50' },
-                    { label: 'Total Aset', val: catalog?.pagination?.total ?? catalog?.data?.length ?? 0, icon: HardDrive, color: 'text-brand-600', bg: 'bg-brand-50' },
-                ].map((stat, i) => (
-                    <div key={i} className="bg-white p-6 rounded-2xl flex items-center gap-5 border border-slate-200/80 shadow-sm">
-                        <div className={`p-4 rounded-xl ${stat.bg} ${stat.color}`}>
-                            <stat.icon size={24} aria-hidden="true" />
-                        </div>
-                        <div>
-                            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">{stat.label}</p>
-                            <p className="text-3xl font-black text-slate-900">{stat.val}</p>
-                        </div>
-                    </div>
-                ))}
-            </div>
+            <TabNav
+                tabs={tabs}
+                activeTab={activeTab}
+                onChange={switchTab}
+                ariaLabel="Navigasi pusat kendali alat"
+            />
 
-            <div className="grid lg:grid-cols-2 gap-8">
-                <div className="min-w-0 space-y-4">
-                    <div className="flex items-center gap-4 px-1">
-                        <h2 className="text-xl font-black text-slate-900 tracking-tight">Permohonan Pinjam</h2>
-                        <div className="h-px flex-1 bg-slate-200"></div>
-                        <Badge variant="warning">{requests?.pagination?.total ?? requests?.data?.length ?? 0} Menunggu</Badge>
-                    </div>
-
-                    <div className="space-y-4">
-                        {isLoadingRequests ? (
-                            <div className="h-40 rounded-2xl bg-slate-100 animate-pulse"></div>
-                        ) : requests && requests.data.length > 0 ? (
-                            requests.data.map((r) => (
-                                <div key={r.id} className="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-sm">
+            {activeTab === 'requests' && (
+                <div className="space-y-4">
+                    {isLoadingRequests ? (
+                        <div className="h-40 rounded-2xl bg-slate-100 animate-pulse" />
+                    ) : requests && requests.data.length > 0 ? (
+                        <div className="grid md:grid-cols-2 gap-4">
+                            {requests.data.map((r) => (
+                                <div key={r.id} className="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-xs">
                                     <div className="flex justify-between items-start mb-4">
                                         <div className="flex items-center gap-3">
                                             <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
@@ -350,85 +367,76 @@ export default function AdminInventarisPage() {
                                         </div>
                                     )}
                                 </div>
-                            ))
-                        ) : (
-                            <div className="py-14 text-center bg-white/80 rounded-2xl border border-dashed border-slate-200">
-                                <p className="text-sm font-semibold text-slate-500">Tidak ada permohonan peminjaman baru.</p>
-                            </div>
-                        )}
-                    </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="py-14 text-center bg-white/80 rounded-2xl border border-dashed border-slate-200">
+                            <p className="text-sm font-semibold text-slate-500">Tidak ada permohonan peminjaman baru.</p>
+                        </div>
+                    )}
                 </div>
+            )}
 
-                <div className="min-w-0 space-y-4">
-                    <div className="flex items-center gap-4 px-1">
-                        <h2 className="text-xl font-black text-slate-900 tracking-tight">Distribusi Unit Aktif</h2>
-                        <div className="h-px flex-1 bg-slate-200"></div>
-                    </div>
-
-                    <div className="bg-white rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm">
-                        {isLoadingActive ? (
-                            <div className="h-60 bg-slate-50 animate-pulse"></div>
-                        ) : (
-                            <div className="overflow-x-auto w-full">
-                                <table className="w-full min-w-[540px] text-left border-collapse">
-                                    <thead className="bg-slate-50 border-b border-slate-200">
-                                        <tr>
-                                            <th className="px-5 py-3.5 font-bold text-xs uppercase tracking-wider text-slate-500">Peminjam</th>
-                                            <th className="px-5 py-3.5 font-bold text-xs uppercase tracking-wider text-slate-500">Info Unit</th>
-                                            <th className="px-5 py-3.5 font-bold text-xs uppercase tracking-wider text-slate-500 text-right">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-100">
-                                        {activeBorrows?.data?.map((b) => (
-                                            <tr key={b.id} className="hover:bg-brand-50/30 transition-colors">
-                                                <td className="px-5 py-4">
-                                                    <div className="flex items-center gap-2.5">
-                                                        <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center font-bold text-xs">
-                                                            {b.user?.full_name?.charAt(0)}
-                                                        </div>
-                                                        <span className="font-bold text-slate-700 text-sm">{b.user?.full_name}</span>
+            {activeTab === 'active' && (
+                <div className="bg-white rounded-2xl overflow-hidden border border-slate-200/80 shadow-xs">
+                    {isLoadingActive ? (
+                        <div className="h-60 bg-slate-50 animate-pulse" />
+                    ) : (
+                        <div className="overflow-x-auto w-full">
+                            <table className="w-full min-w-[540px] text-left border-collapse">
+                                <thead className="bg-slate-50 border-b border-slate-200">
+                                    <tr>
+                                        <th className="px-5 py-3.5 font-bold text-xs uppercase tracking-wider text-slate-500">Peminjam</th>
+                                        <th className="px-5 py-3.5 font-bold text-xs uppercase tracking-wider text-slate-500">Info Unit</th>
+                                        <th className="px-5 py-3.5 font-bold text-xs uppercase tracking-wider text-slate-500 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {activeBorrows?.data?.map((b) => (
+                                        <tr key={b.id} className="hover:bg-brand-50/30 transition-colors">
+                                            <td className="px-5 py-4">
+                                                <div className="flex items-center gap-2.5">
+                                                    <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center font-bold text-xs">
+                                                        {b.user?.full_name?.charAt(0)}
                                                     </div>
-                                                </td>
-                                                <td className="px-5 py-4">
-                                                    <p className="font-bold text-slate-900 text-sm">{b.alat?.nama}</p>
-                                                    <p className="text-xs text-rose-600 font-semibold">Batas: {format(new Date(b.estimasi_kembali), 'dd MMM HH:mm', { locale: id })}</p>
-                                                </td>
-                                                <td className="px-5 py-4 text-right">
-                                                    {canManage && (
-                                                        <Button
-                                                            onClick={() => setPendingAction({ kind: 'return', id: b.id, label: `${b.alat?.nama || 'unit'} (${b.user?.full_name || 'santri'})` })}
-                                                            className="h-11 px-4 sm:h-9 rounded-lg bg-brand-600 text-white text-xs font-bold hover:bg-brand-700"
-                                                        >
-                                                            Konfirmasi Kembali
-                                                        </Button>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                        {(!activeBorrows?.data || activeBorrows.data.length === 0) && (
-                                            <tr><td colSpan={3} className="px-6 py-14 text-center text-slate-500 text-sm font-medium">Belum ada unit yang sedang dipinjam keluar.</td></tr>
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                        )}
-                    </div>
+                                                    <span className="font-bold text-slate-700 text-sm">{b.user?.full_name}</span>
+                                                </div>
+                                            </td>
+                                            <td className="px-5 py-4">
+                                                <p className="font-bold text-slate-900 text-sm">{b.alat?.nama}</p>
+                                                <p className="text-xs text-rose-600 font-semibold">Batas: {format(new Date(b.estimasi_kembali), 'dd MMM HH:mm', { locale: id })}</p>
+                                            </td>
+                                            <td className="px-5 py-4 text-right">
+                                                {canManage && (
+                                                    <Button
+                                                        onClick={() => setPendingAction({ kind: 'return', id: b.id, label: `${b.alat?.nama || 'unit'} (${b.user?.full_name || 'santri'})` })}
+                                                        className="h-11 px-4 sm:h-9 rounded-lg bg-brand-600 text-white text-xs font-bold hover:bg-brand-700"
+                                                    >
+                                                        Konfirmasi Kembali
+                                                    </Button>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                    {(!activeBorrows?.data || activeBorrows.data.length === 0) && (
+                                        <tr><td colSpan={3} className="px-6 py-14 text-center text-slate-500 text-sm font-medium">Belum ada unit yang sedang dipinjam keluar.</td></tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
                 </div>
-            </div>
+            )}
 
-            <div className="space-y-4">
-                 <div className="flex items-center gap-4 px-1">
-                    <h2 className="text-xl font-black text-slate-900 tracking-tight">Katalog Aset Utama</h2>
-                    <div className="h-px flex-1 bg-slate-200"></div>
-                </div>
-                <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+            {activeTab === 'catalog' && (
+                <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
                     <DataTable columns={catalogColumns} data={catalog?.data || []} searchKey="nama" searchPlaceholder="Cari nama alat..." />
                 </div>
-            </div>
+            )}
 
             <Modal
                 isOpen={isItemModalOpen}
-                onClose={() => { setIsItemModalOpen(false); setEditingItem(null); setItemError(null); }}
+                onClose={() => { setIsItemModalOpen(false); setEditingItem(null); setItemError(null) }}
                 title={editingItem ? 'Edit Aset Unit' : 'Daftarkan Barang Baru'}
                 description="Masukkan detail spesifikasi unit alat multimedia ke database."
             >
@@ -437,16 +445,19 @@ export default function AdminInventarisPage() {
                         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{itemError}</div>
                     )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <Input label="Nama Unit/Alat" required value={itemForm.nama} onChange={e => setItemForm({...itemForm, nama: e.target.value})} />
+                        <Input label="Nama Unit/Alat" required value={itemForm.nama} onChange={e => setItemForm({ ...itemForm, nama: e.target.value })} />
                         <Select
                             label="Kategori"
                             value={itemForm.kategori}
-                            onChange={e => setItemForm({...itemForm, kategori: e.target.value})}
+                            onChange={e => setItemForm({ ...itemForm, kategori: e.target.value })}
                             options={kategoriOptions.map(k => ({ value: k.nama, label: k.nama }))}
                             placeholder={kategoriOptions.length === 0 ? 'Kamus kategori masih kosong' : 'Pilih kategori'}
                         />
                     </div>
-                    <Input label="Nomor Seri (Serial Number)" value={itemForm.serial_number} onChange={e => setItemForm({...itemForm, serial_number: e.target.value})} />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <Input label="Nomor Seri (Serial Number)" value={itemForm.serial_number} onChange={e => setItemForm({ ...itemForm, serial_number: e.target.value })} />
+                        <Input label="Lokasi Penyimpanan" placeholder="Contoh: Lemari Kamera A1" value={itemForm.lokasi_penyimpanan} onChange={e => setItemForm({ ...itemForm, lokasi_penyimpanan: e.target.value })} />
+                    </div>
                     <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 cursor-pointer">
                         <input
                             type="checkbox"
@@ -459,25 +470,39 @@ export default function AdminInventarisPage() {
                             <span className="block text-xs text-slate-500">Jika dimatikan, stok tetap tercatat dan unit yang sedang dipinjam tetap dapat dikembalikan.</span>
                         </span>
                     </label>
-                    
+
                     <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-                         <Button type="button" variant="outline" className="rounded-xl" onClick={() => setIsItemModalOpen(false)}>Batalkan</Button>
-                         <Button type="submit" isLoading={submitting} className="bg-slate-900 text-white rounded-xl px-6">
-                             {editingItem ? 'Simpan Perubahan' : 'Simpan ke Katalog'}
-                         </Button>
+                        <Button type="button" variant="outline" className="rounded-xl" onClick={() => setIsItemModalOpen(false)}>Batalkan</Button>
+                        <Button type="submit" isLoading={submitting} className="bg-slate-900 text-white rounded-xl px-6">
+                            {editingItem ? 'Simpan Perubahan' : 'Simpan ke Katalog'}
+                        </Button>
                     </div>
                 </form>
             </Modal>
 
             <Modal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} title="Import Data Alat" size="lg">
                 <form onSubmit={handleImport} className="space-y-5 py-2">
-                    <div className="p-4 rounded-xl bg-brand-50 border border-brand-100 text-brand-800 text-sm flex gap-3">
-                        <AlertCircle size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>
-                            Upload file Excel/CSV dengan kolom: <strong>nama, kategori, serial_number, is_enabled, kondisi, lokasi_penyimpanan</strong>.
-                            Kolom lama <strong>is_available</strong> tetap diterima sebagai alias.
-                            Nilai <strong>kategori</strong> harus sudah terdaftar di kamus kategori alat.
-                        </span>
+                    <div className="p-4 rounded-xl bg-brand-50 border border-brand-100 text-brand-800 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex gap-3">
+                            <AlertCircle size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
+                            <span>
+                                Kolom didukung: <strong>Nama Alat, Kategori, Kondisi, Jumlah Total, Serial Number, Lokasi Penyimpanan, Keterangan</strong>.
+                                Nilai <strong>Kategori</strong> harus terdaftar di kamus.
+                            </span>
+                        </div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={async () => {
+                                const { downloadAlatTemplateExcel } = await import('@/features/staff-alat/lib/excelService')
+                                await downloadAlatTemplateExcel(kategoriOptions.map((k) => k.nama))
+                            }}
+                            className="shrink-0 gap-1.5 bg-white"
+                        >
+                            <FileSpreadsheet size={15} className="text-brand-600" aria-hidden="true" />
+                            Unduh Template
+                        </Button>
                     </div>
                     {importError && (
                         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">

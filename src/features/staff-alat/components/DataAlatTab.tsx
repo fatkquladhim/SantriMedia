@@ -29,13 +29,23 @@ import {
 } from '@/features/staff-alat/lib/staffAlatUtils'
 import {
     ArrowUpDown, Search, Plus, Download, Filter, Upload, Trash2, Edit2,
-    Image as ImageIcon, FileSpreadsheet, Package, Eye, X, RefreshCw, Tags, Scale,
+    Image as ImageIcon, FileSpreadsheet, Package, Eye, X, RefreshCw, Tags, Scale, CheckCircle2, AlertCircle, MapPin,
 } from 'lucide-react'
 import Image from 'next/image'
 import type { ApiDataResponse, ApiListResponse, KategoriAlatApi, UploadApiResponse } from '@/types/api'
 
-type SortField = 'nama' | 'kategori' | 'kondisi' | 'jumlah'
+type SortField = 'nama' | 'kategori' | 'kondisi' | 'jumlah' | 'lokasi_penyimpanan'
 type SortOrder = 'asc' | 'desc'
+
+interface ParsedAlatPreviewItem {
+    nama: string
+    kategori: string
+    kondisi: string
+    jumlah: number
+    serial_number: string
+    lokasi_penyimpanan: string
+    keterangan: string
+}
 
 /** Baris hasil RPC alat_stock_report() lewat GET /inventaris/stok-opname. */
 interface OpnameRow {
@@ -100,10 +110,11 @@ export default function DataAlatTab() {
     const [customImageBase64, setCustomImageBase64] = useState('')
 
     const [isImportOpen, setIsImportOpen] = useState(false)
-    const [parsedImportItems, setParsedImportItems] = useState<{ nama: string; kategori: string; kondisi: string; jumlah: number; keterangan: string }[]>([])
+    const [parsedImportItems, setParsedImportItems] = useState<ParsedAlatPreviewItem[]>([])
     const [importFileName, setImportFileName] = useState('')
     const [isParsing, setIsParsing] = useState(false)
     const importInputRef = useRef<HTMLInputElement>(null)
+    const [statusNotice, setStatusNotice] = useState<{ type: 'success' | 'error'; message: string; details?: string[] } | null>(null)
 
     const [viewImage, setViewImage] = useState<{ src: string; name: string } | null>(null)
 
@@ -171,15 +182,18 @@ export default function DataAlatTab() {
     const filteredAlat = useMemo(() => {
         return [...alat]
             .filter((item) => {
-                const matchSearch = item.nama.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                    (item.keterangan || '').toLowerCase().includes(searchTerm.toLowerCase())
+                const q = searchTerm.toLowerCase()
+                const matchSearch = item.nama.toLowerCase().includes(q) ||
+                    (item.keterangan || '').toLowerCase().includes(q) ||
+                    (item.lokasi_penyimpanan || '').toLowerCase().includes(q) ||
+                    (item.serial_number || '').toLowerCase().includes(q)
                 const matchKategori = filterKategori === 'Semua' || item.kategori === filterKategori
                 const matchKondisi = filterKondisi === 'Semua' || item.kondisi === filterKondisi
                 return matchSearch && matchKategori && matchKondisi
             })
             .sort((a, b) => {
-                let aVal: string | number = a[sortField] as string | number
-                let bVal: string | number = b[sortField] as string | number
+                let aVal: string | number = (a[sortField] ?? '') as string | number
+                let bVal: string | number = (b[sortField] ?? '') as string | number
                 if (typeof aVal === 'string') {
                     aVal = aVal.toLowerCase()
                     bVal = String(bVal).toLowerCase()
@@ -219,7 +233,7 @@ export default function DataAlatTab() {
 
     const processImageFile = (file: File) => {
         if (!file.type.startsWith('image/')) {
-            alert('Hanya file gambar yang diperbolehkan!')
+            setFormError('Hanya file gambar yang diperbolehkan!')
             return
         }
         const reader = new FileReader()
@@ -283,9 +297,11 @@ export default function DataAlatTab() {
         try {
             await apiFetch(`/inventaris/${deleteTarget.id}`, { method: 'DELETE' })
             setDeleteTarget(null)
+            setStatusNotice({ type: 'success', message: `Alat "${deleteTarget.nama}" berhasil dihapus.` })
             await handleRefresh()
         } catch (err: unknown) {
-            alert(getErrorMessage(err, 'Gagal menghapus alat'))
+            setStatusNotice({ type: 'error', message: getErrorMessage(err, 'Gagal menghapus alat') })
+            setDeleteTarget(null)
         } finally {
             setIsDeleting(false)
         }
@@ -300,18 +316,22 @@ export default function DataAlatTab() {
         }
         setImportFileName(file.name)
         setIsParsing(true)
+        setStatusNotice(null)
         try {
             const { parseAlatFile } = await import('@/features/staff-alat/lib/excelService')
             const items = await parseAlatFile(file, categories[0])
             if (items.length === 0) {
-                alert('Tidak dapat menemukan data alat dari file yang diunggah.')
+                setStatusNotice({ type: 'error', message: 'Tidak ada data alat yang terbaca dari file tersebut.' })
             } else {
                 setParsedImportItems(items)
                 setIsImportOpen(true)
             }
         } catch (err) {
             console.error('Gagal membaca file:', err)
-            alert(`Terjadi kesalahan saat memproses file: ${getErrorMessage(err, 'Format tidak valid')}. Gunakan .xlsx, .csv, atau .docx.`)
+            setStatusNotice({
+                type: 'error',
+                message: `Gagal memproses file: ${getErrorMessage(err, 'Format tidak valid')}. Gunakan .xlsx, .csv, atau .docx.`,
+            })
         } finally {
             setIsParsing(false)
             e.target.value = ''
@@ -322,27 +342,36 @@ export default function DataAlatTab() {
         if (parsedImportItems.length === 0) return
         setSubmitting(true)
         let success = 0
-        let failed = 0
+        const rowErrors: string[] = []
         try {
-            for (const item of parsedImportItems) {
+            const categoryMap = new Map(categories.map((c) => [c.trim().toLowerCase(), c]))
+            for (let i = 0; i < parsedImportItems.length; i++) {
+                const item = parsedImportItems[i]
+                const canonicalKat = categoryMap.get(item.kategori.trim().toLowerCase()) || item.kategori.trim()
                 try {
                     await apiFetch('/inventaris', {
                         method: 'POST',
                         body: JSON.stringify(mapAlatToApi({
                             nama: item.nama,
-                            kategori: item.kategori,
+                            kategori: canonicalKat,
                             kondisi: KONDISI_LABEL_TO_VALUE[item.kondisi] || 'baik',
                             jumlah: item.jumlah,
+                            serial_number: item.serial_number || undefined,
+                            lokasi_penyimpanan: item.lokasi_penyimpanan || undefined,
                             keterangan: item.keterangan || 'Hasil Impor Data',
                             gambar: IMAGE_PRESETS[0].url,
                         })),
                     })
                     success += 1
-                } catch {
-                    failed += 1
+                } catch (err) {
+                    rowErrors.push(`Baris ${i + 1} (${item.nama}): ${getErrorMessage(err, 'Gagal menyimpan')}`)
                 }
             }
-            alert(`Berhasil mengimpor ${success} data alat baru${failed > 0 ? `, ${failed} gagal` : ''}!`)
+            setStatusNotice({
+                type: rowErrors.length > 0 && success === 0 ? 'error' : 'success',
+                message: `Berhasil mengimpor ${success} alat baru${rowErrors.length > 0 ? `, ${rowErrors.length} baris gagal` : ''}.`,
+                details: rowErrors.length > 0 ? rowErrors : undefined,
+            })
             setIsImportOpen(false)
             setParsedImportItems([])
             await handleRefresh()
@@ -375,10 +404,10 @@ export default function DataAlatTab() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
                 <div>
-                    <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Data Alat Multimedia</h2>
-                    <p className="text-slate-500 font-medium text-sm mt-0.5">Kelola data inventaris, status, dan kondisi fisik peralatan.</p>
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Data Alat Multimedia</h2>
+                    <p className="text-slate-500 text-xs sm:text-sm mt-0.5">Kelola data inventaris, status, dan kondisi fisik peralatan.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <input
@@ -398,6 +427,12 @@ export default function DataAlatTab() {
                         {isParsing ? 'Memproses File...' : 'Impor Data (Word/Excel)'}
                     </Button>
                     <Button variant="outline" onClick={async () => {
+                        const { downloadAlatTemplateExcel } = await import('@/features/staff-alat/lib/excelService')
+                        await downloadAlatTemplateExcel(categories)
+                    }} tooltip="Unduh contoh format Excel siap isi">
+                        <FileSpreadsheet size={16} className="text-brand-600" /> Unduh Template
+                    </Button>
+                    <Button variant="outline" onClick={async () => {
                         const { downloadAlatExcel } = await import('@/features/staff-alat/lib/excelService')
                         await downloadAlatExcel(filteredAlat)
                     }} tooltip="Ekspor data alat ke Excel">
@@ -411,6 +446,37 @@ export default function DataAlatTab() {
                     </Button>
                 </div>
             </div>
+
+            {statusNotice && (
+                <div className={`p-4 rounded-2xl border flex items-start justify-between gap-3 ${
+                    statusNotice.type === 'success'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                        : 'bg-rose-50 border-rose-200 text-rose-800'
+                }`}>
+                    <div className="flex items-start gap-2.5 text-sm">
+                        {statusNotice.type === 'success'
+                            ? <CheckCircle2 size={18} className="text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                            : <AlertCircle size={18} className="text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
+                        }
+                        <div className="space-y-1">
+                            <p className="font-bold">{statusNotice.message}</p>
+                            {statusNotice.details && statusNotice.details.length > 0 && (
+                                <ul className="list-disc pl-4 text-xs space-y-0.5 text-rose-700">
+                                    {statusNotice.details.slice(0, 10).map((d, i) => <li key={i}>{d}</li>)}
+                                </ul>
+                            )}
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setStatusNotice(null)}
+                        aria-label="Tutup pemberitahuan"
+                        className="p-1 rounded-lg hover:bg-black/5 cursor-pointer"
+                    >
+                        <X size={15} aria-hidden="true" />
+                    </button>
+                </div>
+            )}
 
             {/* Filter panel */}
             <Card className="p-4 rounded-2xl">
@@ -514,6 +580,9 @@ export default function DataAlatTab() {
                                     <span className="inline-flex items-center gap-1">Kondisi <ArrowUpDown size={12} /></span>
                                 </th>
                                 <th className="p-4">Status</th>
+                                <th onClick={() => handleSort('lokasi_penyimpanan')} className="p-4 cursor-pointer hover:bg-slate-100">
+                                    <span className="inline-flex items-center gap-1">Lokasi <ArrowUpDown size={12} /></span>
+                                </th>
                                 <th onClick={() => handleSort('jumlah')} className="p-4 cursor-pointer hover:bg-slate-100">
                                     <span className="inline-flex items-center gap-1">Stok Siap/Total <ArrowUpDown size={12} /></span>
                                 </th>
@@ -524,9 +593,9 @@ export default function DataAlatTab() {
                         </thead>
                         <tbody className="divide-y divide-slate-50 text-sm">
                             {isLoading && alat.length === 0 ? (
-                                <tr><td colSpan={9} className="p-12 text-center text-slate-400">Memuat data...</td></tr>
+                                <tr><td colSpan={10} className="p-12 text-center text-slate-400">Memuat data...</td></tr>
                             ) : filteredAlat.length === 0 ? (
-                                <tr><td colSpan={9} className="p-12 text-center text-slate-400 font-medium">Tidak ada data alat ditemukan dengan filter saat ini.</td></tr>
+                                <tr><td colSpan={10} className="p-12 text-center text-slate-400 font-medium">Tidak ada data alat ditemukan dengan filter saat ini.</td></tr>
                             ) : (
                                 filteredAlat.map((item) => {
                                     const rentedCount = calculateRentedCountForTool(item, sewa)
@@ -572,6 +641,16 @@ export default function DataAlatTab() {
                                             </td>
                                             <td className="p-4">
                                                 <span className={`text-xs px-2.5 py-1 rounded-full font-bold border ${statusStyles[status] || 'bg-slate-100 text-slate-600'}`}>{status}</span>
+                                            </td>
+                                            <td className="p-4 text-xs text-slate-700 max-w-[160px]">
+                                                {item.lokasi_penyimpanan ? (
+                                                    <span className="inline-flex items-center gap-1 truncate" title={item.lokasi_penyimpanan}>
+                                                        <MapPin size={12} className="text-brand-600 shrink-0" aria-hidden="true" />
+                                                        <span className="truncate">{item.lokasi_penyimpanan}</span>
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-slate-400">-</span>
+                                                )}
                                             </td>
                                             <td className="p-4">
                                                 <span className={`font-mono text-xs font-bold px-2.5 py-1 rounded-md ${item.jumlah_tersedia > 0 ? 'bg-slate-100 text-slate-700' : 'bg-rose-50 text-rose-600'}`}>
@@ -764,7 +843,7 @@ export default function DataAlatTab() {
                         </div>
                     </div>
                     <div className="border border-slate-200 rounded-xl overflow-x-auto max-h-[350px] overflow-y-auto">
-                        <table className="w-full min-w-[640px] text-left border-collapse text-xs">
+                        <table className="w-full min-w-[780px] text-left border-collapse text-xs">
                             <thead>
                                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-black uppercase tracking-wider">
                                     <th className="p-3">#</th>
@@ -772,6 +851,8 @@ export default function DataAlatTab() {
                                     <th className="p-3">Kategori</th>
                                     <th className="p-3">Kondisi</th>
                                     <th className="p-3 text-center">Jumlah</th>
+                                    <th className="p-3">Serial Number</th>
+                                    <th className="p-3">Lokasi Simpan</th>
                                     <th className="p-3">Keterangan</th>
                                     <th className="p-3 text-center">Hapus</th>
                                 </tr>
@@ -827,6 +908,30 @@ export default function DataAlatTab() {
                                                     setParsedImportItems((prev) => prev.map((it, i) => i === idx ? { ...it, jumlah: val } : it))
                                                 }}
                                                 className="bg-transparent border-b border-slate-200 focus:border-brand-400 focus:outline-none w-12 text-center font-mono text-emerald-600"
+                                            />
+                                        </td>
+                                        <td className="p-3">
+                                            <input
+                                                type="text"
+                                                value={item.serial_number}
+                                                placeholder="Opsional"
+                                                onChange={(e) => {
+                                                    const val = e.target.value
+                                                    setParsedImportItems((prev) => prev.map((it, i) => i === idx ? { ...it, serial_number: val } : it))
+                                                }}
+                                                className="w-full bg-transparent border-b border-slate-200 focus:border-brand-400 focus:outline-none text-xs font-mono text-slate-600"
+                                            />
+                                        </td>
+                                        <td className="p-3">
+                                            <input
+                                                type="text"
+                                                value={item.lokasi_penyimpanan}
+                                                placeholder="Contoh: Rak A1"
+                                                onChange={(e) => {
+                                                    const val = e.target.value
+                                                    setParsedImportItems((prev) => prev.map((it, i) => i === idx ? { ...it, lokasi_penyimpanan: val } : it))
+                                                }}
+                                                className="w-full bg-transparent border-b border-slate-200 focus:border-brand-400 focus:outline-none text-xs text-slate-700"
                                             />
                                         </td>
                                         <td className="p-3">

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from '@/providers/AuthProvider'
+import { ThemeProvider } from '@/providers/ThemeProvider'
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-sans",
@@ -32,9 +33,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0ea5e9",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#0ea5e9" },
+    { media: "(prefers-color-scheme: dark)", color: "#082f49" },
+  ],
   viewportFit: "cover",
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('sm_theme_v1')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',d);r.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -43,12 +49,16 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body
-        className={`${plusJakartaSans.variable} font-sans antialiased min-h-screen bg-brand-50 text-slate-800 selection:bg-brand-500 selection:text-white dark:bg-brand-950 dark:text-slate-100`}
+        className={`${plusJakartaSans.variable} font-sans antialiased min-h-screen bg-brand-50 text-slate-800 selection:bg-brand-500 selection:text-white dark:bg-slate-950 dark:text-slate-100`}
       >
         <div className="pointer-events-none fixed inset-0 z-[-1]">
-          <div className="absolute inset-0 bg-gradient-to-br from-brand-50 via-brand-100/50 to-slate-100 dark:from-brand-950 dark:via-brand-900 dark:to-brand-950"></div>
+          <div className="absolute inset-0 bg-gradient-to-br from-brand-50 via-brand-100/50 to-slate-100 dark:from-slate-950 dark:via-slate-900 dark:to-brand-950/60"></div>
         </div>
+        <ThemeProvider />
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

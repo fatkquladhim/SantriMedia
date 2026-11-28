@@ -1,44 +1,31 @@
 'use client'
 
-import { useState } from 'react'
 import Link from 'next/link'
 import { useAuthStore } from '@/stores/authStore'
+import { TabNav, useUrlTab, type TabItem } from '@/components/ui/TabNav'
 import DashboardTab from '@/features/staff-alat/components/DashboardTab'
 import DataAlatTab from '@/features/staff-alat/components/DataAlatTab'
 import SewaTab from '@/features/staff-alat/components/SewaTab'
 import TarifTab from '@/features/staff-alat/components/TarifTab'
 import ProfilKasTab from '@/features/staff-alat/components/ProfilKasTab'
-import { LayoutDashboard, Boxes, ClipboardList, Tag, User, X, Wrench } from 'lucide-react'
+import { LayoutDashboard, Boxes, ClipboardList, Tag, User, X } from 'lucide-react'
 
 type TabKey = 'dashboard' | 'alat' | 'sewa' | 'tarif' | 'profil'
+const VALID_TABS: readonly TabKey[] = ['dashboard', 'alat', 'sewa', 'tarif', 'profil']
 
-const TABS: { key: TabKey; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
-    { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { key: 'alat', label: 'Data Alat', icon: Boxes },
-    { key: 'sewa', label: 'Transaksi Sewa', icon: ClipboardList },
-    { key: 'tarif', label: 'Tarif Harga', icon: Tag },
-    { key: 'profil', label: 'Profil & Kas', icon: User },
+const TABS: TabItem<TabKey>[] = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'alat', label: 'Data Alat', icon: Boxes },
+    { id: 'sewa', label: 'Transaksi Sewa', icon: ClipboardList },
+    { id: 'tarif', label: 'Tarif Harga', icon: Tag },
+    { id: 'profil', label: 'Profil & Kas', icon: User },
 ]
-
-function getInitialTab(): TabKey {
-    if (typeof window === 'undefined') return 'dashboard'
-    const param = new URLSearchParams(window.location.search).get('tab')
-    if (param && TABS.some((t) => t.key === param)) return param as TabKey
-    return 'dashboard'
-}
 
 export default function StaffAlatPage() {
     const { user, hasAnyPermission } = useAuthStore()
-    const [tab, setTab] = useState<TabKey>(getInitialTab)
+    const [tab, switchTab] = useUrlTab<TabKey>(VALID_TABS, 'dashboard')
 
     const allowed = hasAnyPermission('staf_alat')
-
-    const switchTab = (next: TabKey) => {
-        setTab(next)
-        const url = new URL(window.location.href)
-        url.searchParams.set('tab', next)
-        window.history.replaceState(null, '', url.toString())
-    }
 
     // Store belum ter-hydrasi saat render pertama: tanpa gerbang ini staf/admin
     // yang berhak justru melihat "Akses Ditolak" sedetik sebelum kontennya muncul.
@@ -67,36 +54,18 @@ export default function StaffAlatPage() {
     }
 
     return (
-        <div className="space-y-8 pb-20">
-            <div className="flex items-center gap-5">
-                <div className="w-16 h-16 rounded-2xl bg-slate-900 flex items-center justify-center text-white shadow-xl border border-white/10">
-                    <Wrench size={32} />
-                </div>
-                <div>
-                    <h1 className="text-3xl font-black tracking-tight text-slate-900 uppercase leading-none">Staff Alat</h1>
-                    <p className="text-slate-500 font-medium mt-1">Modul Pengelolaan Inventaris, Penyewaan, Tarif & Kas Mediatech.</p>
-                </div>
+        <div className="space-y-4 sm:space-y-6 pb-24 sm:pb-16">
+            <div className="hidden lg:block">
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900">Staff Alat</h1>
+                <p className="text-slate-500 text-sm mt-0.5">Pengelolaan inventaris, penyewaan, tarif, dan kas Mediatech.</p>
             </div>
 
-            <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-4" role="tablist" aria-label="Menu Staff Alat">
-                {TABS.map(({ key, label, icon: Icon }) => (
-                    <button
-                        key={key}
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === key}
-                        onClick={() => switchTab(key)}
-                        className={`inline-flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
-                            tab === key
-                                ? 'bg-slate-900 text-white shadow-lg'
-                                : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-50 hover:text-slate-800'
-                        }`}
-                    >
-                        <Icon size={15} />
-                        {label}
-                    </button>
-                ))}
-            </div>
+            <TabNav
+                tabs={TABS}
+                activeTab={tab}
+                onChange={switchTab}
+                ariaLabel="Menu Staff Alat"
+            />
 
             {tab === 'dashboard' && (
                 <DashboardTab onNavigate={(t) => switchTab(t)} />

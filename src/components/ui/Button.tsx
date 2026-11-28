@@ -12,10 +12,10 @@ export interface ButtonProps
 const variants = {
     default: 'bg-brand-600 text-white hover:bg-brand-700 shadow-sm',
     destructive: 'bg-rose-600 text-white hover:bg-rose-700 shadow-sm',
-    outline: 'border border-slate-200 bg-white hover:bg-slate-50 text-slate-700',
-    secondary: 'bg-slate-100 text-slate-900 hover:bg-slate-200',
-    ghost: 'hover:bg-slate-100 text-slate-600',
-    link: 'text-brand-600 underline-offset-4 hover:underline p-0 h-auto',
+    outline: 'border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800',
+    secondary: 'bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700',
+    ghost: 'hover:bg-slate-100 text-slate-600 dark:text-slate-300 dark:hover:bg-slate-800',
+    link: 'text-brand-600 dark:text-brand-400 underline-offset-4 hover:underline p-0 h-auto',
     success: 'bg-brand-600 text-white hover:bg-brand-700 shadow-sm',
 }
 
@@ -30,10 +30,6 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
                     "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors",
                     variants[variant],
                     {
-                        "border border-slate-200 bg-white hover:bg-slate-100": variant === "outline",
-                        "bg-slate-100 text-slate-900 hover:bg-slate-200": variant === "secondary",
-                        "hover:bg-slate-100": variant === "ghost",
-                        "text-brand-600 underline-offset-4 hover:underline": variant === "link",
                         "h-11 px-4 sm:h-10": size === "default",
                         "h-11 px-3 sm:h-9": size === "sm",
                         "h-11 px-8": size === "lg",

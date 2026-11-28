@@ -1,24 +1,95 @@
-// Port excelService.ts proyek sumber (tanpa Google Drive). Ekspor alat/sewa/tarif/profil.
+// Layanan ekspor dan impor Excel (.xlsx/.csv) serta Word (.docx) untuk modul inventaris alat.
 
 import ExcelJS from 'exceljs'
 import Papa from 'papaparse'
 import { Alat, HargaSewaItem, Sewa, StaffAlatProfil } from './staffAlatTypes'
 import { mapKondisiToLabel } from './staffAlatTypes'
 
-function addJsonWorksheet<T extends Record<string, unknown>>(
-    workbook: ExcelJS.Workbook,
-    name: string,
-    rows: T[],
-    widths?: number[],
-) {
-    const worksheet = workbook.addWorksheet(name)
-    const keys = rows.length > 0 ? Object.keys(rows[0]) : []
-    worksheet.columns = keys.map((key, index) => ({
-        header: key,
-        key,
-        width: widths?.[index] ?? 20,
-    }))
-    worksheet.addRows(rows)
+const THIN_BORDER: Partial<ExcelJS.Borders> = {
+    top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+    bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+    left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+    right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+}
+
+function columnIndexToLetter(colIdx: number): string {
+    let letter = ''
+    let n = colIdx
+    while (n > 0) {
+        const mod = (n - 1) % 26
+        letter = String.fromCharCode(65 + mod) + letter
+        n = Math.floor((n - 1) / 26)
+    }
+    return letter
+}
+
+interface StyledSheetOptions {
+    title: string
+    subtitle?: string
+    headers: string[]
+    rows: (string | number)[][]
+    widths: number[]
+    currencyCols?: number[]
+    centerCols?: number[]
+}
+
+function addStyledReportWorksheet(workbook: ExcelJS.Workbook, name: string, opts: StyledSheetOptions) {
+    const worksheet = workbook.addWorksheet(name, {
+        views: [{ state: 'frozen', ySplit: 4 }],
+    })
+    const colCount = opts.headers.length
+    const endCol = columnIndexToLetter(colCount)
+
+    const titleRow = worksheet.addRow([opts.title])
+    titleRow.height = 24
+    titleRow.getCell(1).font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FF0F172A' } }
+    titleRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left' }
+    if (colCount > 1) worksheet.mergeCells(`A1:${endCol}1`)
+
+    const subText = opts.subtitle || `Diekspor: ${new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}`
+    const subRow = worksheet.addRow([subText])
+    subRow.height = 18
+    subRow.getCell(1).font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF64748B' } }
+    subRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left' }
+    if (colCount > 1) worksheet.mergeCells(`A2:${endCol}2`)
+
+    worksheet.addRow([]).height = 8
+
+    const headerRow = worksheet.addRow(opts.headers)
+    headerRow.height = 26
+    headerRow.eachCell((cell) => {
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } }
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0284C7' } }
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }
+        cell.border = THIN_BORDER
+    })
+
+    opts.rows.forEach((values, rowIdx) => {
+        const row = worksheet.addRow(values)
+        row.height = 21
+        const isZebra = rowIdx % 2 === 1
+        row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+            if (isZebra) {
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } }
+            }
+            cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF1E293B' } }
+            cell.border = THIN_BORDER
+            if (opts.currencyCols?.includes(colNumber)) {
+                cell.numFmt = '"Rp "#,##0'
+                cell.alignment = { vertical: 'middle', horizontal: 'right' }
+            } else if (opts.centerCols?.includes(colNumber)) {
+                cell.alignment = { vertical: 'middle', horizontal: 'center' }
+            } else {
+                cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true }
+            }
+        })
+    })
+
+    opts.widths.forEach((width, idx) => {
+        worksheet.getColumn(idx + 1).width = width
+    })
+
+    worksheet.autoFilter = `A4:${endCol}4`
     return worksheet
 }
 
@@ -74,59 +145,88 @@ async function readSpreadsheet(file: File): Promise<SpreadsheetSheet[]> {
 }
 
 export async function downloadAlatExcel(alatList: Alat[], fileName = 'Data_Alat_Mediatech.xlsx') {
-    const rows = (alatList || []).map((item, idx) => ({
-        'No': idx + 1,
-        'Nama Alat': item.nama,
-        'Kategori': item.kategori,
-        'Kondisi': mapKondisiToLabel(item.kondisi),
-        'Jumlah Total': item.jumlah || 1,
-        'Keterangan': item.keterangan || '',
-        'Serial Number': item.serial_number || '',
-        'Lokasi': item.lokasi_penyimpanan || '',
-    }))
     const workbook = new ExcelJS.Workbook()
-    addJsonWorksheet(workbook, 'Data Alat', rows, [6, 40, 15, 25, 12, 40, 20, 15])
+    addStyledReportWorksheet(workbook, 'Data Alat', {
+        title: 'LAPORAN DATA INVENTARIS ALAT MEDIATECH',
+        headers: ['No', 'Nama Alat', 'Kategori', 'Kondisi', 'Jumlah Total', 'Serial Number', 'Lokasi Penyimpanan', 'Keterangan'],
+        rows: (alatList || []).map((item, idx) => [
+            idx + 1,
+            item.nama,
+            item.kategori,
+            mapKondisiToLabel(item.kondisi),
+            item.jumlah || 1,
+            item.serial_number || '',
+            item.lokasi_penyimpanan || '',
+            item.keterangan || '',
+        ]),
+        widths: [6, 36, 16, 24, 14, 20, 22, 34],
+        centerCols: [1, 5],
+    })
+    await downloadWorkbook(workbook, fileName)
+}
+
+export async function downloadAlatTemplateExcel(categories: string[] = [], fileName = 'Template_Import_Alat.xlsx') {
+    const sampleKat = categories[0] || 'Kamera'
+    const workbook = new ExcelJS.Workbook()
+    addStyledReportWorksheet(workbook, 'Template Alat', {
+        title: 'TEMPLATE IMPOR DATA ALAT MEDIATECH',
+        subtitle: `Kategori terdaftar: ${categories.join(', ') || 'Sesuaikan kamus kategori aktif'}`,
+        headers: ['Nama Alat', 'Kategori', 'Kondisi', 'Jumlah Total', 'Serial Number', 'Lokasi Penyimpanan', 'Keterangan'],
+        rows: [
+            ['Sony A7 IV Body', sampleKat, 'Baik', 1, 'SN-SONYA74-01', 'Lemari Kamera A1', 'Contoh baris (hapus atau ganti dengan data asli)'],
+        ],
+        widths: [34, 18, 22, 14, 20, 24, 38],
+        centerCols: [4],
+    })
     await downloadWorkbook(workbook, fileName)
 }
 
 export async function downloadSewaExcel(sewaList: Sewa[], fileName = 'Data_Penyewaan_Mediatech.xlsx') {
-    const rows = (sewaList || []).map((item, idx) => {
-        const toolNames = (item.items || [])
-            .map((i) => {
-                const qty = i.jumlah || 1
-                return `${i.namaAlat || i.alat?.nama || '(alat terhapus)'} (${qty}x)`
-            })
-            .join(', ')
-        return {
-            'No': idx + 1,
-            'Nama Penyewa': item.namaPenyewa,
-            'Jenis': item.jenis,
-            'Barang Disewa': toolNames,
-            'Kategori': item.kategori,
-            'Tanggal Penyewaan': item.tanggalPenyewaan,
-            'Tanggal Pengembalian': item.tanggalPengembalian,
-            'Harga Sewa': item.hargaSewa,
-            'Status Pembayaran': item.status,
-            'Status Pengembalian': item.statusPengembalian,
-            'Jaminan': item.jaminan || '',
-            'Catatan': item.catatan || '',
-        }
-    })
     const workbook = new ExcelJS.Workbook()
-    addJsonWorksheet(workbook, 'Transaksi Sewa', rows, [5, 20, 12, 50, 14, 16, 16, 14, 15, 20, 18, 30])
+    addStyledReportWorksheet(workbook, 'Transaksi Sewa', {
+        title: 'LAPORAN TRANSAKSI PENYEWAAN ALAT MEDIATECH',
+        headers: [
+            'No', 'Nama Penyewa', 'Jenis', 'Barang Disewa', 'Kategori',
+            'Tanggal Penyewaan', 'Tanggal Pengembalian', 'Harga Sewa',
+            'Status Pembayaran', 'Status Pengembalian', 'Jaminan', 'Catatan',
+        ],
+        rows: (sewaList || []).map((item, idx) => [
+            idx + 1,
+            item.namaPenyewa,
+            item.jenis,
+            (item.items || []).map((i) => `${i.namaAlat || i.alat?.nama || '(alat terhapus)'} (${i.jumlah || 1}x)`).join(', '),
+            item.kategori,
+            item.tanggalPenyewaan,
+            item.tanggalPengembalian,
+            item.hargaSewa,
+            item.status,
+            item.statusPengembalian,
+            item.jaminan || '',
+            item.catatan || '',
+        ]),
+        widths: [6, 22, 12, 42, 14, 16, 16, 16, 18, 20, 18, 28],
+        currencyCols: [8],
+        centerCols: [1],
+    })
     await downloadWorkbook(workbook, fileName)
 }
 
 export async function downloadTarifExcel(hargaSewaList: HargaSewaItem[], fileName = 'Mediatech_Tarif_Harga_Sewa.xlsx') {
-    const rows = (hargaSewaList || []).map((item) => ({
-        'ID Tarif': item.id,
-        'Nama Alat': item.namaAlat,
-        'Kategori': item.kategori,
-        'Jumlah Unit': item.jumlah || 1,
-        'Harga Sewa (Rp)': item.harga || 0,
-    }))
     const workbook = new ExcelJS.Workbook()
-    addJsonWorksheet(workbook, 'Tarif Harga', rows, [36, 40, 14, 12, 16])
+    addStyledReportWorksheet(workbook, 'Tarif Harga', {
+        title: 'DAFTAR TARIF HARGA SEWA ALAT MEDIATECH',
+        headers: ['ID Tarif', 'Nama Alat', 'Kategori', 'Jumlah Unit', 'Harga Sewa (Rp)'],
+        rows: (hargaSewaList || []).map((item) => [
+            item.id,
+            item.namaAlat,
+            item.kategori,
+            item.jumlah || 1,
+            item.harga || 0,
+        ]),
+        widths: [36, 36, 16, 14, 18],
+        currencyCols: [5],
+        centerCols: [4],
+    })
     await downloadWorkbook(workbook, fileName)
 }
 
@@ -140,46 +240,67 @@ export interface BackupPayload {
 export async function downloadExcelBackup(payload: BackupPayload, fileName = 'Mediatech_An_Nur_II_Data.xlsx') {
     const workbook = new ExcelJS.Workbook()
 
-    const alatRows = (payload.alat || []).map((item, idx) => ({
-        'No': idx + 1,
-        'Nama Alat': item.nama,
-        'Kategori': item.kategori,
-        'Kondisi': mapKondisiToLabel(item.kondisi),
-        'Jumlah': item.jumlah || 1,
-        'Keterangan': item.keterangan || '',
-    }))
-    addJsonWorksheet(workbook, 'Data Alat', alatRows)
+    addStyledReportWorksheet(workbook, 'Data Alat', {
+        title: 'LAPORAN DATA ALAT MEDIATECH',
+        headers: ['No', 'Nama Alat', 'Kategori', 'Kondisi', 'Jumlah Total', 'Serial Number', 'Lokasi Penyimpanan', 'Keterangan'],
+        rows: (payload.alat || []).map((item, idx) => [
+            idx + 1,
+            item.nama,
+            item.kategori,
+            mapKondisiToLabel(item.kondisi),
+            item.jumlah || 1,
+            item.serial_number || '',
+            item.lokasi_penyimpanan || '',
+            item.keterangan || '',
+        ]),
+        widths: [6, 34, 16, 24, 14, 20, 22, 30],
+        centerCols: [1, 5],
+    })
 
-    const sewaRows = (payload.sewa || []).map((item) => ({
-        'Nama Penyewa': item.namaPenyewa,
-        'Jenis': item.jenis,
-        'Barang Disewa': (item.items || []).map((i) => `${i.namaAlat || i.alat?.nama || ''} (${i.jumlah}x)`).join(', '),
-        'Kategori': item.kategori,
-        'Tanggal Penyewaan': item.tanggalPenyewaan,
-        'Tanggal Pengembalian': item.tanggalPengembalian,
-        'Total Harga (Rp)': item.hargaSewa,
-        'Status Pembayaran': item.status,
-        'Status Pengembalian': item.statusPengembalian,
-        'Jaminan': item.jaminan || '',
-    }))
-    addJsonWorksheet(workbook, 'Transaksi Sewa', sewaRows)
+    addStyledReportWorksheet(workbook, 'Transaksi Sewa', {
+        title: 'LAPORAN TRANSAKSI PENYEWAAN',
+        headers: ['Nama Penyewa', 'Jenis', 'Barang Disewa', 'Kategori', 'Tanggal Penyewaan', 'Tanggal Pengembalian', 'Total Harga (Rp)', 'Status Pembayaran', 'Status Pengembalian', 'Jaminan'],
+        rows: (payload.sewa || []).map((item) => [
+            item.namaPenyewa,
+            item.jenis,
+            (item.items || []).map((i) => `${i.namaAlat || i.alat?.nama || ''} (${i.jumlah}x)`).join(', '),
+            item.kategori,
+            item.tanggalPenyewaan,
+            item.tanggalPengembalian,
+            item.hargaSewa,
+            item.status,
+            item.statusPengembalian,
+            item.jaminan || '',
+        ]),
+        widths: [22, 12, 40, 14, 16, 16, 18, 18, 20, 18],
+        currencyCols: [7],
+    })
 
-    const tarifRows = (payload.hargaSewaList || []).map((item) => ({
-        'Nama Alat': item.namaAlat,
-        'Kategori': item.kategori,
-        'Jumlah Unit': item.jumlah || 1,
-        'Harga Sewa (Rp)': item.harga,
-    }))
-    addJsonWorksheet(workbook, 'Tarif Harga', tarifRows)
+    addStyledReportWorksheet(workbook, 'Tarif Harga', {
+        title: 'DAFTAR TARIF HARGA SEWA',
+        headers: ['Nama Alat', 'Kategori', 'Jumlah Unit', 'Harga Sewa (Rp)'],
+        rows: (payload.hargaSewaList || []).map((item) => [
+            item.namaAlat,
+            item.kategori,
+            item.jumlah || 1,
+            item.harga,
+        ]),
+        widths: [36, 16, 14, 18],
+        currencyCols: [4],
+        centerCols: [3],
+    })
 
-    const profilRows = [
-        {
-            'Nama Staff': payload.profil?.namaStaff || 'Pengurus Mediatech',
-            'Menjabat Sejak': payload.profil?.sejak || '2026',
-            'Saldo / Kas Uang Alat (Rp)': payload.profil?.uangAlat || 0,
-        },
-    ]
-    addJsonWorksheet(workbook, 'Profil & Kas', profilRows)
+    addStyledReportWorksheet(workbook, 'Profil & Kas', {
+        title: 'PROFIL & KAS MEDIATECH',
+        headers: ['Nama Staff', 'Menjabat Sejak', 'Saldo / Kas Uang Alat (Rp)'],
+        rows: [[
+            payload.profil?.namaStaff || 'Pengurus Mediatech',
+            payload.profil?.sejak || '2026',
+            payload.profil?.uangAlat || 0,
+        ]],
+        widths: [28, 18, 26],
+        currencyCols: [3],
+    })
 
     await downloadWorkbook(workbook, fileName)
 }
@@ -189,6 +310,8 @@ export interface ParsedAlatItem {
     kategori: string
     kondisi: string
     jumlah: number
+    serial_number: string
+    lokasi_penyimpanan: string
     keterangan: string
 }
 
@@ -207,9 +330,11 @@ function cleanItemName(str: string): string {
 function isHeaderOrFooterText(str: string): boolean {
     const lower = str.toLowerCase().trim()
     if (!lower) return true
+    if (lower.startsWith('laporan ') || lower.startsWith('template ') || lower.startsWith('diekspor:')) return true
     const invalidTerms = [
         'no', 'no.', 'nomor', 'nama', 'nama alat', 'nama barang', 'item', 'peralatan',
-        'kategori', 'kondisi', 'jumlah', 'qty', 'stok', 'keterangan', 'status',
+        'kategori', 'kondisi', 'jumlah', 'jumlah total', 'qty', 'stok', 'keterangan', 'status',
+        'serial number', 'lokasi', 'lokasi penyimpanan',
         'total', 'subtotal', 'daftar alat', 'inventaris', 'mengetahui', 'diperiksa oleh',
         'catatan', 'table', 'no/nama', 'no / nama',
     ]
@@ -220,13 +345,13 @@ export function parseKondisi(str: string): string {
     const s = str.toLowerCase()
     if (s.includes('rusak bisa') || s.includes('rusak ringan')) return 'Rusak Bisa Digunakan'
     if (s.includes('rusak tidak') || s.includes('rusak berat')) return 'Rusak Tidak Bisa Digunakan'
-    if (s.includes('perbaikan') || s.includes('servis')) return 'Perbaikan'
+    if (s.includes('perbaikan') || s.includes('servis') || s.includes('maintenance')) return 'Perbaikan'
     if (s.includes('hilang')) return 'Hilang'
     if (s.includes('baik') || s.includes('normal') || s.includes('bagus')) return 'Baik'
     return 'Baik'
 }
 
-export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): Promise<ParsedAlatItem[]> {
+export async function parseAlatFile(file: File, defaultCategory = 'Kamera'): Promise<ParsedAlatItem[]> {
     const filename = file.name.toLowerCase()
     const extracted: ParsedAlatItem[] = []
 
@@ -237,7 +362,7 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
 
             let sheetDefaultCategory = defaultCategory
             const trimmedSheetName = sheetName.trim()
-            if (trimmedSheetName && !trimmedSheetName.toLowerCase().startsWith('sheet') && !trimmedSheetName.toLowerCase().startsWith('data')) {
+            if (trimmedSheetName && !trimmedSheetName.toLowerCase().startsWith('sheet') && !trimmedSheetName.toLowerCase().startsWith('data') && !trimmedSheetName.toLowerCase().startsWith('template')) {
                 sheetDefaultCategory = trimmedSheetName
             }
 
@@ -246,10 +371,13 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
             let kategoriColIdx = -1
             let kondisiColIdx = -1
             let jumlahColIdx = -1
+            let snColIdx = -1
+            let lokasiColIdx = -1
             let ketColIdx = -1
 
             for (let r = 0; r < Math.min(raw2DRows.length, 15); r++) {
                 const rowCells = (raw2DRows[r] || []).map((c) => String(c || '').trim().toLowerCase())
+                if (rowCells.some((c) => c.startsWith('laporan ') || c.startsWith('template ') || c.startsWith('diekspor:'))) continue
                 const hasNama = rowCells.some((c) => c.includes('nama') || c.includes('barang') || c.includes('item') || c.includes('peralatan') || c.includes('uraian') || c === 'alat')
                 const hasKategori = rowCells.some((c) => c.includes('kategori') || c.includes('category') || c.includes('jenis'))
                 const hasKondisi = rowCells.some((c) => c.includes('kondisi') || c.includes('status') || c.includes('keadaan'))
@@ -269,6 +397,10 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
                             kondisiColIdx = colIdx
                         } else if (jumlahColIdx === -1 && (cellText.includes('jumlah') || cellText.includes('qty') || cellText.includes('stok') || cellText.includes('banyak') || cellText.includes('unit') || cellText.includes('pcs'))) {
                             jumlahColIdx = colIdx
+                        } else if (snColIdx === -1 && (cellText.includes('serial') || cellText === 'sn' || cellText === 'no seri')) {
+                            snColIdx = colIdx
+                        } else if (lokasiColIdx === -1 && (cellText.includes('lokasi') || cellText.includes('rak') || cellText.includes('lemari') || cellText.includes('tempat'))) {
+                            lokasiColIdx = colIdx
                         } else if (ketColIdx === -1 && (cellText.includes('keterangan') || cellText.includes('catatan') || cellText.includes('deskripsi') || cellText === 'ket')) {
                             ketColIdx = colIdx
                         }
@@ -286,6 +418,8 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
                 let kategori = sheetDefaultCategory
                 let kondisiStr = 'Baik'
                 let jumlah = 1
+                let serialNumber = ''
+                let lokasiPenyimpanan = ''
                 let keterangan = ''
 
                 if (headerRowIndex !== -1 && namaColIdx !== -1 && rowArr[namaColIdx] !== undefined) {
@@ -323,11 +457,17 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
                     if (!isNaN(parsedNum) && parsedNum > 0) jumlah = parsedNum
                 } else {
                     rowArr.forEach((cellVal, cIdx) => {
-                        if (cIdx !== namaColIdx && cIdx !== kategoriColIdx) {
+                        if (cIdx !== namaColIdx && cIdx !== kategoriColIdx && cIdx !== snColIdx) {
                             const num = parseInt(String(cellVal))
                             if (!isNaN(num) && num > 0 && num < 1000) jumlah = num
                         }
                     })
+                }
+                if (snColIdx !== -1 && rowArr[snColIdx]) {
+                    serialNumber = String(rowArr[snColIdx]).trim()
+                }
+                if (lokasiColIdx !== -1 && rowArr[lokasiColIdx]) {
+                    lokasiPenyimpanan = String(rowArr[lokasiColIdx]).trim()
                 }
                 if (ketColIdx !== -1 && rowArr[ketColIdx]) {
                     keterangan = String(rowArr[ketColIdx]).trim()
@@ -338,6 +478,8 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
                     kategori: kategori || sheetDefaultCategory,
                     kondisi: parseKondisi(kondisiStr),
                     jumlah: jumlah || 1,
+                    serial_number: serialNumber,
+                    lokasi_penyimpanan: lokasiPenyimpanan,
                     keterangan,
                 })
             }
@@ -359,6 +501,8 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
                 let kategoriColIdx = -1
                 let kondisiColIdx = -1
                 let jumlahColIdx = -1
+                let snColIdx = -1
+                let lokasiColIdx = -1
                 let ketColIdx = -1
 
                 trs.forEach((tr, rIdx) => {
@@ -378,6 +522,10 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
                                 kondisiColIdx = cIdx
                             } else if (jumlahColIdx === -1 && (h.includes('jumlah') || h.includes('qty') || h.includes('stok'))) {
                                 jumlahColIdx = cIdx
+                            } else if (snColIdx === -1 && (h.includes('serial') || h === 'sn')) {
+                                snColIdx = cIdx
+                            } else if (lokasiColIdx === -1 && (h.includes('lokasi') || h.includes('rak') || h.includes('lemari'))) {
+                                lokasiColIdx = cIdx
                             } else if (ketColIdx === -1 && (h.includes('keterangan') || h.includes('catatan') || h === 'ket')) {
                                 ketColIdx = cIdx
                             }
@@ -391,6 +539,8 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
                     let kategori = defaultCategory
                     let kondisiStr = 'Baik'
                     let jumlah = 1
+                    let serialNumber = ''
+                    let lokasiPenyimpanan = ''
                     let keterangan = ''
 
                     if (namaColIdx !== -1 && cells[namaColIdx]) nama = cells[namaColIdx]
@@ -413,6 +563,8 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
                         const parsedNum = parseInt(cells[jumlahColIdx])
                         if (!isNaN(parsedNum)) jumlah = parsedNum
                     }
+                    if (snColIdx !== -1 && cells[snColIdx]) serialNumber = cells[snColIdx]
+                    if (lokasiColIdx !== -1 && cells[lokasiColIdx]) lokasiPenyimpanan = cells[lokasiColIdx]
                     if (ketColIdx !== -1 && cells[ketColIdx]) keterangan = cells[ketColIdx]
 
                     extracted.push({
@@ -420,6 +572,8 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
                         kategori: kategori || defaultCategory,
                         kondisi: parseKondisi(kondisiStr),
                         jumlah: jumlah || 1,
+                        serial_number: serialNumber,
+                        lokasi_penyimpanan: lokasiPenyimpanan,
                         keterangan,
                     })
                 })
@@ -438,6 +592,8 @@ export async function parseAlatFile(file: File, defaultCategory = 'Fotografi'): 
                             kategori: parts[1] || defaultCategory,
                             kondisi: parseKondisi(parts[2] || 'Baik'),
                             jumlah: parseInt(parts[3]) || 1,
+                            serial_number: '',
+                            lokasi_penyimpanan: parts[5] || '',
                             keterangan: parts[4] || '',
                         })
                     }
@@ -453,8 +609,12 @@ export async function parseTarifFile(file: File): Promise<ParsedTarifItem[]> {
     const sheets = await readSpreadsheet(file)
     const sheet = sheets.find(({ name }) => name === 'Tarif Harga') || sheets[0]
     if (!sheet) return []
-    const headers = sheet.rows[0]?.map((header) => header.trim()) || []
-    return sheet.rows.slice(1)
+    const headerIdx = sheet.rows.findIndex((row) =>
+        row.some((c) => ['nama alat', 'nama_alat', 'nama', 'barang'].includes(String(c || '').trim().toLowerCase()))
+    )
+    const idx = headerIdx >= 0 ? headerIdx : 0
+    const headers = sheet.rows[idx]?.map((header) => header.trim()) || []
+    return sheet.rows.slice(idx + 1)
         .map((row) => {
             const record = Object.fromEntries(headers.map((header, index) => [header, row[index] || '']))
             const namaAlat = String(record['Nama Alat'] || record['nama_alat'] || record['Nama'] || record['Barang'] || '').trim()

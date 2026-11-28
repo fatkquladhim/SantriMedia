@@ -376,10 +376,10 @@ export default function SewaTab() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
                 <div>
-                    <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Transaksi Alat Multimedia</h2>
-                    <p className="text-slate-500 font-medium text-sm mt-0.5">Kelola transaksi penyewaan, peminjaman, tanggal pengembalian, dan status pembayaran.</p>
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Transaksi Alat Multimedia</h2>
+                    <p className="text-slate-500 text-xs sm:text-sm mt-0.5">Kelola penyewaan, peminjaman, pengembalian, dan pembayaran.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <Button variant="outline" onClick={() => setIsPriceListOpen(true)} tooltip="Lihat daftar standar harga sewa">

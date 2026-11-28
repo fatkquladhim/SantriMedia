@@ -15,14 +15,14 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         return (
             <div className="w-full">
                 {label && (
-                    <label htmlFor={inputId} className="block text-sm font-medium text-slate-700 mb-1.5">
+                    <label htmlFor={inputId} className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
                         {label}
                     </label>
                 )}
                 <input
                     type={type}
                     className={cn(
-                        "flex min-h-[44px] w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-[16px] text-slate-900 shadow-sm file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:border-brand-400 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm",
+                        "flex min-h-[44px] w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-[16px] text-slate-900 dark:text-slate-100 shadow-sm file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:border-brand-400 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm",
                         error && "border-red-500 focus-visible:ring-red-500",
                         className
                     )}

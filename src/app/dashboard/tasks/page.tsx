@@ -10,14 +10,22 @@ import { Modal } from '@/components/ui/Modal'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { TabNav, useUrlTab, type TabItem } from '@/components/ui/TabNav'
+import { TaskDetailModal } from '@/components/tasks/TaskDetailModal'
+import { DriveFilePickerModal } from '@/components/drive/DriveFilePickerModal'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
 import {
-    CheckCircle2, Clock, PlayCircle, AlertCircle,
-    ExternalLink, Search, Trash2, ClipboardList, Plus, Calendar
+    getGoogleDriveEmbedUrl,
+    isDirectImageUrl,
+    isGoogleDriveUrl,
+} from '@/lib/googleDrive'
+import {
+    CheckCircle2, Clock, PlayCircle, AlertCircle, FolderOpen,
+    ExternalLink, Search, Trash2, ClipboardList, Plus, Calendar, MessageSquare
 } from 'lucide-react'
 import { format, differenceInHours, isPast, isFuture, addDays, addMonths } from 'date-fns'
 import { id } from 'date-fns/locale'
-import type { ApiListResponse, DivisionSummary, TaskApi, UploadApiResponse } from '@/types/api'
+import type { ApiListResponse, DivisionSummary, DriveFileApi, TaskApi } from '@/types/api'
 
 const STATUS_STYLE: Record<string, string> = {
     todo: 'bg-slate-100 text-slate-600',
@@ -27,7 +35,6 @@ const STATUS_STYLE: Record<string, string> = {
     cancelled: 'bg-rose-100 text-rose-600',
 }
 
-/** Label Indonesia untuk enum status tugas; nilai enum-nya tetap apa adanya untuk API & filter. */
 const STATUS_LABEL: Record<string, string> = {
     todo: 'Antrean',
     in_progress: 'Dikerjakan',
@@ -37,6 +44,12 @@ const STATUS_LABEL: Record<string, string> = {
 }
 
 type MonitorTab = 'active' | 'review' | 'upcoming' | 'done' | 'all'
+const VALID_MONITOR_TABS: readonly MonitorTab[] = ['active', 'review', 'upcoming', 'done', 'all']
+
+type KanbanTab = 'all' | 'mine'
+const VALID_KANBAN_TABS: readonly KanbanTab[] = ['all', 'mine']
+
+type EvidenceType = 'foto' | 'video' | 'desain' | 'dokumen' | 'lainnya'
 
 interface TeamMember {
     id: string
@@ -49,7 +62,6 @@ interface CreateTaskForm {
     deskripsi: string
     divisi_id: string
     assigned_to: string
-    priority: 'low' | 'medium' | 'high' | 'urgent'
     poin: number
     scheduled_at: string
     deadline: string
@@ -78,7 +90,7 @@ function HistoriView() {
     const { user } = useAuthStore()
     const isAdmin = user?.baseRole === 'admin'
 
-    const [activeTab, setActiveTab] = useState<MonitorTab>('active')
+    const [activeTab, switchActiveTab] = useUrlTab<MonitorTab>(VALID_MONITOR_TABS, 'active')
     const [search, setSearch] = useState('')
     const [filterDivisi, setFilterDivisi] = useState('')
     const [page, setPage] = useState(1)
@@ -106,6 +118,7 @@ function HistoriView() {
 
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
     const [deleteTarget, setDeleteTarget] = useState<TaskApi | null>(null)
+    const [detailTask, setDetailTask] = useState<TaskApi | null>(null)
     const [isDeleting, setIsDeleting] = useState(false)
 
     const [isCreateOpen, setIsCreateOpen] = useState(false)
@@ -116,7 +129,6 @@ function HistoriView() {
         deskripsi: '',
         divisi_id: isAdmin ? '' : (user?.divisiId || ''),
         assigned_to: '',
-        priority: 'medium',
         poin: 10,
         scheduled_at: '',
         deadline: '',
@@ -152,7 +164,6 @@ function HistoriView() {
             deskripsi: '',
             divisi_id: isAdmin ? (filterDivisi || divisions[0]?.id || '') : (user?.divisiId || ''),
             assigned_to: '',
-            priority: 'medium',
             poin: 10,
             scheduled_at: '',
             deadline: '',
@@ -205,7 +216,6 @@ function HistoriView() {
                     deskripsi: createForm.deskripsi.trim() || undefined,
                     divisi_id: targetDivisi,
                     assigned_to: createForm.assigned_to || null,
-                    priority: createForm.priority,
                     poin: Math.max(1, Number(createForm.poin) || 10),
                     scheduled_at: createForm.scheduled_at ? new Date(`${createForm.scheduled_at}T08:00:00`).toISOString() : null,
                     deadline: createForm.deadline ? new Date(`${createForm.deadline}T23:59:00`).toISOString() : null,
@@ -229,14 +239,6 @@ function HistoriView() {
         } catch (err: unknown) { showNotif(getApiErrorMessage(err, 'Gagal'), 'error') }
     }
 
-    const handleRevisi = async (taskId: string) => {
-        try {
-            await apiFetch(`/tasks/${taskId}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'in_progress' }) })
-            showNotif('Tugas dikembalikan untuk revisi')
-            refreshAll()
-        } catch (err: unknown) { showNotif(getApiErrorMessage(err, 'Gagal'), 'error') }
-    }
-
     const handleDelete = async (taskId: string) => {
         setIsDeleting(true)
         try {
@@ -248,12 +250,12 @@ function HistoriView() {
         finally { setIsDeleting(false) }
     }
 
-    const monitorTabs: { key: MonitorTab; label: string; count?: number }[] = [
-        { key: 'active', label: 'Belum Selesai', count: activeCountData?.pagination?.total },
-        { key: 'review', label: 'Menunggu ACC', count: reviewCountData?.pagination?.total },
-        { key: 'upcoming', label: 'Terjadwal', count: upcomingCountData?.pagination?.total },
-        { key: 'done', label: 'Selesai' },
-        { key: 'all', label: 'Semua' },
+    const monitorTabs: TabItem<MonitorTab>[] = [
+        { id: 'active', label: 'Belum Selesai', badge: activeCountData?.pagination?.total },
+        { id: 'review', label: 'Menunggu ACC', badge: reviewCountData?.pagination?.total },
+        { id: 'upcoming', label: 'Terjadwal', badge: upcomingCountData?.pagination?.total },
+        { id: 'done', label: 'Selesai' },
+        { id: 'all', label: 'Semua' },
     ]
 
     return (
@@ -282,34 +284,13 @@ function HistoriView() {
             </div>
 
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200/80 shadow-sm">
-                <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter pantauan tugas">
-                    {monitorTabs.map((tab) => {
-                        const isSelected = activeTab === tab.key
-                        return (
-                            <button
-                                key={tab.key}
-                                type="button"
-                                role="tab"
-                                aria-selected={isSelected}
-                                onClick={() => { setActiveTab(tab.key); setPage(1) }}
-                                className={`min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-2 ${
-                                    isSelected
-                                        ? 'bg-slate-900 text-white shadow-sm'
-                                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                }`}
-                            >
-                                <span>{tab.label}</span>
-                                {typeof tab.count === 'number' && (
-                                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                                        isSelected ? 'bg-white/20 text-white' : 'bg-white text-slate-700'
-                                    }`}>
-                                        {tab.count}
-                                    </span>
-                                )}
-                            </button>
-                        )
-                    })}
-                </div>
+                <TabNav
+                    tabs={monitorTabs}
+                    activeTab={activeTab}
+                    variant="pills"
+                    ariaLabel="Filter pantauan tugas"
+                    onChange={(next) => { switchActiveTab(next); setPage(1) }}
+                />
 
                 <div className="flex flex-wrap items-center gap-2">
                     <div className="relative flex-1 sm:flex-none">
@@ -359,10 +340,17 @@ function HistoriView() {
                         ) : tasks.map((t: TaskApi) => {
                             const isScheduledFuture = Boolean(t.scheduled_at && isFuture(new Date(t.scheduled_at)))
                             const isOverdue = Boolean(t.deadline && isPast(new Date(t.deadline)) && t.status !== 'done' && t.status !== 'cancelled')
+                            const assigneeName = t.assigned_user?.full_name || t.assigned_name
                             return (
                                 <TableRow key={t.id}>
                                     <TableCell>
-                                        <p className="font-semibold text-slate-800 max-w-[220px] truncate">{t.judul}</p>
+                                        <button
+                                            type="button"
+                                            onClick={() => setDetailTask(t)}
+                                            className="font-semibold text-slate-800 hover:text-brand-600 max-w-[220px] truncate block text-left cursor-pointer"
+                                        >
+                                            {t.judul}
+                                        </button>
                                         <div className="flex items-center gap-1.5 mt-1">
                                             <span className="text-xs sm:text-[10px] text-slate-500">{t.divisi?.nama || 'General'}</span>
                                             {isScheduledFuture && (
@@ -373,15 +361,17 @@ function HistoriView() {
                                         </div>
                                     </TableCell>
                                     <TableCell>
-                                        {t.assigned_user ? (
+                                        {assigneeName ? (
                                             <div className="flex items-center gap-2">
                                                 <div className="w-6 h-6 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-xs sm:text-[10px] font-black shrink-0">
-                                                    {t.assigned_user.full_name?.charAt(0)}
+                                                    {assigneeName.charAt(0)}
                                                 </div>
-                                                <span className="text-sm text-slate-700">{t.assigned_user.full_name}</span>
+                                                <span className="text-sm text-slate-700">{assigneeName}</span>
                                             </div>
-                                        ) : (
+                                        ) : t.status === 'todo' ? (
                                             <span className="text-xs text-slate-500 italic">Belum diambil</span>
+                                        ) : (
+                                            <span className="text-xs text-slate-500">Pelaksana terdata</span>
                                         )}
                                     </TableCell>
                                     <TableCell className="text-xs text-slate-600 space-y-1">
@@ -403,27 +393,34 @@ function HistoriView() {
                                     </TableCell>
                                     <TableCell>
                                         {t.evidence_url ? (
-                                            <a href={t.evidence_url} target="_blank" rel="noreferrer"
-                                                className="flex min-h-[44px] items-center gap-1 py-3 text-xs text-brand-600 hover:underline sm:min-h-0 sm:py-0">
-                                                <ExternalLink size={12} aria-hidden="true" /> Lihat
-                                            </a>
+                                            <button
+                                                type="button"
+                                                onClick={() => setDetailTask(t)}
+                                                className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 text-xs font-semibold text-brand-600 hover:underline cursor-pointer"
+                                            >
+                                                <ExternalLink size={12} aria-hidden="true" /> Pratinjau
+                                            </button>
                                         ) : <span className="text-xs text-slate-400">-</span>}
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex items-center justify-end gap-1">
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => setDetailTask(t)}
+                                                className="h-11 px-3 sm:h-7 sm:px-2 text-xs sm:text-[10px] rounded-lg gap-1"
+                                            >
+                                                <MessageSquare size={12} aria-hidden="true" /> Detail
+                                            </Button>
                                             {t.status === 'review' && (
-                                                <>
-                                                    <Button size="sm" className="h-11 px-4 sm:h-7 sm:px-2.5 text-xs sm:text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
-                                                        onClick={() => handleApprove(t.id)}>ACC</Button>
-                                                    <Button size="sm" variant="outline" className="h-11 px-4 sm:h-7 sm:px-2.5 text-xs sm:text-[10px] border-amber-200 text-amber-700 hover:bg-amber-50 rounded-lg"
-                                                        onClick={() => handleRevisi(t.id)}>Revisi</Button>
-                                                </>
+                                                <Button size="sm" className="h-11 px-4 sm:h-7 sm:px-2.5 text-xs sm:text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
+                                                    onClick={() => handleApprove(t.id)}>ACC</Button>
                                             )}
                                             <button
                                                 type="button"
                                                 aria-label={`Hapus tugas ${t.judul}`}
                                                 onClick={() => setDeleteTarget(t)}
-                                                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all"
+                                                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
                                             >
                                                 <Trash2 size={14} aria-hidden="true" />
                                             </button>
@@ -516,7 +513,7 @@ function HistoriView() {
                                         key={preset.key}
                                         type="button"
                                         onClick={() => applySchedulePreset(preset.key)}
-                                        className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-brand-400 hover:text-brand-700 transition-colors"
+                                        className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-brand-400 hover:text-brand-700 transition-colors cursor-pointer"
                                     >
                                         {preset.label}
                                     </button>
@@ -540,26 +537,13 @@ function HistoriView() {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <Select
-                            label="Prioritas"
-                            value={createForm.priority}
-                            onChange={(e) => setCreateForm((prev) => ({ ...prev, priority: e.target.value as CreateTaskForm['priority'] }))}
-                            options={[
-                                { value: 'low', label: 'Rendah (Low)' },
-                                { value: 'medium', label: 'Sedang (Medium)' },
-                                { value: 'high', label: 'Tinggi (High)' },
-                                { value: 'urgent', label: 'Mendesak (Urgent)' },
-                            ]}
-                        />
-                        <Input
-                            label="Poin XP"
-                            type="number"
-                            min={1}
-                            value={createForm.poin}
-                            onChange={(e) => setCreateForm((prev) => ({ ...prev, poin: Math.max(1, parseInt(e.target.value) || 1) }))}
-                        />
-                    </div>
+                    <Input
+                        label="Poin XP"
+                        type="number"
+                        min={1}
+                        value={createForm.poin}
+                        onChange={(e) => setCreateForm((prev) => ({ ...prev, poin: Math.max(1, parseInt(e.target.value) || 1) }))}
+                    />
 
                     <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
                         <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Batal</Button>
@@ -567,6 +551,16 @@ function HistoriView() {
                     </div>
                 </form>
             </Modal>
+
+            <TaskDetailModal
+                task={detailTask}
+                isOpen={!!detailTask}
+                canReview={true}
+                currentUserId={user?.id}
+                onClose={() => setDetailTask(null)}
+                onUpdated={refreshAll}
+                onNotify={showNotif}
+            />
 
             <ConfirmDialog
                 isOpen={!!deleteTarget}
@@ -585,23 +579,26 @@ function HistoriView() {
 function KanbanView() {
     const { user } = useAuthStore()
     const [searchQuery, setSearchQuery] = useState('')
-    const [viewMode, setViewMode] = useState<'all' | 'mine'>('all')
+    const [viewMode, switchViewMode] = useUrlTab<KanbanTab>(VALID_KANBAN_TABS, 'all')
     const [page, setPage] = useState(1)
     const scope = (viewMode === 'mine' && user?.id ? `&assigned_to=${user.id}` : '')
         + (searchQuery ? `&search=${encodeURIComponent(searchQuery)}` : '')
     const endpoint = `/tasks?page=${page}&limit=100${scope}`
     const { data, fetchData } = useApi<ApiListResponse<TaskApi>>(endpoint, { immediate: false })
-    // Kartu "Selesai" menghitung total tugas selesai di server (limit=1) agar akurat walau terpaginasi.
     const { data: doneData } = useApi<ApiListResponse<TaskApi>>(`/tasks?status=done&limit=1${scope}`, { immediate: true })
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
     const [isEvidenceModalOpen, setIsEvidenceModalOpen] = useState(false)
-    const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
     const [selectedTask, setSelectedTask] = useState<TaskApi | null>(null)
+    const [detailTask, setDetailTask] = useState<TaskApi | null>(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [evidenceUrl, setEvidenceUrl] = useState('')
-    const [evidenceTab, setEvidenceTab] = useState<'link' | 'file'>('link')
-    const [evidenceFile, setEvidenceFile] = useState<File | null>(null)
-    const [isUploading, setIsUploading] = useState(false)
+    const [evidenceFileId, setEvidenceFileId] = useState('')
+    const [evidenceMimeType, setEvidenceMimeType] = useState('')
+    const [evidenceFileName, setEvidenceFileName] = useState('')
+    const [evidenceNote, setEvidenceNote] = useState('')
+    const [evidenceType, setEvidenceType] = useState<EvidenceType>('desain')
+    const [showInPortfolio, setShowInPortfolio] = useState(true)
+    const [isDrivePickerOpen, setIsDrivePickerOpen] = useState(false)
 
     useEffect(() => { if (user) fetchData() }, [user, fetchData])
 
@@ -617,89 +614,98 @@ function KanbanView() {
             await apiFetch(`/tasks/${taskId}/status`, { method: 'PATCH', body: JSON.stringify({ status: newStatus }) })
             showNotification('Status diperbarui')
             fetchData()
-            setIsDetailModalOpen(false)
         } catch (err: unknown) { showNotification(getApiErrorMessage(err, 'Gagal'), 'error') }
+    }
+
+    const openEvidenceModal = (task: TaskApi) => {
+        setSelectedTask(task)
+        setEvidenceUrl('')
+        setEvidenceFileId('')
+        setEvidenceMimeType('')
+        setEvidenceFileName('')
+        setEvidenceNote('')
+        setEvidenceType((task.evidence_type as EvidenceType) || 'desain')
+        setShowInPortfolio(task.show_in_portfolio !== false)
+        setIsEvidenceModalOpen(true)
+    }
+
+    const handlePickDriveFile = (file: DriveFileApi) => {
+        setEvidenceUrl(file.webViewLink)
+        setEvidenceFileId(file.id)
+        setEvidenceMimeType(file.mimeType)
+        setEvidenceFileName(file.name)
+        if (file.mimeType.startsWith('image/')) setEvidenceType('foto')
+        else if (file.mimeType.startsWith('video/')) setEvidenceType('video')
+        else if (file.mimeType === 'application/pdf' || file.mimeType.includes('document')) setEvidenceType('dokumen')
     }
 
     const handleSubmitEvidence = async (e: React.FormEvent) => {
         e.preventDefault()
         if (!selectedTask) return
+        const finalUrl = evidenceUrl.trim()
+        if (!finalUrl) {
+            showNotification('Pilih file dari Google Drive atau tempel link Google Drive', 'error')
+            return
+        }
         setIsSubmitting(true)
         try {
-            let finalUrl = evidenceUrl
-            if (evidenceTab === 'file' && evidenceFile) {
-                setIsUploading(true)
-                const formData = new FormData()
-                formData.append('file', evidenceFile)
-                const res = await apiFetch<UploadApiResponse>('/upload/evidence', {
-                    method: 'POST',
-                    body: formData,
-                })
-                finalUrl = res.url || res.data?.url || ''
-                setIsUploading(false)
-            }
-            if (!finalUrl) {
-                showNotification('Lampirkan file atau link bukti', 'error')
-                return
-            }
-            await apiFetch(`/tasks/${selectedTask.id}/evidence`, { method: 'PUT', body: JSON.stringify({ evidence_url: finalUrl }) })
-            showNotification('Bukti kerja berhasil dikirim')
+            await apiFetch(`/tasks/${selectedTask.id}/evidence`, {
+                method: 'PUT',
+                body: JSON.stringify({
+                    evidence_url: finalUrl,
+                    evidence_file_id: evidenceFileId || undefined,
+                    evidence_mime_type: evidenceMimeType || undefined,
+                    evidence_name: evidenceFileName || undefined,
+                    evidence_note: evidenceNote.trim() || undefined,
+                    evidence_type: evidenceType,
+                    show_in_portfolio: showInPortfolio,
+                }),
+            })
+            showNotification('Hasil pekerjaan berhasil dikirim untuk review')
             setIsEvidenceModalOpen(false)
             setEvidenceUrl('')
-            setEvidenceFile(null)
-            setEvidenceTab('link')
+            setEvidenceFileId('')
+            setEvidenceMimeType('')
+            setEvidenceFileName('')
+            setEvidenceNote('')
             fetchData()
         } catch (err: unknown) { showNotification(getApiErrorMessage(err, 'Gagal'), 'error') }
-        finally { setIsSubmitting(false); setIsUploading(false) }
+        finally { setIsSubmitting(false) }
     }
 
-    const handleEvidenceFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0]
-        if (file) setEvidenceFile(file)
-    }
-
-    const getPriorityColor = (p: string) => ({
-        urgent: 'text-rose-700 bg-rose-50 border-rose-200',
-        high: 'text-orange-700 bg-orange-50 border-orange-200',
-        low: 'text-slate-600 bg-slate-50 border-slate-200',
-    }[p] || 'text-brand-700 bg-brand-50 border-brand-200')
+    const previewEmbed = getGoogleDriveEmbedUrl(evidenceUrl)
+    const previewIsDrive = isGoogleDriveUrl(evidenceUrl)
+    const previewIsImg = isDirectImageUrl(evidenceUrl)
 
     const TaskCard = ({ task }: { task: TaskApi }) => {
         const isAssignedToMe = task.assigned_to === user?.id
         const hoursLeft = task.deadline ? differenceInHours(new Date(task.deadline), new Date()) : 999
-        const isUrgent = hoursLeft >= 0 && hoursLeft < 24
+        const isUrgent = hoursLeft >= 0 && hoursLeft < 24 && task.status !== 'done'
         const isOverdue = task.deadline && isPast(new Date(task.deadline)) && task.status !== 'done'
         const isScheduledFuture = Boolean(task.scheduled_at && isFuture(new Date(task.scheduled_at)))
-        const isInteractive = task.status !== 'review'
 
-        const openDetail = () => {
-            if (!isInteractive) return
-            setSelectedTask(task)
-            setIsDetailModalOpen(true)
-        }
+        const openDetail = () => setDetailTask(task)
 
         return (
             <div
-                role={isInteractive ? 'button' : undefined}
-                tabIndex={isInteractive ? 0 : undefined}
+                role="button"
+                tabIndex={0}
                 onClick={openDetail}
                 onKeyDown={(e) => {
-                    if (isInteractive && (e.key === 'Enter' || e.key === ' ')) {
+                    if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()
                         openDetail()
                     }
                 }}
-                className={`group bg-white rounded-2xl p-4 pt-8 sm:p-4 sm:pt-4 border shadow-sm hover:shadow-md transition-all relative overflow-hidden flex flex-col min-h-[140px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${!isInteractive ? 'cursor-default' : 'cursor-pointer'} ${isUrgent ? 'border-rose-300 bg-rose-50/30' : isOverdue ? 'border-slate-300 bg-slate-100 opacity-80' : 'border-slate-200 hover:border-brand-300'}`}
+                className={`group bg-white rounded-2xl p-4 pt-8 sm:p-4 sm:pt-4 border shadow-sm hover:shadow-md transition-all relative overflow-hidden flex flex-col min-h-[135px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 cursor-pointer ${isUrgent ? 'border-rose-300 bg-rose-50/30' : isOverdue ? 'border-slate-300 bg-slate-100 opacity-85' : 'border-slate-200 hover:border-brand-300'}`}
             >
                 {isUrgent && <div className="absolute top-0 right-0 px-2 py-0.5 bg-rose-600 text-xs sm:text-[8px] font-black text-white rounded-bl-lg uppercase">Segera</div>}
                 {isOverdue && <div className="absolute top-0 right-0 px-2 py-0.5 bg-slate-800 text-xs sm:text-[8px] font-black text-white rounded-bl-lg uppercase">Terlambat</div>}
-                <div className="flex justify-between items-start mb-3">
+                <div className="flex justify-between items-start mb-2.5 gap-2">
                     <Badge variant="outline" className="text-xs sm:text-[10px] bg-slate-50 text-slate-600 border-slate-200">
                         {task.divisi?.nama || 'General'}
                     </Badge>
-                    <span className={`px-1.5 py-0.5 rounded-full border text-xs sm:text-[8px] font-black uppercase tracking-widest ${getPriorityColor(task.priority)}`}>
-                        {task.priority}
-                    </span>
+                    <span className="text-[11px] font-bold text-brand-700">+{task.poin} XP</span>
                 </div>
                 <h4 className="font-bold text-slate-800 leading-tight mb-2 line-clamp-2">{task.judul}</h4>
                 {isScheduledFuture && task.scheduled_at && (
@@ -720,14 +726,14 @@ function KanbanView() {
                         </Button>
                     )}
                     {task.status === 'in_progress' && isAssignedToMe && (
-                        <Button size="sm" variant="outline" onClick={e => { e.stopPropagation(); setSelectedTask(task); setIsEvidenceModalOpen(true) }}
+                        <Button size="sm" variant="outline" onClick={e => { e.stopPropagation(); openEvidenceModal(task) }}
                             className="h-11 px-4 sm:h-7 sm:px-2 text-xs sm:text-[10px] gap-1 rounded-lg text-brand-600 border-brand-200 hover:bg-brand-50">
-                            <CheckCircle2 size={12} aria-hidden="true" /> Selesai
+                            <CheckCircle2 size={12} aria-hidden="true" /> Serahkan
                         </Button>
                     )}
                     {task.status === 'review' && (
                         <div className="flex items-center gap-1 text-xs sm:text-[9px] font-black text-amber-600 uppercase">
-                            <Clock size={11} aria-hidden="true" /> Review
+                            <MessageSquare size={11} aria-hidden="true" /> Diskusi / Review
                         </div>
                     )}
                 </div>
@@ -740,6 +746,11 @@ function KanbanView() {
         { key: 'in_progress', label: 'Dikerjakan', color: 'text-brand-600', dot: 'bg-brand-500', bg: 'bg-brand-50/20 border-brand-100' },
         { key: 'review', label: 'Review', color: 'text-amber-600', dot: 'bg-amber-500', bg: 'bg-amber-50/20 border-amber-100' },
         { key: 'done', label: 'Selesai', color: 'text-emerald-600', dot: 'bg-emerald-500', bg: 'bg-emerald-50/20 border-emerald-100' },
+    ]
+
+    const kanbanTabs: TabItem<KanbanTab>[] = [
+        { id: 'all', label: 'Semua Tugas' },
+        { id: 'mine', label: 'Tugas Saya' },
     ]
 
     return (
@@ -755,7 +766,7 @@ function KanbanView() {
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                     <div className="space-y-1.5">
                         <h1 className="text-3xl sm:text-4xl font-black tracking-tight">Papan Tugas</h1>
-                        <p className="text-slate-400">Ambil tugas divisi dan kirim bukti penyelesaian.</p>
+                        <p className="text-slate-400">Ambil tugas divisi dan serahkan karya via Google Drive agar tampil di portofolio Anda.</p>
                     </div>
                     <div className="flex items-center gap-3 bg-white/5 border border-white/10 p-2 rounded-xl w-fit">
                         <div className="px-4 py-2 text-center">
@@ -771,20 +782,15 @@ function KanbanView() {
                 </div>
             </div>
 
-            <div className="flex flex-col md:flex-row items-center gap-4 bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
-                <div className="flex p-1 bg-slate-100 rounded-xl w-fit">
-                    {(['all', 'mine'] as const).map(m => (
-                        <button
-                            key={m}
-                            type="button"
-                            onClick={() => { setViewMode(m); setPage(1) }}
-                            className={`min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg font-bold text-xs transition-all ${viewMode === m ? 'bg-white text-brand-600 shadow-sm' : 'text-slate-500'}`}
-                        >
-                            {m === 'all' ? 'Semua' : 'Tugas Saya'}
-                        </button>
-                    ))}
-                </div>
-                <div className="relative flex-1 w-full">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
+                <TabNav
+                    tabs={kanbanTabs}
+                    activeTab={viewMode}
+                    variant="pills"
+                    ariaLabel="Filter papan tugas"
+                    onChange={(next) => { switchViewMode(next); setPage(1) }}
+                />
+                <div className="relative flex-1 max-w-md w-full">
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} aria-hidden="true" />
                     <input
                         type="text"
@@ -817,70 +823,116 @@ function KanbanView() {
 
             <Pager pagination={data?.pagination} onPage={setPage} />
 
-            <Modal isOpen={isEvidenceModalOpen} onClose={() => setIsEvidenceModalOpen(false)} title="Kirim Bukti Pekerjaan" size="md">
+            <Modal isOpen={isEvidenceModalOpen} onClose={() => setIsEvidenceModalOpen(false)} title="Serahkan Hasil Tugas" size="lg">
                 <form onSubmit={handleSubmitEvidence} className="space-y-4">
-                    <div className="p-4 rounded-xl bg-brand-50 border border-brand-100 text-brand-800 text-sm flex gap-3">
-                        <AlertCircle size={18} className="shrink-0" aria-hidden="true" />
-                        Lampirkan bukti hasil pekerjaan (file atau link).
-                    </div>
-                    <div className="flex rounded-xl bg-slate-100 p-1">
-                        <button type="button" onClick={() => setEvidenceTab('link')} className={`flex-1 min-h-[44px] sm:min-h-0 py-2 text-sm font-bold rounded-lg transition-all ${evidenceTab === 'link' ? 'bg-white shadow text-slate-900' : 'text-slate-500 hover:text-slate-700'}`}>Link Eksternal</button>
-                        <button type="button" onClick={() => setEvidenceTab('file')} className={`flex-1 min-h-[44px] sm:min-h-0 py-2 text-sm font-bold rounded-lg transition-all ${evidenceTab === 'file' ? 'bg-white shadow text-slate-900' : 'text-slate-500 hover:text-slate-700'}`}>Upload File</button>
-                    </div>
-                    {evidenceTab === 'link' ? (
-                        <Input label="Link Bukti Kerja" placeholder="https://..." value={evidenceUrl} onChange={e => setEvidenceUrl(e.target.value)} />
-                    ) : (
-                        <div className="space-y-2">
-                            <label htmlFor="evidence-file-input" className="text-sm font-bold text-slate-700 block">File Bukti</label>
-                            <input id="evidence-file-input" type="file" className="w-full p-3 rounded-xl border border-slate-200 bg-slate-50 text-[16px] sm:text-sm" onChange={handleEvidenceFileChange} accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.zip" />
-                            {evidenceFile && <p className="text-xs text-slate-500">{evidenceFile.name} ({(evidenceFile.size / 1024 / 1024).toFixed(1)} MB)</p>}
+                    <div className="p-3.5 rounded-xl bg-brand-50 border border-brand-100 text-brand-800 text-xs sm:text-sm space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="font-bold flex items-center gap-2">
+                                <AlertCircle size={16} aria-hidden="true" /> Simpan karya di Google Drive Anda (0 byte di server)
+                            </p>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setIsDrivePickerOpen(true)}
+                                className="bg-white rounded-xl gap-1.5 text-xs"
+                            >
+                                <FolderOpen size={14} aria-hidden="true" /> Pilih dari Google Drive
+                            </Button>
                         </div>
-                    )}
-                    <div className="flex justify-end gap-3">
-                        <Button variant="outline" type="button" onClick={() => setIsEvidenceModalOpen(false)} disabled={isSubmitting || isUploading}>Batal</Button>
-                        <Button type="submit" isLoading={isSubmitting || isUploading} disabled={isSubmitting || isUploading}>Kirim Review</Button>
+                        <p className="text-xs">
+                            Pilih langsung dari Google Drive Anda atau tempel link file Drive. Hanya file yang dipilih untuk tugas ini yang otomatis dibuka izin bacanya.
+                        </p>
+                    </div>
+
+                    <div className="space-y-3">
+                        <Input
+                            label="Link File Google Drive / Karya"
+                            placeholder="https://drive.google.com/file/d/..."
+                            value={evidenceUrl}
+                            onChange={e => setEvidenceUrl(e.target.value)}
+                        />
+                        {evidenceFileName && (
+                            <p className="text-xs font-semibold text-emerald-700">File terpilih: {evidenceFileName}</p>
+                        )}
+                        {previewEmbed ? (
+                            <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-video">
+                                <iframe
+                                    src={previewEmbed}
+                                    title="Pratinjau Google Drive"
+                                    className="w-full h-full border-0"
+                                    allow="autoplay"
+                                />
+                            </div>
+                        ) : previewIsImg ? (
+                            <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 max-h-56 flex items-center justify-center">
+                                <img src={evidenceUrl} alt="Pratinjau karya" className="max-h-56 w-auto object-contain" />
+                            </div>
+                        ) : evidenceUrl.trim() && !previewIsDrive ? (
+                            <p className="text-xs text-slate-500">Tautan eksternal akan disertakan saat review.</p>
+                        ) : null}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <Select
+                            label="Tipe Karya"
+                            value={evidenceType}
+                            onChange={(e) => setEvidenceType(e.target.value as EvidenceType)}
+                            options={[
+                                { value: 'desain', label: 'Desain Grafis / Poster' },
+                                { value: 'foto', label: 'Foto / Dokumentasi' },
+                                { value: 'video', label: 'Video / Reels / YouTube' },
+                                { value: 'dokumen', label: 'Dokumen / Artikel' },
+                                { value: 'lainnya', label: 'Lainnya' },
+                            ]}
+                        />
+                        <label className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 cursor-pointer self-end min-h-[44px]">
+                            <input
+                                type="checkbox"
+                                checked={showInPortfolio}
+                                onChange={(e) => setShowInPortfolio(e.target.checked)}
+                                className="h-4 w-4 accent-brand-600"
+                            />
+                            <span className="text-xs font-semibold text-slate-700">Tampilkan di Portofolio Publik</span>
+                        </label>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <label htmlFor="evidence-note-input" className="text-sm font-medium text-slate-700 block">
+                            Catatan Penyerahan (Opsional)
+                        </label>
+                        <textarea
+                            id="evidence-note-input"
+                            rows={2}
+                            placeholder="Contoh: Poster final versi A4 sudah siap direview."
+                            value={evidenceNote}
+                            onChange={(e) => setEvidenceNote(e.target.value)}
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[16px] sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        />
+                    </div>
+
+                    <div className="flex justify-end gap-3 pt-2">
+                        <Button variant="outline" type="button" onClick={() => setIsEvidenceModalOpen(false)} disabled={isSubmitting}>Batal</Button>
+                        <Button type="submit" isLoading={isSubmitting} disabled={isSubmitting}>Kirim untuk Review</Button>
                     </div>
                 </form>
             </Modal>
 
-            <Modal isOpen={isDetailModalOpen} onClose={() => setIsDetailModalOpen(false)} title="Detail Tugas" size="lg">
-                {selectedTask && (
-                    <div className="space-y-6">
-                        <div>
-                            <h3 className="text-xl font-black text-slate-900">{selectedTask.judul}</h3>
-                            <div className="flex flex-wrap gap-2 mt-2">
-                                <Badge variant="outline">{selectedTask.divisi?.nama || 'General'}</Badge>
-                                <Badge className={`text-xs sm:text-[10px] ${STATUS_STYLE[selectedTask.status]}`}>{STATUS_LABEL[selectedTask.status] || selectedTask.status.replace('_', ' ')}</Badge>
-                                {selectedTask.scheduled_at && (
-                                    <Badge className="bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs sm:text-[10px]">
-                                        Mulai: {format(new Date(selectedTask.scheduled_at), 'dd MMM yyyy', { locale: id })}
-                                    </Badge>
-                                )}
-                            </div>
-                        </div>
-                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 text-sm text-slate-700">
-                            {selectedTask.deskripsi || <span className="italic text-slate-400">Tidak ada deskripsi.</span>}
-                        </div>
-                        {selectedTask.evidence_url && (
-                            <a href={selectedTask.evidence_url} target="_blank" rel="noreferrer"
-                                className="flex items-center gap-2 p-3 rounded-xl bg-brand-50 border border-brand-100 text-brand-700 text-sm font-bold hover:bg-brand-100 transition-all">
-                                <ExternalLink size={16} aria-hidden="true" /> Lihat Bukti Pekerjaan
-                            </a>
-                        )}
-                        <div className="flex flex-col gap-2">
-                            {selectedTask.status === 'review' && (
-                                <>
-                                    <Button className="w-full bg-brand-600 text-white" onClick={() => handleStatusUpdate(selectedTask.id, 'done')}>Setujui</Button>
-                                    <Button variant="outline" className="w-full border-rose-200 text-rose-600" onClick={() => handleStatusUpdate(selectedTask.id, 'in_progress')}>Minta Revisi</Button>
-                                </>
-                            )}
-                            {selectedTask.status === 'done' && (
-                                <p className="text-xs text-brand-700 font-bold bg-brand-50 p-3 rounded-xl text-center">Tugas telah diselesaikan</p>
-                            )}
-                        </div>
-                    </div>
-                )}
-            </Modal>
+            <DriveFilePickerModal
+                isOpen={isDrivePickerOpen}
+                onClose={() => setIsDrivePickerOpen(false)}
+                onSelect={handlePickDriveFile}
+            />
+
+            <TaskDetailModal
+                task={detailTask}
+                isOpen={!!detailTask}
+                canReview={false}
+                currentUserId={user?.id}
+                onClose={() => setDetailTask(null)}
+                onUpdated={fetchData}
+                onNotify={showNotification}
+            />
         </div>
     )
 }

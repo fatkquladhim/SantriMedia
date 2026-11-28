@@ -39,7 +39,10 @@ export function getUserPermissionNames(user: Pick<UserApi, 'dynamic_permissions'
 export type TaskApi = TableRow<'tasks'> & {
     divisi?: DivisionSummary | null
     assigned_user?: Pick<TableRow<'profiles'>, 'id' | 'full_name'> | null
+    creator?: Pick<TableRow<'profiles'>, 'id' | 'full_name'> | null
 }
+
+export type TaskCommentApi = TableRow<'task_comments'>
 
 export type IzinApi = TableRow<'izin_malam'> & {
     user?: Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'nomor_induk'> & { nama?: string | null } | null
@@ -72,4 +75,54 @@ export interface UploadApiResponse {
 
 export interface ApiErrorResponse {
     message: string
+}
+
+export interface DriveFileApi {
+    id: string
+    name: string
+    mimeType: string
+    size: number | null
+    modifiedTime: string | null
+    webViewLink: string
+    thumbnailLink: string | null
+    iconLink: string | null
+}
+
+export interface DriveStatusApi {
+    configured: boolean
+    connected: boolean
+    google_email: string | null
+    connected_at: string | null
+}
+
+export interface PublicPortfolioItemApi {
+    id: string
+    judul: string
+    deskripsi: string | null
+    poin: number
+    evidence_url: string | null
+    evidence_file_id: string | null
+    evidence_mime_type: string | null
+    evidence_note: string | null
+    evidence_type: string | null
+    completed_at: string | null
+    updated_at: string
+    divisi: DivisionSummary | null
+}
+
+export interface PublicPortfolioApi {
+    profile: {
+        id: string
+        full_name: string
+        nomor_induk: string | null
+        avatar_url: string | null
+        bio: string | null
+        total_poin: number
+        divisi: DivisionSummary | null
+    }
+    stats: {
+        total_poin: number
+        total_karya: number
+    }
+    items: PublicPortfolioItemApi[]
 }

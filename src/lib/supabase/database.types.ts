@@ -732,8 +732,69 @@ export type Database = {
           },
         ]
       }
+      task_comments: {
+        Row: {
+          attachment_archived: boolean
+          attachment_file_id: string | null
+          attachment_name: string | null
+          attachment_url: string | null
+          attachment_version: number | null
+          author_id: string | null
+          author_name: string
+          body: string
+          comment_type: string
+          created_at: string
+          id: string
+          task_id: string
+        }
+        Insert: {
+          attachment_archived?: boolean
+          attachment_file_id?: string | null
+          attachment_name?: string | null
+          attachment_url?: string | null
+          attachment_version?: number | null
+          author_id?: string | null
+          author_name: string
+          body: string
+          comment_type?: string
+          created_at?: string
+          id?: string
+          task_id: string
+        }
+        Update: {
+          attachment_archived?: boolean
+          attachment_file_id?: string | null
+          attachment_name?: string | null
+          attachment_url?: string | null
+          attachment_version?: number | null
+          author_id?: string | null
+          author_name?: string
+          body?: string
+          comment_type?: string
+          created_at?: string
+          id?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_comments_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tasks: {
         Row: {
+          assigned_name: string | null
           assigned_to: string | null
           completed_at: string | null
           created_at: string
@@ -741,16 +802,23 @@ export type Database = {
           deadline: string | null
           deskripsi: string | null
           divisi_id: string | null
+          evidence_file_id: string | null
+          evidence_mime_type: string | null
+          evidence_note: string | null
+          evidence_type: string | null
           evidence_url: string | null
+          evidence_version: number
           id: string
           judul: string
           poin: number
           priority: Database["public"]["Enums"]["task_priority"]
           scheduled_at: string | null
+          show_in_portfolio: boolean
           status: Database["public"]["Enums"]["task_status"]
           updated_at: string
         }
         Insert: {
+          assigned_name?: string | null
           assigned_to?: string | null
           completed_at?: string | null
           created_at?: string
@@ -758,16 +826,23 @@ export type Database = {
           deadline?: string | null
           deskripsi?: string | null
           divisi_id?: string | null
+          evidence_file_id?: string | null
+          evidence_mime_type?: string | null
+          evidence_note?: string | null
+          evidence_type?: string | null
           evidence_url?: string | null
+          evidence_version?: number
           id?: string
           judul: string
           poin?: number
           priority?: Database["public"]["Enums"]["task_priority"]
           scheduled_at?: string | null
+          show_in_portfolio?: boolean
           status?: Database["public"]["Enums"]["task_status"]
           updated_at?: string
         }
         Update: {
+          assigned_name?: string | null
           assigned_to?: string | null
           completed_at?: string | null
           created_at?: string
@@ -775,12 +850,18 @@ export type Database = {
           deadline?: string | null
           deskripsi?: string | null
           divisi_id?: string | null
+          evidence_file_id?: string | null
+          evidence_mime_type?: string | null
+          evidence_note?: string | null
+          evidence_type?: string | null
           evidence_url?: string | null
+          evidence_version?: number
           id?: string
           judul?: string
           poin?: number
           priority?: Database["public"]["Enums"]["task_priority"]
           scheduled_at?: string | null
+          show_in_portfolio?: boolean
           status?: Database["public"]["Enums"]["task_status"]
           updated_at?: string
         }

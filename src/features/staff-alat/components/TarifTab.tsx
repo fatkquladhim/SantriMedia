@@ -253,13 +253,13 @@ export default function TarifTab() {
     }
 
     return (
-        <div className="space-y-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-5 sm:space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
                 <div>
-                    <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase flex items-center gap-2.5">
-                        <Tag size={24} className="text-amber-500" /> Tarif Harga Sewa Alat
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                        <Tag size={18} className="text-amber-500 shrink-0" aria-hidden="true" /> Tarif Harga Sewa Alat
                     </h2>
-                    <p className="text-slate-500 font-medium text-sm mt-0.5">Kelola daftar tarif sewa alat untuk kategori Umum dan Paket Santri.</p>
+                    <p className="text-slate-500 text-xs sm:text-sm mt-0.5">Daftar tarif sewa alat kategori Umum dan Paket Santri.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <Button variant="outline" onClick={async () => {
@@ -302,22 +302,22 @@ export default function TarifTab() {
                 </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <Card className="p-5 rounded-2xl border-amber-200">
-                    <p className="text-xs sm:text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Master Tarif</p>
-                    <p className="text-2xl font-black text-amber-500">{hargaSewaList.length} Barang</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+                <Card className="col-span-2 sm:col-span-1 p-4 sm:p-5 rounded-2xl border-amber-200">
+                    <p className="text-xs font-semibold text-slate-500">Total Master Tarif</p>
+                    <p className="text-lg sm:text-2xl font-bold text-amber-600 mt-1">{hargaSewaList.length} Barang</p>
                 </Card>
-                <Card className="p-5 rounded-2xl border-brand-200">
-                    <p className="text-xs sm:text-[10px] font-black text-slate-400 uppercase tracking-widest">Kategori Umum</p>
-                    <p className="text-2xl font-black text-brand-600">{hargaSewaList.filter((h) => h.kategori === 'Umum').length} Item</p>
+                <Card className="p-4 sm:p-5 rounded-2xl border-brand-200">
+                    <p className="text-xs font-semibold text-slate-500">Kategori Umum</p>
+                    <p className="text-lg sm:text-2xl font-bold text-brand-600 mt-1">{hargaSewaList.filter((h) => h.kategori === 'Umum').length} Item</p>
                 </Card>
-                <Card className="p-5 rounded-2xl border-purple-200">
-                    <p className="text-xs sm:text-[10px] font-black text-slate-400 uppercase tracking-widest">Paket Khusus Santri</p>
-                    <p className="text-2xl font-black text-purple-600">{hargaSewaList.filter((h) => h.kategori === 'Paket Santri').length} Item</p>
+                <Card className="p-4 sm:p-5 rounded-2xl border-purple-200">
+                    <p className="text-xs font-semibold text-slate-500">Paket Santri</p>
+                    <p className="text-lg sm:text-2xl font-bold text-purple-600 mt-1">{hargaSewaList.filter((h) => h.kategori === 'Paket Santri').length} Item</p>
                 </Card>
             </div>
 
-            <Card className="p-5 rounded-2xl">
+            <Card className="p-4 sm:p-5 rounded-2xl">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-100">
                     <div className="relative flex-1">
                         <Search size={16} className="absolute left-3.5 top-3.5 sm:top-3 text-slate-400" aria-hidden="true" />

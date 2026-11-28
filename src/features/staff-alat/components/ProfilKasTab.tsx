@@ -178,18 +178,18 @@ export default function ProfilKasTab() {
     }
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-5 sm:space-y-6">
             {/* Header */}
             <div>
-                <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Profil & Kas Uang Alat</h2>
-                <p className="text-slate-500 font-medium text-sm mt-0.5">
-                    Kelola profil pengurus dan kas keuangan. Saldo dihitung dari ledger mutasi, bukan angka yang ditulis manual.
+                <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Profil &amp; Kas Uang Alat</h2>
+                <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
+                    Kelola profil pengurus dan kas keuangan. Saldo dihitung otomatis dari ledger mutasi.
                 </p>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
                 {/* Staff Profile Card */}
-                <Card className="p-6 rounded-2xl lg:col-span-1 relative overflow-hidden">
+                <Card className="p-4 sm:p-6 rounded-2xl lg:col-span-1 relative overflow-hidden">
                     <div className="absolute top-0 right-0 bg-brand-50 text-brand-600 p-2 text-xs sm:text-[10px] font-black uppercase tracking-wider rounded-bl-xl border-l border-b border-brand-100">
                         Staff Aktif
                     </div>
@@ -257,17 +257,17 @@ export default function ProfilKasTab() {
                 </Card>
 
                 {/* Right Side */}
-                <div className="lg:col-span-2 space-y-6">
+                <div className="lg:col-span-2 space-y-5 sm:space-y-6">
                     {/* Kas Card */}
-                    <Card className="p-6 rounded-2xl">
-                        <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
+                    <Card className="p-4 sm:p-6 rounded-2xl">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 mb-5">
                             <div>
-                                <h3 className="font-black text-slate-900 text-base flex items-center gap-2">
-                                    <ShieldCheck size={20} className="text-emerald-500" /> Ledger Kas Uang Alat
+                                <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                                    <ShieldCheck size={18} className="text-emerald-500 shrink-0" aria-hidden="true" /> Ledger Kas Uang Alat
                                 </h3>
                                 <p className="text-xs text-slate-500">Setiap mutasi tercatat dengan keterangan. Saldo = jumlah semua baris ledger.</p>
                             </div>
-                            <span className="px-2.5 py-1 rounded-full text-xs sm:text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-700 border border-emerald-200">
+                            <span className="px-2.5 py-1 rounded-full text-xs sm:text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700 border border-emerald-200 w-fit shrink-0">
                                 Append-only
                             </span>
                         </div>

@@ -19,7 +19,7 @@ export function Select({ label, options, error, placeholder, className = '', id,
     return (
         <div className="space-y-1.5 w-full">
             {label && (
-                <label htmlFor={selectId} className="text-sm font-medium text-slate-700 block">
+                <label htmlFor={selectId} className="text-sm font-medium text-slate-700 dark:text-slate-200 block">
                     {label}
                     {props.required && <span className="text-rose-500 ml-1">*</span>}
                 </label>
@@ -28,12 +28,12 @@ export function Select({ label, options, error, placeholder, className = '', id,
                 id={selectId}
                 aria-label={!label ? (placeholder || 'Pilih opsi') : undefined}
                 className={`
-          flex h-11 sm:h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-[16px] sm:text-sm 
-          ring-offset-white file:border-0 file:bg-transparent file:text-sm file:font-medium 
+          flex h-11 sm:h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-[16px] sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100
+          ring-offset-white dark:ring-offset-slate-950 file:border-0 file:bg-transparent file:text-sm file:font-medium 
           placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 
           focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed 
           disabled:opacity-50 transition-all duration-200
-          ${error ? 'border-rose-500 focus-visible:ring-rose-500' : 'hover:border-slate-300'}
+          ${error ? 'border-rose-500 focus-visible:ring-rose-500' : 'hover:border-slate-300 dark:hover:border-slate-600'}
           ${className}
         `}
                 {...props}

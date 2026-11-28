@@ -42,7 +42,6 @@ const STATUS_LABEL: Record<string, string> = {
 interface TaskForm {
     judul: string
     deskripsi: string
-    priority: string
     poin: number
     assigned_to: string
     deadline: string
@@ -102,7 +101,6 @@ function AddTaskModal({
         const defaults: TaskForm = {
             judul: '',
             deskripsi: '',
-            priority: 'medium',
             poin: 10,
             assigned_to: '',
             deadline: '',
@@ -179,9 +177,7 @@ function AddTaskModal({
                     disabled={!isAdmin}
                     required
                 />
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <Select label="Prioritas" value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value })}
-                        options={[{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }, { value: 'urgent', label: 'Urgent' }]} />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Input label="Poin" type="number" min={1} value={form.poin} onChange={e => setForm({ ...form, poin: Number(e.target.value) })} />
                     <Input label="Deadline" type="datetime-local" value={form.deadline} onChange={e => setForm({ ...form, deadline: e.target.value })} />
                 </div>
@@ -442,24 +438,18 @@ export default function DashboardOverview() {
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Judul Tugas</TableHead>
-                                        <TableHead>Prioritas</TableHead>
                                         <TableHead>Deadline</TableHead>
                                         <TableHead className="text-right">Tugaskan ke</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {isAllTasksLoading ? (
-                                        <TableRow><TableCell colSpan={4} className="text-center py-8 text-slate-500">Memuat daftar tugas...</TableCell></TableRow>
+                                        <TableRow><TableCell colSpan={3} className="text-center py-8 text-slate-500">Memuat daftar tugas...</TableCell></TableRow>
                                     ) : unassignedTasks.length === 0 ? (
-                                        <TableRow><TableCell colSpan={4} className="text-center py-6 text-slate-500">Semua tugas sudah memiliki penanggung jawab.</TableCell></TableRow>
+                                        <TableRow><TableCell colSpan={3} className="text-center py-6 text-slate-500">Semua tugas sudah memiliki penanggung jawab.</TableCell></TableRow>
                                     ) : unassignedTasks.map(t => (
                                         <TableRow key={t.id}>
                                             <TableCell className="font-medium text-slate-800">{t.judul}</TableCell>
-                                            <TableCell>
-                                                <Badge className={`text-xs sm:text-[10px] ${t.priority === 'urgent' ? 'bg-rose-100 text-rose-700' : t.priority === 'high' ? 'bg-orange-100 text-orange-700' : 'bg-slate-100 text-slate-600'}`}>
-                                                    {t.priority}
-                                                </Badge>
-                                            </TableCell>
                                             <TableCell className="text-xs text-slate-500">
                                                 {t.deadline ? format(new Date(t.deadline), 'dd MMM yyyy', { locale: localeId }) : '-'}
                                             </TableCell>

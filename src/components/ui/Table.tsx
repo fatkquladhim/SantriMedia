@@ -17,16 +17,16 @@ export function Table({ children, className = '' }: TableProps) {
 }
 
 export function TableHeader({ children, className = '' }: TableProps) {
-    return <thead className={`bg-slate-50/50 border-b border-slate-200 ${className}`}>{children}</thead>
+    return <thead className={`bg-slate-50/50 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-800 ${className}`}>{children}</thead>
 }
 
 export function TableBody({ children, className = '' }: TableProps) {
-    return <tbody className={`divide-y divide-slate-100 ${className}`}>{children}</tbody>
+    return <tbody className={`divide-y divide-slate-100 dark:divide-slate-800 ${className}`}>{children}</tbody>
 }
 
 export function TableRow({ children, className = '', ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
     return (
-        <tr className={`transition-colors hover:bg-slate-50/50 ${className}`} {...props}>
+        <tr className={`transition-colors hover:bg-slate-50/50 dark:hover:bg-slate-800/50 ${className}`} {...props}>
             {children}
         </tr>
     )
@@ -34,7 +34,7 @@ export function TableRow({ children, className = '', ...props }: React.HTMLAttri
 
 export function TableHead({ children, className = '', ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
     return (
-        <th className={`h-12 px-3 text-left align-middle font-semibold text-slate-600 sm:px-4 [&:has([role=checkbox])]:pr-0 ${className}`} {...props}>
+        <th className={`h-12 px-3 text-left align-middle font-semibold text-slate-600 dark:text-slate-400 sm:px-4 [&:has([role=checkbox])]:pr-0 ${className}`} {...props}>
             {children}
         </th>
     )

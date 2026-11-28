@@ -35,6 +35,9 @@ export async function updateSession(request: NextRequest) {
     const isAuthenticated = Boolean(claims?.sub)
 
     const { pathname } = request.nextUrl
+    if (pathname.startsWith('/portfolio')) {
+        return supabaseResponse
+    }
     const isAuthCallback = AUTH_CALLBACK_ROUTES.some((r) => pathname.startsWith(r))
     const isPendingPage = pathname === '/pending'
     const isPublicRoute = !isAuthCallback && (PUBLIC_ROUTES.some((r) => pathname.startsWith(r)) || isPendingPage)
