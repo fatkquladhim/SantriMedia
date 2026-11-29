@@ -3,19 +3,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import {
-    ArrowUpRight, Eye, FileText, Film, Image as ImageIcon,
-    Sparkles, Star, CheckCircle2, Layers
-} from 'lucide-react'
+import { Star, CheckCircle2, Layers } from 'lucide-react'
 import { BrandMark } from '@/components/brand/Logo'
 import { Badge } from '@/components/ui/Badge'
-import { Modal } from '@/components/ui/Modal'
-import {
-    getGoogleDriveEmbedUrl,
-    getGoogleDriveThumbnailUrl,
-    isDirectImageUrl,
-    isGoogleDriveUrl,
-} from '@/lib/googleDrive'
+import { PortfolioGrid, PortfolioDetailModal } from '@/components/portfolio/PortfolioGallery'
 import type { ApiDataResponse, PublicPortfolioApi, PublicPortfolioItemApi } from '@/types/api'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api/v1'
@@ -37,7 +28,6 @@ export default function PublicPortfolioPage() {
     const [isLoading, setIsLoading] = useState(true)
     const [selectedType, setSelectedType] = useState<string>('all')
     const [previewItem, setPreviewItem] = useState<PublicPortfolioItemApi | null>(null)
-    const [brokenThumbs, setBrokenThumbs] = useState<Record<string, boolean>>({})
 
     useEffect(() => {
         if (!identifier) return
@@ -72,9 +62,6 @@ export default function PublicPortfolioPage() {
         return list.filter((item) => item.evidence_type === selectedType)
     }, [portfolio, selectedType])
 
-    const previewEmbedUrl = getGoogleDriveEmbedUrl(previewItem?.evidence_url)
-    const previewDirectImg = isDirectImageUrl(previewItem?.evidence_url)
-
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900">
             <header className="bg-white border-b border-slate-200/80 sticky top-0 z-30">
@@ -93,9 +80,9 @@ export default function PublicPortfolioPage() {
                 {isLoading ? (
                     <div className="space-y-6">
                         <div className="h-44 rounded-3xl bg-white border border-slate-200 animate-pulse" />
-                        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-5">
                             {[1, 2, 3].map((i) => (
-                                <div key={i} className="h-64 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+                                <div key={i} className="h-48 sm:h-64 rounded-xl sm:rounded-2xl bg-white border border-slate-200 animate-pulse" />
                             ))}
                         </div>
                     </div>
@@ -162,7 +149,7 @@ export default function PublicPortfolioPage() {
                         <section className="space-y-5">
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                 <div className="flex items-center gap-2">
-                                    <Sparkles size={18} className="text-brand-600" aria-hidden="true" />
+                                    <Layers size={18} className="text-brand-600" aria-hidden="true" />
                                     <h2 className="text-lg sm:text-xl font-bold text-slate-900">Galeri Karya</h2>
                                 </div>
 
@@ -184,142 +171,20 @@ export default function PublicPortfolioPage() {
                                 </div>
                             </div>
 
-                            {filteredItems.length === 0 ? (
-                                <div className="py-16 text-center bg-white rounded-2xl border border-dashed border-slate-200">
-                                    <p className="text-sm font-semibold text-slate-500">Belum ada karya untuk kategori ini.</p>
-                                </div>
-                            ) : (
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                                    {filteredItems.map((item) => {
-                                        const driveThumb = getGoogleDriveThumbnailUrl(item.evidence_url, 800)
-                                        const directImg = isDirectImageUrl(item.evidence_url) ? item.evidence_url : null
-                                        const thumbSrc = !brokenThumbs[item.id] ? (driveThumb || directImg) : null
-                                        const isDrive = isGoogleDriveUrl(item.evidence_url)
-                                        const TypeIcon = item.evidence_type === 'video' ? Film : item.evidence_type === 'dokumen' ? FileText : ImageIcon
-
-                                        return (
-                                            <article
-                                                key={item.id}
-                                                className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col"
-                                            >
-                                                <div className="aspect-video w-full bg-slate-100 relative overflow-hidden flex items-center justify-center">
-                                                    {thumbSrc ? (
-                                                        // eslint-disable-next-line @next/next/no-img-element
-                                                        <img
-                                                            src={thumbSrc}
-                                                            alt={item.judul}
-                                                            onError={() => setBrokenThumbs((prev) => ({ ...prev, [item.id]: true }))}
-                                                            className="w-full h-full object-cover"
-                                                        />
-                                                    ) : (
-                                                        <div className="flex flex-col items-center gap-1.5 text-slate-400">
-                                                            <TypeIcon size={28} aria-hidden="true" />
-                                                            <span className="text-[11px] font-semibold uppercase tracking-wider">
-                                                                {item.evidence_type || (isDrive ? 'Google Drive' : 'Karya')}
-                                                            </span>
-                                                        </div>
-                                                    )}
-                                                    {item.divisi?.nama && (
-                                                        <Badge className="absolute top-2.5 left-2.5 bg-white/95 text-slate-700 border-slate-200 text-[11px]">
-                                                            {item.divisi.nama}
-                                                        </Badge>
-                                                    )}
-                                                </div>
-
-                                                <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                                                    <div>
-                                                        <h3 className="font-bold text-slate-900 line-clamp-2 text-sm sm:text-base">
-                                                            {item.judul}
-                                                        </h3>
-                                                        {item.evidence_note && (
-                                                            <p className="text-xs text-slate-500 line-clamp-2 mt-1">{item.evidence_note}</p>
-                                                        )}
-                                                    </div>
-
-                                                    <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2">
-                                                        <span className="text-xs text-slate-500">
-                                                            {new Date(item.completed_at || item.updated_at).toLocaleDateString('id-ID', {
-                                                                day: 'numeric',
-                                                                month: 'short',
-                                                                year: 'numeric',
-                                                            })}
-                                                        </span>
-                                                        {item.evidence_url && (
-                                                            <div className="flex items-center gap-2.5">
-                                                                {(getGoogleDriveEmbedUrl(item.evidence_url) || isDirectImageUrl(item.evidence_url)) && (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => setPreviewItem(item)}
-                                                                        className="text-xs font-bold text-slate-700 hover:text-brand-600 inline-flex items-center gap-1 cursor-pointer"
-                                                                    >
-                                                                        <Eye size={13} aria-hidden="true" /> Pratinjau
-                                                                    </button>
-                                                                )}
-                                                                <a
-                                                                    href={item.evidence_url}
-                                                                    target="_blank"
-                                                                    rel="noreferrer"
-                                                                    className="text-xs font-bold text-brand-600 inline-flex items-center gap-1 hover:underline"
-                                                                >
-                                                                    Buka <ArrowUpRight size={13} aria-hidden="true" />
-                                                                </a>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </article>
-                                        )
-                                    })}
-                                </div>
-                            )}
+                            <PortfolioGrid
+                                items={filteredItems}
+                                badgeMode="division"
+                                onSelectDetail={setPreviewItem}
+                            />
                         </section>
                     </>
                 )}
             </main>
 
-            <Modal
-                isOpen={!!previewItem}
+            <PortfolioDetailModal
+                item={previewItem}
                 onClose={() => setPreviewItem(null)}
-                title={previewItem?.judul || 'Pratinjau Karya'}
-                size="lg"
-            >
-                {previewItem && (
-                    <div className="space-y-4">
-                        {previewEmbedUrl ? (
-                            <div className="aspect-video w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
-                                <iframe
-                                    src={previewEmbedUrl}
-                                    title={previewItem.judul}
-                                    className="w-full h-full border-0"
-                                    allow="autoplay"
-                                />
-                            </div>
-                        ) : previewDirectImg && previewItem.evidence_url ? (
-                            <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 max-h-[60vh] flex items-center justify-center">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={previewItem.evidence_url} alt={previewItem.judul} className="max-h-[60vh] w-auto object-contain" />
-                            </div>
-                        ) : null}
-                        {previewItem.evidence_note && (
-                            <p className="text-sm text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                                {previewItem.evidence_note}
-                            </p>
-                        )}
-                        {previewItem.evidence_url && (
-                            <div className="flex justify-end">
-                                <a
-                                    href={previewItem.evidence_url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold hover:bg-brand-700"
-                                >
-                                    Buka di Google Drive <ArrowUpRight size={14} aria-hidden="true" />
-                                </a>
-                            </div>
-                        )}
-                    </div>
-                )}
-            </Modal>
+            />
         </div>
     )
 }
