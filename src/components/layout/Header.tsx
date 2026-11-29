@@ -9,6 +9,7 @@ import {
     User as UserIcon, Settings, LogOut
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
+import { BrandMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch } from '@/lib/api'
@@ -143,11 +144,12 @@ export function Header() {
             "sticky top-0 z-40 h-16 lg:h-20 flex items-center justify-between gap-3 px-4 lg:px-8 shrink-0 transition-all duration-300",
             "bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80"
         )}>
-            <div className="flex items-center min-w-0 lg:hidden">
+            <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 lg:hidden">
+                <BrandMark size={26} className="shrink-0" />
                 <span className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
                     {mobileTitle}
                 </span>
-            </div>
+            </Link>
 
             <div className="hidden lg:flex items-center gap-3">
                 <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">

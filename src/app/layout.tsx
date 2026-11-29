@@ -14,7 +14,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   applicationName: "Santri Media",
   title: {
-    default: "Santri Media - Portal Ekosistem & Literasi Digital",
+    default: "Santri Media",
     template: "%s · Santri Media",
   },
   description:
@@ -25,6 +25,11 @@ export const metadata: Metadata = {
     title: "Santri Media",
   },
   icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: "/icons/icon-192.png",
     apple: "/icons/apple-touch-icon.png",
   },
   formatDetection: {
