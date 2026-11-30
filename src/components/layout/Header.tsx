@@ -141,8 +141,9 @@ export function Header() {
 
     return (
         <header className={cn(
-            "sticky top-0 z-40 h-16 lg:h-20 flex items-center justify-between gap-3 px-4 lg:px-8 shrink-0 transition-all duration-300",
-            "bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80"
+            "sticky top-0 z-40 h-16 lg:h-20 flex items-center justify-between gap-3 px-4 lg:px-6 shrink-0 transition-all duration-300",
+            "bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80",
+            "lg:mt-4 lg:mr-4 lg:rounded-2xl lg:border lg:shadow-sm"
         )}>
             <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 lg:hidden">
                 <BrandMark size={26} className="shrink-0" />

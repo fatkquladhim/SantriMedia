@@ -8,7 +8,7 @@ import { useSidebarStore } from '@/stores/sidebarStore'
 import { sidebarMenuConfig } from '@/config/sidebarMenu'
 import { filterSidebarMenu } from '@/lib/filterSidebarMenu'
 import { BrandMark } from '@/components/brand/Logo'
-import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react'
 
 // Desktop only: di HP navigasi ditangani BottomNav + sheet Menu.
 export function Sidebar() {
@@ -35,27 +35,15 @@ export function Sidebar() {
             )}
         >
             <div className={cn(
-                'shrink-0 border-b border-slate-100 dark:border-slate-800/70 transition-all duration-300',
-                isOpen
-                    ? 'h-20 flex items-center justify-between gap-2 px-4'
-                    : 'flex flex-col items-center gap-2 py-3.5 px-2'
+                'h-20 flex items-center shrink-0 transition-all duration-300',
+                isOpen ? 'px-4' : 'justify-center px-2'
             )}>
-                <Link href="/dashboard" className={cn('flex min-h-[44px] items-center gap-3 min-w-0', isOpen ? 'flex-1' : 'justify-center')}>
-                    <BrandMark size={36} className="shrink-0" />
+                <Link href="/dashboard" className={cn('flex min-h-[44px] items-center gap-3 min-w-0', isOpen ? 'w-full' : 'justify-center')}>
+                    <BrandMark size={38} className="shrink-0" />
                     <span className={cn('font-display text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100 truncate transition-opacity duration-300', !isOpen && 'hidden')}>
                         Santri Media
                     </span>
                 </Link>
-                <button
-                    type="button"
-                    aria-label={isOpen ? 'Ciutkan sidebar' : 'Bentangkan sidebar'}
-                    aria-expanded={isOpen}
-                    onClick={toggle}
-                    title={isOpen ? 'Ciutkan sidebar' : 'Bentangkan sidebar'}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 dark:border-slate-700/60 bg-slate-50/70 dark:bg-slate-800/50 text-slate-500 hover:text-brand-600 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                >
-                    {isOpen ? <PanelLeftClose size={18} aria-hidden="true" /> : <PanelLeftOpen size={18} aria-hidden="true" />}
-                </button>
             </div>
 
             <nav aria-label="Menu aplikasi" className="flex-1 overflow-y-auto overflow-x-hidden py-4 custom-scrollbar">
@@ -98,19 +86,35 @@ export function Sidebar() {
                 </div>
             </nav>
 
-            <div className="p-3 mt-auto border-t border-slate-100 dark:border-slate-800/60">
+            <div className={cn(
+                'p-3 mt-auto border-t border-slate-100 dark:border-slate-800/60 flex items-center',
+                isOpen ? 'justify-between gap-2' : 'flex-col gap-3'
+            )}>
                 <button
                     type="button"
                     aria-label={!isOpen ? 'Keluar' : undefined}
                     onClick={() => logout()}
                     className={cn(
-                        'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all group',
-                        !isOpen && 'justify-center px-0'
+                        'flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all group cursor-pointer',
+                        isOpen ? 'flex-1 min-w-0' : 'w-full justify-center px-0 order-2'
                     )}
                     title={!isOpen ? 'Keluar' : undefined}
                 >
                     <LogOut size={20} aria-hidden="true" className="shrink-0 group-hover:scale-105 transition-transform" />
                     <span className={cn('font-medium', !isOpen && 'hidden')}>Keluar</span>
+                </button>
+                <button
+                    type="button"
+                    aria-label={isOpen ? 'Ciutkan sidebar' : 'Bentangkan sidebar'}
+                    aria-expanded={isOpen}
+                    onClick={toggle}
+                    title={isOpen ? 'Ciutkan sidebar' : 'Bentangkan sidebar'}
+                    className={cn(
+                        "relative flex items-center justify-center w-7 h-7 shrink-0 before:absolute before:-inset-1.5 before:content-[''] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-brand-600 dark:hover:text-brand-400 shadow-sm rounded-full transition-all duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 cursor-pointer",
+                        !isOpen && 'order-1'
+                    )}
+                >
+                    {isOpen ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
                 </button>
             </div>
         </aside>
