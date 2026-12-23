@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
@@ -62,22 +62,21 @@ export default function ProfilePage() {
         avatarUrl: user?.avatarUrl ?? '',
     })
 
-    useEffect(() => {
-        if (isEditModalOpen && user) {
-            setFormData({
-                fullName: user.fullName ?? '',
-                bio: user.bio ?? '',
-                divisiId: user.divisiId ?? '',
-                alamat: user.alamat ?? '',
-                noHp: user.noHp ?? '',
-                avatarUrl: user.avatarUrl ?? '',
-            })
-            setSubmitError(null)
-            setUploadError(null)
-        }
-    }, [isEditModalOpen, user])
-
     if (!user) return null
+
+    const openEditModal = () => {
+        setFormData({
+            fullName: user.fullName ?? '',
+            bio: user.bio ?? '',
+            divisiId: user.divisiId ?? '',
+            alamat: user.alamat ?? '',
+            noHp: user.noHp ?? '',
+            avatarUrl: user.avatarUrl ?? '',
+        })
+        setSubmitError(null)
+        setUploadError(null)
+        setIsEditModalOpen(true)
+    }
 
     const xpToNextLevel = 1000
     const currentXP = user.totalPoin
@@ -193,7 +192,7 @@ export default function ProfilePage() {
                         </div>
                     </div>
                     <Button 
-                        onClick={() => setIsEditModalOpen(true)}
+                        onClick={openEditModal}
                         className="bg-amber-600 hover:bg-amber-700 text-white px-6 h-11 rounded-xl font-bold shrink-0"
                     >
                         Lengkapi Sekarang
@@ -249,11 +248,11 @@ export default function ProfilePage() {
                                 )}
                             </div>
                             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                                <h1 className="text-3xl sm:text-4xl font-black tracking-tight">{user.fullName}</h1>
+                                <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight">{user.fullName}</h1>
                                 <button
                                     type="button"
                                     aria-label="Edit profil"
-                                    onClick={() => setIsEditModalOpen(true)}
+                                    onClick={openEditModal}
                                     className="w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-white/10 hover:bg-brand-600 text-white flex items-center justify-center self-center lg:self-auto transition-all"
                                 >
                                     <Edit3 size={18} aria-hidden="true" />
@@ -278,7 +277,7 @@ export default function ProfilePage() {
                         <div className="max-w-md space-y-2 mx-auto lg:mx-0">
                             <div className="flex justify-between text-xs font-bold uppercase tracking-wider text-brand-300">
                                 <span>Progres Level {currentLevel}</span>
-                                <span>{currentXP % xpToNextLevel} / {xpToNextLevel} XP</span>
+                                <span>{currentXP % xpToNextLevel} / {xpToNextLevel} Poin</span>
                             </div>
                             <div className="h-2.5 w-full bg-white/10 rounded-full overflow-hidden">
                                 <div 
@@ -398,8 +397,46 @@ export default function ProfilePage() {
                 </div>
             </div>
 
+            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 className="text-base sm:text-lg font-bold text-slate-900">Riwayat Perolehan Poin</h2>
+                        <p className="text-xs text-slate-500">
+                            Bobot standar: Ringan 10, Sedang 25, Berat 50, Proyek 100. Tepat waktu 100%, terlambat deadline 70%.
+                        </p>
+                    </div>
+                    <Badge className="bg-amber-50 text-amber-700 border border-amber-200 font-bold">
+                        Total: {user.totalPoin} Poin
+                    </Badge>
+                </div>
+                {(portfolioData?.data || []).length === 0 ? (
+                    <p className="text-xs text-slate-500 py-2">Belum ada riwayat poin dari tugas yang di-ACC.</p>
+                ) : (
+                    <div className="divide-y divide-slate-100">
+                        {(portfolioData?.data || []).slice(0, 8).map((item) => (
+                            <div key={item.id} className="py-2.5 flex items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="text-sm font-semibold text-slate-800 truncate">{item.judul}</p>
+                                    <p className="text-xs text-slate-500">
+                                        {new Date(item.completed_at || item.updated_at).toLocaleDateString('id-ID', {
+                                            day: 'numeric',
+                                            month: 'short',
+                                            year: 'numeric',
+                                        })}
+                                        {item.point_note ? ` · ${item.point_note}` : ''}
+                                    </p>
+                                </div>
+                                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg shrink-0">
+                                    +{item.awarded_points ?? item.poin} Poin
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+
             <div className="space-y-4">
-                <h2 className="text-2xl font-black text-slate-900 px-1">Portofolio Karya</h2>
+                <h2 className="text-lg sm:text-xl font-bold text-slate-900 px-1">Portofolio Karya</h2>
                 {(() => {
                     const portfolioItems = (portfolioData?.data || []).filter((t) => t.show_in_portfolio !== false)
                     if (isPortfolioLoading) {

@@ -281,13 +281,13 @@ export default function AdminInventarisPage() {
     return (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-2xl bg-brand-600 flex items-center justify-center text-white shadow-xs">
-                        <Box size={28} aria-hidden="true" />
+                <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="hidden sm:flex h-12 w-12 shrink-0 rounded-2xl bg-brand-600 items-center justify-center text-white shadow-xs">
+                        <Box size={24} aria-hidden="true" />
                     </div>
-                    <div>
-                        <h1 className="text-3xl font-black tracking-tight text-slate-900 leading-none">Pusat Kendali Alat</h1>
-                        <p className="text-slate-500 font-medium mt-1">Kelola aset multimedia dan validasi peminjaman unit.</p>
+                    <div className="min-w-0">
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900">Pusat Kendali Alat</h1>
+                        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Kelola aset multimedia dan validasi peminjaman unit.</p>
                     </div>
                 </div>
                 {canManage && (
@@ -379,58 +379,163 @@ export default function AdminInventarisPage() {
             )}
 
             {activeTab === 'active' && (
-                <div className="bg-white rounded-2xl overflow-hidden border border-slate-200/80 shadow-xs">
+                <div>
                     {isLoadingActive ? (
-                        <div className="h-60 bg-slate-50 animate-pulse" />
+                        <div className="h-60 rounded-2xl bg-white border border-slate-200 animate-pulse" />
                     ) : (
-                        <div className="overflow-x-auto w-full">
-                            <table className="w-full min-w-[540px] text-left border-collapse">
-                                <thead className="bg-slate-50 border-b border-slate-200">
-                                    <tr>
-                                        <th className="px-5 py-3.5 font-bold text-xs uppercase tracking-wider text-slate-500">Peminjam</th>
-                                        <th className="px-5 py-3.5 font-bold text-xs uppercase tracking-wider text-slate-500">Info Unit</th>
-                                        <th className="px-5 py-3.5 font-bold text-xs uppercase tracking-wider text-slate-500 text-right">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100">
-                                    {activeBorrows?.data?.map((b) => (
-                                        <tr key={b.id} className="hover:bg-brand-50/30 transition-colors">
-                                            <td className="px-5 py-4">
-                                                <div className="flex items-center gap-2.5">
-                                                    <UserAvatar src={b.user?.avatar_url} name={b.user?.full_name} size="sm" />
-                                                    <span className="font-bold text-slate-700 text-sm">{b.user?.full_name}</span>
+                        <>
+                            <div className="md:hidden space-y-2.5">
+                                {activeBorrows?.data && activeBorrows.data.length > 0 ? (
+                                    activeBorrows.data.map((b) => (
+                                        <div key={b.id} className="rounded-2xl bg-white border border-slate-200/90 p-3.5 shadow-xs space-y-3">
+                                            <div className="flex items-center gap-2.5">
+                                                <UserAvatar src={b.user?.avatar_url} name={b.user?.full_name} size="sm" />
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="font-bold text-slate-900 text-sm truncate">{b.alat?.nama}</p>
+                                                    <p className="text-xs text-slate-500 truncate">{b.user?.full_name}</p>
                                                 </div>
-                                            </td>
-                                            <td className="px-5 py-4">
-                                                <p className="font-bold text-slate-900 text-sm">{b.alat?.nama}</p>
-                                                <p className="text-xs text-rose-600 font-semibold">Batas: {format(new Date(b.estimasi_kembali), 'dd MMM HH:mm', { locale: id })}</p>
-                                            </td>
-                                            <td className="px-5 py-4 text-right">
-                                                {canManage && (
-                                                    <Button
-                                                        onClick={() => setPendingAction({ kind: 'return', id: b.id, label: `${b.alat?.nama || 'unit'} (${b.user?.full_name || 'santri'})` })}
-                                                        className="h-11 px-4 sm:h-9 rounded-lg bg-brand-600 text-white text-xs font-bold hover:bg-brand-700"
-                                                    >
-                                                        Konfirmasi Kembali
-                                                    </Button>
-                                                )}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                    {(!activeBorrows?.data || activeBorrows.data.length === 0) && (
-                                        <tr><td colSpan={3} className="px-6 py-14 text-center text-slate-500 text-sm font-medium">Belum ada unit yang sedang dipinjam keluar.</td></tr>
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
+                                            </div>
+                                            <p className="text-xs text-rose-600 font-semibold">
+                                                Batas kembali: {format(new Date(b.estimasi_kembali), 'dd MMM HH:mm', { locale: id })}
+                                            </p>
+                                            {canManage && (
+                                                <Button
+                                                    onClick={() => setPendingAction({ kind: 'return', id: b.id, label: `${b.alat?.nama || 'unit'} (${b.user?.full_name || 'santri'})` })}
+                                                    className="w-full h-11 rounded-xl bg-brand-600 text-white text-xs font-bold hover:bg-brand-700"
+                                                >
+                                                    Konfirmasi Kembali
+                                                </Button>
+                                            )}
+                                        </div>
+                                    ))
+                                ) : (
+                                    <div className="rounded-2xl bg-white border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500">
+                                        Belum ada unit yang sedang dipinjam keluar.
+                                    </div>
+                                )}
+                            </div>
+                            <div className="hidden md:block bg-white rounded-2xl overflow-hidden border border-slate-200/80 shadow-xs">
+                                <div className="overflow-x-auto w-full">
+                                    <table className="w-full min-w-[540px] text-left border-collapse">
+                                        <thead className="bg-slate-50 border-b border-slate-200">
+                                            <tr>
+                                                <th className="px-5 py-3.5 font-bold text-xs uppercase tracking-wider text-slate-500">Peminjam</th>
+                                                <th className="px-5 py-3.5 font-bold text-xs uppercase tracking-wider text-slate-500">Info Unit</th>
+                                                <th className="px-5 py-3.5 font-bold text-xs uppercase tracking-wider text-slate-500 text-right">Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100">
+                                            {activeBorrows?.data?.map((b) => (
+                                                <tr key={b.id} className="hover:bg-brand-50/30 transition-colors">
+                                                    <td className="px-5 py-4">
+                                                        <div className="flex items-center gap-2.5">
+                                                            <UserAvatar src={b.user?.avatar_url} name={b.user?.full_name} size="sm" />
+                                                            <span className="font-bold text-slate-700 text-sm">{b.user?.full_name}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-5 py-4">
+                                                        <p className="font-bold text-slate-900 text-sm">{b.alat?.nama}</p>
+                                                        <p className="text-xs text-rose-600 font-semibold">Batas: {format(new Date(b.estimasi_kembali), 'dd MMM HH:mm', { locale: id })}</p>
+                                                    </td>
+                                                    <td className="px-5 py-4 text-right">
+                                                        {canManage && (
+                                                            <Button
+                                                                onClick={() => setPendingAction({ kind: 'return', id: b.id, label: `${b.alat?.nama || 'unit'} (${b.user?.full_name || 'santri'})` })}
+                                                                className="h-9 px-4 rounded-lg bg-brand-600 text-white text-xs font-bold hover:bg-brand-700"
+                                                            >
+                                                                Konfirmasi Kembali
+                                                            </Button>
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                            {(!activeBorrows?.data || activeBorrows.data.length === 0) && (
+                                                <tr><td colSpan={3} className="px-6 py-14 text-center text-slate-500 text-sm font-medium">Belum ada unit yang sedang dipinjam keluar.</td></tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </>
                     )}
                 </div>
             )}
 
             {activeTab === 'catalog' && (
-                <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-                    <DataTable columns={catalogColumns} data={catalog?.data || []} searchKey="nama" searchPlaceholder="Cari nama alat..." />
-                </div>
+                <DataTable
+                    columns={catalogColumns}
+                    data={catalog?.data || []}
+                    searchKey="nama"
+                    searchPlaceholder="Cari nama alat..."
+                    emptyMessage="Belum ada unit terdaftar di katalog."
+                    renderMobileCard={(item) => (
+                        <div className="rounded-2xl bg-white border border-slate-200/90 p-3.5 shadow-xs space-y-2.5">
+                            <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="h-9 w-9 shrink-0 rounded-xl bg-brand-50 text-brand-600 border border-brand-100 flex items-center justify-center">
+                                        <Camera size={16} aria-hidden="true" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-bold text-slate-900 truncate">{item.nama}</p>
+                                        <p className="text-xs text-slate-500 font-mono uppercase">SN: {item.serial_number || '-'}</p>
+                                    </div>
+                                </div>
+                                <span className={`inline-flex shrink-0 items-center px-2.5 py-1 rounded-full text-xs font-bold border ${
+                                    item.is_available
+                                        ? 'bg-brand-50 text-brand-700 border-brand-200'
+                                        : 'bg-amber-50 text-amber-700 border-amber-200'
+                                }`}>
+                                    {!item.is_enabled ? 'Nonaktif' : item.is_available ? 'Tersedia' : 'Dipinjam'}
+                                </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                                <span className="font-semibold text-slate-700">{item.kategori}</span>
+                                <span className={`font-mono font-bold ${(item.jumlah_tersedia ?? 0) > 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                                    Stok {item.jumlah_tersedia ?? item.jumlah ?? 0}/{item.jumlah ?? 1}
+                                </span>
+                                {item.lokasi_penyimpanan && (
+                                    <span className="inline-flex items-center gap-1 text-slate-600">
+                                        <MapPin size={12} className="text-brand-600 shrink-0" aria-hidden="true" />
+                                        {item.lokasi_penyimpanan}
+                                    </span>
+                                )}
+                            </div>
+
+                            {canManage && (
+                                <div className="flex gap-2 pt-2 border-t border-slate-100">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="flex-1 h-11 rounded-xl text-xs font-bold text-brand-600 hover:bg-brand-50 gap-1.5"
+                                        onClick={() => {
+                                            setEditingItem(item)
+                                            setItemForm({
+                                                nama: item.nama,
+                                                kategori: item.kategori,
+                                                serial_number: item.serial_number || '',
+                                                lokasi_penyimpanan: item.lokasi_penyimpanan || '',
+                                                is_enabled: item.is_enabled ?? item.is_available
+                                            })
+                                            setItemError(null)
+                                            setIsItemModalOpen(true)
+                                        }}
+                                    >
+                                        <Edit2 size={14} aria-hidden="true" /> Edit
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="flex-1 h-11 rounded-xl text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50 gap-1.5"
+                                        onClick={() => setPendingAction({ kind: 'delete', id: item.id, label: item.nama })}
+                                    >
+                                        <Trash2 size={14} aria-hidden="true" /> Hapus
+                                    </Button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                />
             )}
 
             <Modal

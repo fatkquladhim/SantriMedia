@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, Suspense, useEffect } from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuthStore } from '@/stores/authStore'
 import { clearSessionCache } from '@/lib/api'
@@ -17,7 +18,7 @@ import {
 import { AlertCircle, Loader2 } from 'lucide-react'
 
 const fieldCls =
-    'min-h-[44px] rounded-xl border-slate-200 bg-[#F4F7F6] px-4 py-2.5 text-xs shadow-none transition duration-150 placeholder:text-slate-400 focus-visible:border-brand-500 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-brand-500/15 sm:min-h-[48px] sm:rounded-2xl sm:py-3 sm:text-sm'
+    'min-h-[44px] rounded-xl border-slate-200 bg-[#F4F7F6] px-4 py-2.5 text-[16px] shadow-none transition duration-150 placeholder:text-slate-400 focus-visible:border-brand-500 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-brand-500/15 sm:min-h-[48px] sm:rounded-2xl sm:py-3 sm:text-sm'
 
 const labelCls = 'mb-1.5 block text-xs font-semibold text-slate-700'
 
@@ -120,23 +121,23 @@ function LoginForm() {
             </BrandHero>
 
             <FormPanel>
-                <div id="masuk" className="mb-6 text-center sm:mb-8 sm:text-left">
-                    <h2 className="text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-3xl">
-                        Masuk ke Akun Anda
+                <div id="masuk" className="mb-4 text-center sm:mb-7 lg:text-left">
+                    <h2 className="text-xl font-bold leading-tight tracking-tight text-slate-900 sm:text-3xl sm:font-extrabold">
+                        Masuk ke Akun
                     </h2>
-                    <p className="mt-1.5 text-xs font-normal text-slate-500 sm:mt-2 sm:text-sm">
-                        Silakan masukkan detail akun santri Anda untuk melanjutkan.
+                    <p className="mt-1 hidden text-xs font-normal text-slate-500 sm:block sm:mt-2 sm:text-sm">
+                        Masukkan email dan kata sandi akun santri Anda.
                     </p>
                 </div>
 
                 {visibleError && (
-                    <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-600 sm:text-sm">
+                    <div className="mb-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-600 sm:mb-4 sm:p-3 sm:text-sm">
                         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                         <p>{visibleError}</p>
                     </div>
                 )}
 
-                <form id="login-form" onSubmit={handleLogin} className="space-y-4">
+                <form id="login-form" onSubmit={handleLogin} className="space-y-3 sm:space-y-4">
                     <div>
                         <label className={labelCls} htmlFor="email">Alamat Email</label>
                         <div className="relative">
@@ -160,13 +161,12 @@ function LoginForm() {
                             <label className="block text-xs font-semibold text-slate-700" htmlFor="password">
                                 Password
                             </label>
-                            <button
-                                type="button"
-                                onClick={() => setError('Kata sandi diatur oleh admin pesantren. Hubungi admin untuk reset akun.')}
-                                className="relative text-xs font-semibold text-brand-600 transition hover:text-brand-700 before:absolute before:-inset-y-3.5 before:-inset-x-1 before:content-['']"
+                            <Link
+                                href="/forgot-password"
+                                className="relative text-xs font-semibold text-brand-600 transition hover:text-brand-700 hover:underline before:absolute before:-inset-y-3 before:-inset-x-1 before:content-['']"
                             >
                                 Lupa password?
-                            </button>
+                            </Link>
                         </div>
                         <div className="relative">
                             <Input
@@ -241,7 +241,7 @@ function LoginForm() {
                     onError={setError}
                 />
 
-                <div className="mt-6 text-center sm:mt-8">
+                <div className="mt-4 text-center sm:mt-6">
                     <p className="text-xs text-slate-500">
                         Belum punya akun?{' '}
                         <button

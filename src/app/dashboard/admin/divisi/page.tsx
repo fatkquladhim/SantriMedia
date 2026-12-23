@@ -135,8 +135,8 @@ export default function AdminMasterDivisiPage() {
         <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-slate-800">Master Data Divisi</h1>
-                    <p className="text-slate-500 mt-1">Kelola struktur organisasi dan unit kerja pesantren.</p>
+                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-800">Master Data Divisi</h1>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Kelola struktur organisasi dan unit kerja pesantren.</p>
                 </div>
                 <Button
                     className="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl shadow-sm"
@@ -167,17 +167,56 @@ export default function AdminMasterDivisiPage() {
                             data={divisiList}
                             searchKey="nama"
                             searchPlaceholder="Cari nama divisi..."
+                            emptyMessage="Belum ada data divisi."
+                            renderMobileCard={(divisi) => (
+                                <div className="rounded-2xl bg-white border border-slate-200/90 p-3.5 shadow-xs space-y-2.5">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <div className="h-9 w-9 shrink-0 rounded-xl bg-brand-50 text-brand-600 border border-brand-100 flex items-center justify-center">
+                                                <Building2 size={16} aria-hidden="true" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-bold text-slate-900 truncate">{divisi.nama}</p>
+                                                <p className="text-xs text-slate-500 font-mono">ID: {divisi.id.substring(0, 8)}</p>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                aria-label={`Edit divisi ${divisi.nama}`}
+                                                className="p-2 h-11 w-11 rounded-xl hover:bg-brand-50 hover:text-brand-600"
+                                                onClick={() => handleEdit(divisi)}
+                                            >
+                                                <Edit2 size={15} aria-hidden="true" />
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                aria-label={`Hapus divisi ${divisi.nama}`}
+                                                className="p-2 h-11 w-11 rounded-xl text-rose-500 hover:bg-rose-50 border-rose-100"
+                                                onClick={() => setDeleteTarget(divisi)}
+                                            >
+                                                <Trash2 size={15} aria-hidden="true" />
+                                            </Button>
+                                        </div>
+                                    </div>
+                                    {divisi.deskripsi && (
+                                        <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">{divisi.deskripsi}</p>
+                                    )}
+                                </div>
+                            )}
                         />
                     )}
                 </div>
 
                 <div className="min-w-0 md:col-span-1">
-                    <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm sticky top-24">
-                        <h3 className="text-lg font-bold text-slate-800 mb-4">Statistik</h3>
-                        <div className="space-y-4">
-                            <div className="p-5 rounded-xl bg-brand-50 border border-brand-100">
+                    <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs sticky top-24">
+                        <h3 className="text-base sm:text-lg font-bold text-slate-800 mb-3">Statistik</h3>
+                        <div className="space-y-3">
+                            <div className="p-4 rounded-xl bg-brand-50 border border-brand-100">
                                 <p className="text-xs font-bold text-brand-700 uppercase tracking-wider">Total Divisi</p>
-                                <p className="text-3xl font-black text-brand-900 mt-1">{divisiList.length}</p>
+                                <p className="text-2xl sm:text-3xl font-bold text-brand-900 mt-1">{divisiList.length}</p>
                             </div>
                             <p className="text-xs text-slate-500 leading-relaxed font-medium">
                                 Data master divisi digunakan untuk pengelompokan anggota dan delegasi tugas.

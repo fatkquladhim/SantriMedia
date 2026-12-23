@@ -150,10 +150,9 @@ export default function RegistrationsPage() {
     return (
         <div className="space-y-6 animate-in fade-in duration-500">
             <div>
-                <h1 className="text-3xl font-bold text-slate-900">Persetujuan Pendaftaran</h1>
-                <p className="text-slate-500 mt-1">
-                    Verifikasi anggota baru sebelum mereka bisa masuk aplikasi. NIS dibuat otomatis
-                    saat pendaftaran disetujui.
+                <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900">Persetujuan Pendaftaran</h1>
+                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                    Verifikasi anggota baru sebelum mereka bisa masuk aplikasi. NIS dibuat otomatis saat pendaftaran disetujui.
                 </p>
             </div>
 

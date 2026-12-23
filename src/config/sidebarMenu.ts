@@ -11,6 +11,8 @@ import {
     Wrench,
     UserCheck,
     ClipboardCheck,
+    Images,
+    Share2,
     type LucideIcon,
 } from 'lucide-react'
 import type { BaseRole, DynamicPermission } from '@/stores/authStore'
@@ -66,12 +68,25 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
                 href: '/dashboard/inventaris',
                 roles: ['user'],
             },
+            {
+                id: 'galeri-karya',
+                label: 'Galeri Karya',
+                icon: Images,
+                href: '/dashboard/karya',
+            },
         ],
     },
     {
         id: 'special',
         label: 'Modul Khusus',
         items: [
+            {
+                id: 'publikasi-sosmed',
+                label: 'Publikasi Sosmed',
+                icon: Share2,
+                href: '/dashboard/sosmed',
+                permissions: ['staf_sosmed'],
+            },
             {
                 id: 'approval-izin',
                 label: 'Approval Izin',

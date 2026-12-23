@@ -4,8 +4,8 @@ import Image from 'next/image'
 
 export function AuthShell({ children }: { children: React.ReactNode }) {
     return (
-        <div className="flex min-h-screen w-full items-center justify-center bg-gradient-to-br from-brand-50 via-brand-100/50 to-slate-100 p-4 font-sans text-slate-800 antialiased selection:bg-brand-500 selection:text-white sm:p-6 lg:p-8">
-            <main className="relative my-auto flex w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-brand-100/80 bg-white shadow-2xl shadow-brand-950/10 lg:flex-row lg:rounded-[2.5rem]">
+        <div className="flex min-h-[100dvh] w-full items-center justify-center bg-gradient-to-br from-brand-50 via-brand-100/50 to-slate-100 p-3 font-sans text-slate-800 antialiased selection:bg-brand-500 selection:text-white sm:p-6 lg:p-8">
+            <main className="relative my-auto flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-brand-100/80 bg-white shadow-xl shadow-brand-950/10 sm:rounded-3xl lg:max-w-5xl lg:flex-row lg:rounded-[2.5rem] lg:shadow-2xl">
                 {children}
             </main>
         </div>
@@ -50,7 +50,7 @@ export function BrandHero({
 }) {
     return (
         <section
-            className={`relative z-0 flex min-h-[340px] w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-700 via-brand-600 to-brand-500 p-6 text-white sm:p-10 lg:min-h-[640px] lg:w-[52%] lg:p-12 ${className}`}
+            className={`relative z-0 hidden w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-700 via-brand-600 to-brand-500 p-12 text-white lg:flex lg:min-h-[620px] lg:w-[52%] ${className}`}
         >
             <div className="pointer-events-none absolute -left-20 -top-20 h-80 w-80 rounded-full bg-brand-200/20 blur-3xl" />
             <div className="pointer-events-none absolute -left-10 bottom-10 h-64 w-64 rounded-full bg-brand-800/25 blur-2xl" />
@@ -134,15 +134,32 @@ export function BrandShowcase({
 
 export function FormPanel({ children }: { children: React.ReactNode }) {
     return (
-        <section className="relative z-10 flex w-full flex-1 flex-col justify-center bg-white p-6 sm:p-10 lg:w-[48%] lg:p-12">
-            <div className="mx-auto w-full max-w-md">{children}</div>
+        <section className="relative z-10 flex w-full flex-1 flex-col justify-center bg-white p-5 sm:p-8 lg:w-[48%] lg:p-12">
+            <div className="mx-auto w-full max-w-md">
+                <div className="mb-4 flex items-center justify-center gap-2.5 lg:hidden">
+                    <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full border border-brand-100 bg-brand-50/60 p-1">
+                        <Image
+                            src="/logo.png"
+                            alt="Logo Santri Media"
+                            fill
+                            sizes="32px"
+                            className="object-contain"
+                            priority
+                        />
+                    </div>
+                    <span className="text-base font-extrabold tracking-tight text-slate-900">
+                        Santri Media
+                    </span>
+                </div>
+                {children}
+            </div>
         </section>
     )
 }
 
 export function FormDivider({ label }: { label: string }) {
     return (
-        <div className="relative my-5 sm:my-6">
+        <div className="relative my-3.5 sm:my-5">
             <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-slate-200" />
             </div>

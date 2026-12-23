@@ -153,7 +153,7 @@ export default function InventarisPage() {
             <div className="relative overflow-hidden rounded-2xl bg-slate-900 p-6 sm:p-8 text-white shadow-lg">
                 <div className="relative z-10 flex flex-col md:flex-row justify-between items-center gap-6">
                     <div className="text-center md:text-left">
-                        <h1 className="text-3xl sm:text-4xl font-black tracking-tight mb-1.5">Inventaris Media</h1>
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight mb-1">Inventaris Media</h1>
                         <p className="text-brand-300 font-semibold text-sm">Pusat Peminjaman Alat Multimedia Pesantren</p>
                     </div>
                     <div className="flex gap-3 sm:gap-4">

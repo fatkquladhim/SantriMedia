@@ -3,9 +3,9 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 /** Rute yang boleh diakses tanpa login. */
-const PUBLIC_ROUTES = ['/login', '/register', '/pending']
+const PUBLIC_ROUTES = ['/login', '/register', '/pending', '/forgot-password', '/reset-password']
 /** Rute callback auth ( penukaran kode / magic link ) tidak boleh di-redirect. */
-const AUTH_CALLBACK_ROUTES = ['/auth']
+const AUTH_CALLBACK_ROUTES = ['/auth', '/reset-password']
 
 export async function updateSession(request: NextRequest) {
     let supabaseResponse = NextResponse.next({ request })

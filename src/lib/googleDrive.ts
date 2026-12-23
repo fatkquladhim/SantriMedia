@@ -36,3 +36,12 @@ export function getGoogleDriveEmbedUrl(rawUrl?: string | null): string | null {
     if (!fileId) return null
     return `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`
 }
+
+export function getGoogleDriveDownloadUrl(rawUrl?: string | null): string | null {
+    if (!rawUrl) return null
+    const fileId = extractGoogleDriveFileId(rawUrl)
+    if (fileId) {
+        return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`
+    }
+    return rawUrl.trim()
+}

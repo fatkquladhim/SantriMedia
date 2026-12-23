@@ -164,6 +164,20 @@ function HistoriView() {
 
     const tasks = data?.data || []
 
+    // Deep-link dari notifikasi (?taskId=<uuid>) agar klik notif langsung membuka diskusi tugas terkait.
+    useEffect(() => {
+        if (typeof window === 'undefined') return
+        const params = new URLSearchParams(window.location.search)
+        const targetId = params.get('taskId')
+        if (!targetId) return
+        params.delete('taskId')
+        const qs = params.toString()
+        window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`)
+        apiFetch<{ data?: TaskApi }>(`/tasks/${encodeURIComponent(targetId)}`)
+            .then((res) => { if (res.data) setDetailTask(res.data) })
+            .catch(() => {})
+    }, [])
+
     const openCreateModal = () => {
         setCreateError(null)
         setCreateForm({
@@ -404,9 +418,15 @@ function HistoriView() {
                                         </div>
                                     </TableCell>
                                     <TableCell>
-                                        <Badge className={`text-xs sm:text-[10px] ${STATUS_STYLE[t.status] || 'bg-slate-100 text-slate-600'}`}>
-                                            {STATUS_LABEL[t.status] || t.status.replace('_', ' ')}
-                                        </Badge>
+                                        {t.status === 'in_progress' && Number(t.evidence_version || 0) > 0 ? (
+                                            <Badge className="text-xs sm:text-[10px] bg-orange-100 text-orange-800 border border-orange-200 font-bold">
+                                                Perlu Revisi
+                                            </Badge>
+                                        ) : (
+                                            <Badge className={`text-xs sm:text-[10px] ${STATUS_STYLE[t.status] || 'bg-slate-100 text-slate-600'}`}>
+                                                {STATUS_LABEL[t.status] || t.status.replace('_', ' ')}
+                                            </Badge>
+                                        )}
                                     </TableCell>
                                     <TableCell>
                                         {t.evidence_url ? (
@@ -574,13 +594,42 @@ function HistoriView() {
                         </div>
                     </div>
 
-                    <Input
-                        label="Poin XP"
-                        type="number"
-                        min={1}
-                        value={createForm.poin}
-                        onChange={(e) => setCreateForm((prev) => ({ ...prev, poin: Math.max(1, parseInt(e.target.value) || 1) }))}
-                    />
+                    <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-700">Bobot Poin Standar</span>
+                            <div className="flex flex-wrap gap-1.5">
+                                {([
+                                    { label: 'Ringan (10)', value: 10 },
+                                    { label: 'Sedang (25)', value: 25 },
+                                    { label: 'Berat (50)', value: 50 },
+                                    { label: 'Proyek (100)', value: 100 },
+                                ] as const).map((preset) => (
+                                    <button
+                                        key={preset.value}
+                                        type="button"
+                                        onClick={() => setCreateForm((prev) => ({ ...prev, poin: preset.value }))}
+                                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                                            createForm.poin === preset.value
+                                                ? 'bg-brand-600 text-white border-brand-600'
+                                                : 'bg-white border-slate-200 text-slate-700 hover:border-brand-400 hover:text-brand-700'
+                                        }`}
+                                    >
+                                        {preset.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        <Input
+                            label="Jumlah Poin"
+                            type="number"
+                            min={1}
+                            value={createForm.poin}
+                            onChange={(e) => setCreateForm((prev) => ({ ...prev, poin: Math.max(1, parseInt(e.target.value) || 1) }))}
+                        />
+                        <p className="text-xs text-slate-500">
+                            Aturan otomatis saat ACC: tepat waktu mendapat 100% poin, terlambat dari deadline mendapat 70% poin.
+                        </p>
+                    </div>
 
                     <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
                         <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Batal</Button>
@@ -639,6 +688,19 @@ function KanbanView() {
     const [isDrivePickerOpen, setIsDrivePickerOpen] = useState(false)
 
     useEffect(() => { if (user) fetchData() }, [user, fetchData])
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return
+        const params = new URLSearchParams(window.location.search)
+        const targetId = params.get('taskId')
+        if (!targetId) return
+        params.delete('taskId')
+        const qs = params.toString()
+        window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`)
+        apiFetch<{ data?: TaskApi }>(`/tasks/${encodeURIComponent(targetId)}`)
+            .then((res) => { if (res.data) setDetailTask(res.data) })
+            .catch(() => {})
+    }, [])
 
     const showNotification = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type })
@@ -721,6 +783,7 @@ function KanbanView() {
         const isUrgent = hoursLeft >= 0 && hoursLeft < 24 && task.status !== 'done'
         const isOverdue = task.deadline && isPast(new Date(task.deadline)) && task.status !== 'done'
         const isScheduledFuture = Boolean(task.scheduled_at && isFuture(new Date(task.scheduled_at)))
+        const needsRevision = task.status === 'in_progress' && Number(task.evidence_version || 0) > 0
 
         const openDetail = () => setDetailTask(task)
 
@@ -735,15 +798,16 @@ function KanbanView() {
                         openDetail()
                     }
                 }}
-                className={`group bg-white rounded-2xl p-4 pt-8 sm:p-4 sm:pt-4 border shadow-sm hover:shadow-md transition-all relative overflow-hidden flex flex-col min-h-[135px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 cursor-pointer ${isUrgent ? 'border-rose-300 bg-rose-50/30' : isOverdue ? 'border-slate-300 bg-slate-100 opacity-85' : 'border-slate-200 hover:border-brand-300'}`}
+                className={`group bg-white rounded-2xl p-4 pt-8 sm:p-4 sm:pt-4 border shadow-sm hover:shadow-md transition-all relative overflow-hidden flex flex-col min-h-[135px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 cursor-pointer ${needsRevision ? 'border-orange-300 bg-orange-50/30' : isUrgent ? 'border-rose-300 bg-rose-50/30' : isOverdue ? 'border-slate-300 bg-slate-100 opacity-85' : 'border-slate-200 hover:border-brand-300'}`}
             >
-                {isUrgent && <div className="absolute top-0 right-0 px-2 py-0.5 bg-rose-600 text-xs sm:text-[8px] font-black text-white rounded-bl-lg uppercase">Segera</div>}
-                {isOverdue && <div className="absolute top-0 right-0 px-2 py-0.5 bg-slate-800 text-xs sm:text-[8px] font-black text-white rounded-bl-lg uppercase">Terlambat</div>}
+                {needsRevision && <div className="absolute top-0 right-0 px-2 py-0.5 bg-orange-600 text-xs sm:text-[9px] font-bold text-white rounded-bl-lg uppercase">Perlu Revisi</div>}
+                {!needsRevision && isUrgent && <div className="absolute top-0 right-0 px-2 py-0.5 bg-rose-600 text-xs sm:text-[8px] font-bold text-white rounded-bl-lg uppercase">Segera</div>}
+                {!needsRevision && isOverdue && <div className="absolute top-0 right-0 px-2 py-0.5 bg-slate-800 text-xs sm:text-[8px] font-bold text-white rounded-bl-lg uppercase">Terlambat</div>}
                 <div className="flex justify-between items-start mb-2.5 gap-2">
                     <Badge variant="outline" className="text-xs sm:text-[10px] bg-slate-50 text-slate-600 border-slate-200">
                         {task.divisi?.nama || 'General'}
                     </Badge>
-                    <span className="text-[11px] font-bold text-brand-700">+{task.poin} XP</span>
+                    <span className="text-[11px] font-bold text-brand-700">+{task.awarded_points ?? task.poin} Poin</span>
                 </div>
                 <h4 className="font-bold text-slate-800 leading-tight mb-2 line-clamp-2">{task.judul}</h4>
                 {isScheduledFuture && task.scheduled_at && (
@@ -803,7 +867,7 @@ function KanbanView() {
             <div className="relative overflow-hidden rounded-2xl bg-slate-900 p-6 sm:p-8 text-white shadow-lg">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                     <div className="space-y-1.5">
-                        <h1 className="text-3xl sm:text-4xl font-black tracking-tight">Papan Tugas</h1>
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight">Papan Tugas</h1>
                         <p className="text-slate-400">Ambil tugas divisi dan serahkan karya via Google Drive agar tampil di portofolio Anda.</p>
                     </div>
                     <div className="flex items-center gap-3 bg-white/5 border border-white/10 p-2 rounded-xl w-fit">

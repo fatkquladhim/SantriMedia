@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { TabNav, useUrlTab, type TabItem } from '@/components/ui/TabNav'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
+import { InstallAppCard } from '@/components/pwa/PwaSupport'
 import { cn } from '@/lib/utils'
 import type { ApiListResponse, TableRow } from '@/types/api'
 
@@ -30,22 +31,18 @@ export default function SettingsPage() {
     const [isUploading, setIsUploading] = useState(false)
     const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
 
-    const [fullName, setFullName] = useState('')
-    const [bio, setBio] = useState('')
-    const [avatarUrl, setAvatarUrl] = useState('')
+    const [fullNameDraft, setFullName] = useState<string | null>(null)
+    const [bioDraft, setBio] = useState<string | null>(null)
+    const [avatarUrlDraft, setAvatarUrl] = useState<string | null>(null)
 
     const { data: notifData, isLoading: isNotifLoading, fetchData: fetchNotifs } = useApi<ApiListResponse<TableRow<'notifications'>>>('/notifications?limit=20', { immediate: !!user })
     const notifications = notifData?.data || []
 
-    useEffect(() => {
-        if (user) {
-            setFullName(user.fullName || '')
-            setBio(user.bio || '')
-            setAvatarUrl(user.avatarUrl || '')
-        }
-    }, [user])
-
     if (!user) return null
+
+    const fullName = fullNameDraft ?? (user.fullName || '')
+    const bio = bioDraft ?? (user.bio || '')
+    const avatarUrl = avatarUrlDraft ?? (user.avatarUrl || '')
 
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
@@ -117,8 +114,8 @@ export default function SettingsPage() {
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div className="space-y-1">
-                    <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900">Pengaturan</h1>
-                    <p className="text-slate-500 font-medium">Kelola informasi profil, status akun, dan riwayat notifikasi Anda.</p>
+                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900">Pengaturan</h1>
+                    <p className="text-xs sm:text-sm text-slate-500">Kelola informasi profil, status akun, dan riwayat notifikasi Anda.</p>
                 </div>
 
                 {activeTab === 'profile' && (
@@ -230,12 +227,14 @@ export default function SettingsPage() {
                         {activeTab === 'account' && (
                             <div className="space-y-6 animate-in fade-in duration-300">
                                 <div className="space-y-2.5 pb-4 border-b border-slate-100 dark:border-slate-800">
-                                    <h3 className="text-lg font-black text-slate-800">Tampilan &amp; Tema</h3>
+                                    <h3 className="text-base sm:text-lg font-bold text-slate-800">Tampilan &amp; Tema</h3>
                                     <ThemeToggle variant="segmented" />
                                 </div>
 
+                                <InstallAppCard />
+
                                 <div className="space-y-2">
-                                    <label htmlFor="settings-email" className="text-lg font-black text-slate-800 block">Email Terdaftar</label>
+                                    <label htmlFor="settings-email" className="text-base sm:text-lg font-bold text-slate-800 block">Email Terdaftar</label>
                                     <div className="flex flex-col sm:flex-row gap-4 sm:items-center">
                                         <input
                                             id="settings-email"

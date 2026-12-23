@@ -42,7 +42,34 @@ export type TaskApi = TableRow<'tasks'> & {
     creator?: Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'avatar_url'> | null
 }
 
-export type TaskCommentApi = TableRow<'task_comments'>
+export type TaskCommentApi = TableRow<'task_comments'> & {
+    author?: Pick<TableRow<'profiles'>, 'avatar_url'> | null
+}
+
+export interface KaryaItemApi {
+    id: string
+    judul: string
+    deskripsi: string | null
+    poin: number
+    awarded_points: number | null
+    point_note: string | null
+    evidence_url: string | null
+    evidence_file_id: string | null
+    evidence_mime_type: string | null
+    evidence_note: string | null
+    evidence_type: string | null
+    show_in_portfolio: boolean
+    completed_at: string | null
+    updated_at: string
+    social_media_status: 'belum_tayang' | 'terjadwal' | 'sudah_tayang'
+    social_media_url: string | null
+    social_media_published_at: string | null
+    assigned_to: string | null
+    assigned_name: string | null
+    assigned_user?: Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'avatar_url' | 'nomor_induk'> | null
+    divisi?: DivisionSummary | null
+    publisher?: Pick<TableRow<'profiles'>, 'id' | 'full_name'> | null
+}
 
 export type IzinApi = TableRow<'izin_malam'> & {
     user?: Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'nomor_induk' | 'avatar_url'> & { nama?: string | null } | null

@@ -1,11 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowUpRight, Calendar, Eye, FileText, Film, Image as ImageIcon, Layers } from 'lucide-react'
+import { ArrowUpRight, Calendar, Download, Eye, FileText, Film, Image as ImageIcon, Layers } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import {
+    getGoogleDriveDownloadUrl,
     getGoogleDriveEmbedUrl,
     getGoogleDriveThumbnailUrl,
     isDirectImageUrl,
@@ -121,7 +122,7 @@ export function PortfolioGrid<T extends PortfolioWorkItem>({
 
                                 {badgeMode === 'xp' && typeof item.poin === 'number' ? (
                                     <Badge className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 bg-white/95 dark:bg-slate-900/90 text-brand-700 dark:text-brand-300 border-brand-200 dark:border-brand-700/50 font-bold text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 shadow-xs">
-                                        +{item.poin} XP
+                                        +{item.poin} Poin
                                     </Badge>
                                 ) : null}
                             </div>
@@ -192,10 +193,12 @@ export function PortfolioGrid<T extends PortfolioWorkItem>({
 interface PortfolioDetailModalProps {
     item: PortfolioWorkItem | null
     onClose: () => void
+    allowDownload?: boolean
 }
 
-export function PortfolioDetailModal({ item, onClose }: PortfolioDetailModalProps) {
+export function PortfolioDetailModal({ item, onClose, allowDownload = false }: PortfolioDetailModalProps) {
     const previewEmbedUrl = getGoogleDriveEmbedUrl(item?.evidence_url)
+    const downloadUrl = getGoogleDriveDownloadUrl(item?.evidence_url)
     const previewDirectImg = isDirectImageUrl(item?.evidence_url)
     const isDrive = isGoogleDriveUrl(item?.evidence_url)
     const dateSource = item?.completed_at || item?.updated_at
@@ -242,7 +245,7 @@ export function PortfolioDetailModal({ item, onClose }: PortfolioDetailModalProp
                                 </Badge>
                             )}
                             {typeof item.poin === 'number' && item.poin > 0 && (
-                                <Badge variant="success">+{item.poin} XP</Badge>
+                                <Badge variant="success">+{item.poin} Poin</Badge>
                             )}
                             {dateSource && (
                                 <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
@@ -293,6 +296,17 @@ export function PortfolioDetailModal({ item, onClose }: PortfolioDetailModalProp
                         <Button type="button" variant="outline" onClick={onClose} className="rounded-xl">
                             Tutup
                         </Button>
+                        {allowDownload && downloadUrl && (
+                            <a
+                                href={downloadUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 transition-colors"
+                            >
+                                <Download size={15} aria-hidden="true" />
+                                Unduh File
+                            </a>
+                        )}
                         {item.evidence_url && (
                             <a
                                 href={item.evidence_url}

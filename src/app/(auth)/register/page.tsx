@@ -16,7 +16,7 @@ import {
 import { AlertCircle, Check, Loader2, MailCheck } from 'lucide-react'
 
 const fieldCls =
-    'min-h-[44px] rounded-xl border-slate-200 bg-[#F4F7F6] px-4 py-2.5 text-xs shadow-none transition duration-150 placeholder:text-slate-400 focus-visible:border-brand-500 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-brand-500/15 sm:min-h-[48px] sm:rounded-2xl sm:py-3 sm:text-sm'
+    'min-h-[44px] rounded-xl border-slate-200 bg-[#F4F7F6] px-4 py-2.5 text-[16px] shadow-none transition duration-150 placeholder:text-slate-400 focus-visible:border-brand-500 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-brand-500/15 sm:min-h-[48px] sm:rounded-2xl sm:py-3 sm:text-sm'
 
 const labelCls = 'mb-1.5 block text-xs font-semibold text-slate-700'
 
@@ -156,23 +156,23 @@ export default function RegisterPage() {
             </BrandHero>
 
             <FormPanel>
-                <div id="daftar" className="mb-6 text-center sm:mb-8 sm:text-left">
-                    <h2 className="text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-3xl">
-                        Buat Akun Santri Media
+                <div id="daftar" className="mb-4 text-center sm:mb-7 lg:text-left">
+                    <h2 className="text-xl font-bold leading-tight tracking-tight text-slate-900 sm:text-3xl sm:font-extrabold">
+                        Buat Akun Santri
                     </h2>
-                    <p className="mt-1.5 text-xs font-normal text-slate-500 sm:mt-2 sm:text-sm">
+                    <p className="mt-1 text-xs font-normal text-slate-500 sm:mt-2 sm:text-sm">
                         Butuh persetujuan admin sebelum akun aktif.
                     </p>
                 </div>
 
                 {error && (
-                    <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-600 sm:text-sm">
+                    <div className="mb-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-600 sm:mb-4 sm:p-3 sm:text-sm">
                         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                         <p>{error}</p>
                     </div>
                 )}
 
-                <form id="register-form" onSubmit={handleSubmit} className="space-y-4">
+                <form id="register-form" onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
                     <div>
                         <label className={labelCls} htmlFor="email">Alamat Email</label>
                         <Input
@@ -268,7 +268,7 @@ export default function RegisterPage() {
                     onError={setError}
                 />
 
-                <div className="mt-6 text-center sm:mt-8">
+                <div className="mt-4 text-center sm:mt-6">
                     <p className="text-xs text-slate-500">
                         Sudah punya akun?{' '}
                         <button

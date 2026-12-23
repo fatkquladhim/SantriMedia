@@ -474,6 +474,7 @@ export type Database = {
           nomor_induk: string | null
           rejection_reason: string | null
           status: Database["public"]["Enums"]["account_status"]
+          status_reason: string | null
           total_poin: number
           updated_at: string
         }
@@ -737,6 +738,7 @@ export type Database = {
           attachment_archived: boolean
           attachment_file_id: string | null
           attachment_name: string | null
+          attachment_storage_path: string | null
           attachment_url: string | null
           attachment_version: number | null
           author_id: string | null
@@ -796,6 +798,7 @@ export type Database = {
         Row: {
           assigned_name: string | null
           assigned_to: string | null
+          awarded_points: number | null
           completed_at: string | null
           created_at: string
           created_by: string
@@ -811,9 +814,14 @@ export type Database = {
           id: string
           judul: string
           poin: number
+          point_note: string | null
           priority: Database["public"]["Enums"]["task_priority"]
           scheduled_at: string | null
           show_in_portfolio: boolean
+          social_media_published_at: string | null
+          social_media_published_by: string | null
+          social_media_status: string
+          social_media_url: string | null
           status: Database["public"]["Enums"]["task_status"]
           updated_at: string
         }
@@ -1036,9 +1044,14 @@ export type Database = {
       }
     }
     Enums: {
-      account_status: "pending" | "active" | "rejected"
+      account_status: "pending" | "active" | "rejected" | "inactive" | "banned"
       base_role: "admin" | "user"
-      dynamic_permission: "ketua_divisi" | "staf_kantor" | "staf_alat" | "sdm"
+      dynamic_permission:
+        | "ketua_divisi"
+        | "staf_kantor"
+        | "staf_alat"
+        | "sdm"
+        | "staf_sosmed"
       grade_level: "A" | "B" | "C" | "D"
       izin_status: "pending" | "approved" | "rejected"
       kondisi_alat:
@@ -1186,9 +1199,9 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      account_status: ["pending", "active", "rejected"],
+      account_status: ["pending", "active", "rejected", "inactive", "banned"],
       base_role: ["admin", "user"],
-      dynamic_permission: ["ketua_divisi", "staf_kantor", "staf_alat", "sdm"],
+      dynamic_permission: ["ketua_divisi", "staf_kantor", "staf_alat", "sdm", "staf_sosmed"],
       grade_level: ["A", "B", "C", "D"],
       izin_status: ["pending", "approved", "rejected"],
       kondisi_alat: [

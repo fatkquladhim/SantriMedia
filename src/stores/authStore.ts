@@ -8,13 +8,14 @@ import { getUserPermissionNames } from '@/types/api'
 
 export type BaseRole = 'admin' | 'user'
 
-export type AccountStatus = 'pending' | 'active' | 'rejected'
+export type AccountStatus = 'pending' | 'active' | 'rejected' | 'inactive' | 'banned'
 
 export type DynamicPermission =
     | 'ketua_divisi'     // DP-1
     | 'staf_kantor'      // DP-3
     | 'staf_alat'        // DP-4
     | 'sdm'              // DP-5
+    | 'staf_sosmed'      // DP-6
 
 export interface UserProfile {
     id: string
@@ -28,6 +29,7 @@ export interface UserProfile {
     status: AccountStatus
     emailVerified: boolean
     rejectionReason: string | null
+    statusReason: string | null
     dynamicPermissions: DynamicPermission[]
     divisiId: string | null
     divisiNama: string | null
@@ -89,6 +91,7 @@ export const useAuthStore = create<AuthState>()(
                             status: (profile.status || 'pending') as AccountStatus,
                             emailVerified: !!profile.email_verified,
                             rejectionReason: profile.rejection_reason || null,
+                            statusReason: profile.status_reason || null,
                             dynamicPermissions: getUserPermissionNames(profile).map(
                                 (p: string) => p as DynamicPermission
                             ),

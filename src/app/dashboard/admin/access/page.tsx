@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/Input'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
-import { Shield, ShieldAlert, User, Check, Search, Loader2, RefreshCw, AlertCircle, Info, ChevronRight, Key, CheckCircle2, Plus, Trash2, LayoutGrid } from 'lucide-react'
+import { Shield, ShieldAlert, User, Check, Search, Loader2, RefreshCw, AlertCircle, Info, ChevronRight, Key, CheckCircle2, Plus, Trash2, LayoutGrid, Ban, PauseCircle, RotateCcw } from 'lucide-react'
 import { format } from 'date-fns'
 import { id } from 'date-fns/locale'
 
@@ -30,6 +30,7 @@ type AdminUser = {
     email: string | null
     base_role: string
     status?: string | null
+    status_reason?: string | null
     dynamic_permissions?: UserPermission[]
     divisi?: { nama: string } | null
     nomor_induk?: string | null
@@ -56,8 +57,8 @@ export default function AdminAccessPage() {
         <div className="space-y-6 animate-in fade-in duration-500">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-black text-slate-900 tracking-tight">Manajemen Akses</h1>
-                    <p className="text-slate-500 mt-1">Kelola peran, izin, dan pengguna sistem.</p>
+                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">Manajemen Akses</h1>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Kelola peran, izin, dan pengguna sistem.</p>
                 </div>
                 <div className="flex p-1.5 bg-slate-100 rounded-xl w-fit" role="tablist" aria-label="Tab manajemen akses">
                     <button
@@ -188,7 +189,8 @@ function RBACTab() {
         { id: 'staf_kantor', label: 'Staf Kantor', desc: 'Akses ke administrasi kantor' },
         { id: 'staf_alat', label: 'Staf Alat', desc: 'Kelola inventaris alat' },
         { id: 'ketua_divisi', label: 'Ketua Divisi', desc: 'Akses delegasi tugas divisi' },
-        { id: 'sdm', label: 'SDM / HRD', desc: 'Hak akses manajemen SDM/Staf' }
+        { id: 'sdm', label: 'SDM / HRD', desc: 'Hak akses manajemen SDM/Staf' },
+        { id: 'staf_sosmed', label: 'Staf Sosmed', desc: 'Unduh karya ACC & kelola publikasi sosmed' },
     ]
 
     return (
@@ -460,7 +462,9 @@ function RBACTab() {
 
 function UsersTab() {
     const [search, setSearch] = useState('')
-    const { data: usersData, isLoading, fetchData } = useApi<ApiEnvelope<AdminUser[]>>('/users', { immediate: true })
+    const [statusFilter, setStatusFilter] = useState<'active' | 'inactive' | 'banned' | 'active,inactive,banned'>('active')
+    const listEndpoint = `/users?status=${statusFilter}${search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ''}`
+    const { data: usersData, isLoading, fetchData } = useApi<ApiEnvelope<AdminUser[]>>(listEndpoint, { immediate: true })
     // Akun pending/rejected dikelola di halaman Registrasi.
     const userList = (usersData?.data || []).filter((u) => {
         const status = u.status?.toLowerCase()
@@ -472,11 +476,36 @@ function UsersTab() {
     const [createForm, setCreateForm] = useState({ full_name: '', email: '', password: '', base_role: 'user' })
     const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null)
     const [isDeleting, setIsDeleting] = useState(false)
+    const [statusTarget, setStatusTarget] = useState<{ user: AdminUser; nextStatus: 'active' | 'inactive' | 'banned' } | null>(null)
+    const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
     const [actionError, setActionError] = useState<string | null>(null)
+    const [resettingId, setResettingId] = useState<string | null>(null)
+    const [resetLinkInfo, setResetLinkInfo] = useState<{ email: string; url: string } | null>(null)
+    const [copiedReset, setCopiedReset] = useState(false)
+
+    const handleResetPassword = async (target: AdminUser) => {
+        setResettingId(target.id)
+        setActionError(null)
+        setCopiedReset(false)
+        try {
+            const res = await apiFetch<ApiEnvelope<{ email: string; action_link: string | null }>>(`/users/${target.id}/reset-password`, {
+                method: 'POST',
+            })
+            if (res?.data?.action_link) {
+                setResetLinkInfo({ email: res.data.email, url: res.data.action_link })
+            } else {
+                setActionError('Tautan reset tidak tersedia.')
+            }
+        } catch (err: unknown) {
+            setActionError(errorMessage(err, 'Gagal membuat tautan reset kata sandi.'))
+        } finally {
+            setResettingId(null)
+        }
+    }
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault()
-        fetchData(`/users?search=${encodeURIComponent(search)}`)
+        fetchData(listEndpoint)
     }
 
     const handleCreateUser = async (e: React.FormEvent) => {
@@ -487,7 +516,7 @@ function UsersTab() {
             await apiFetch('/users', { method: 'POST', body: JSON.stringify(createForm) })
             setIsCreateModalOpen(false)
             setCreateForm({ full_name: '', email: '', password: '', base_role: 'user' })
-            fetchData('/users')
+            fetchData(listEndpoint)
         } catch (err: unknown) {
             setCreateError(errorMessage(err, 'Gagal membuat user'))
         } finally {
@@ -501,12 +530,34 @@ function UsersTab() {
         try {
             await apiFetch(`/users/${deleteTarget.id}`, { method: 'DELETE' })
             setDeleteTarget(null)
-            fetchData('/users')
+            fetchData(listEndpoint)
         } catch (err: unknown) {
             setActionError(errorMessage(err, 'Gagal menghapus user'))
             setDeleteTarget(null)
         } finally {
             setIsDeleting(false)
+        }
+    }
+
+    const confirmStatusChange = async (reason?: string) => {
+        if (!statusTarget) return
+        setIsUpdatingStatus(true)
+        setActionError(null)
+        try {
+            await apiFetch(`/users/${statusTarget.user.id}/status`, {
+                method: 'PATCH',
+                body: JSON.stringify({
+                    status: statusTarget.nextStatus,
+                    reason: reason?.trim() || null,
+                }),
+            })
+            setStatusTarget(null)
+            fetchData(listEndpoint)
+        } catch (err: unknown) {
+            setActionError(errorMessage(err, 'Gagal memperbarui status akun'))
+            setStatusTarget(null)
+        } finally {
+            setIsUpdatingStatus(false)
         }
     }
 
@@ -519,11 +570,17 @@ function UsersTab() {
             default:
                 badges.push(<Badge key="user" variant="default" className="bg-brand-100 text-brand-700 border-brand-200">Santri</Badge>)
         }
+        if (user.status === 'inactive') {
+            badges.push(<Badge key="inactive" className="bg-amber-100 text-amber-800 border-amber-200">Non-Aktif</Badge>)
+        } else if (user.status === 'banned') {
+            badges.push(<Badge key="banned" className="bg-rose-100 text-rose-700 border-rose-200">Di-Ban</Badge>)
+        }
         const perms = user.dynamic_permissions?.map((p) => p.permission) || []
-        if (perms.includes('staf_alat')) badges.push(<Badge key="alat" className="bg-amber-100 text-amber-700 border-amber-200 ml-1">Staf Alat</Badge>)
-        if (perms.includes('staf_kantor')) badges.push(<Badge key="kantor" className="bg-slate-100 text-slate-700 border-slate-200 ml-1">Staf Kantor</Badge>)
-        if (perms.includes('sdm')) badges.push(<Badge key="sdm" className="bg-indigo-100 text-indigo-700 border-indigo-200 ml-1">SDM</Badge>)
-        if (perms.includes('ketua_divisi')) badges.push(<Badge key="ketua" className="bg-violet-100 text-violet-700 border-violet-200 ml-1">Ketua</Badge>)
+        if (perms.includes('staf_alat')) badges.push(<Badge key="alat" className="bg-amber-100 text-amber-700 border-amber-200">Staf Alat</Badge>)
+        if (perms.includes('staf_kantor')) badges.push(<Badge key="kantor" className="bg-slate-100 text-slate-700 border-slate-200">Staf Kantor</Badge>)
+        if (perms.includes('sdm')) badges.push(<Badge key="sdm" className="bg-indigo-100 text-indigo-700 border-indigo-200">SDM</Badge>)
+        if (perms.includes('ketua_divisi')) badges.push(<Badge key="ketua" className="bg-violet-100 text-violet-700 border-violet-200">Ketua</Badge>)
+        if (perms.includes('staf_sosmed')) badges.push(<Badge key="sosmed" className="bg-emerald-100 text-emerald-700 border-emerald-200">Sosmed</Badge>)
         return <div className="flex flex-wrap gap-1">{badges}</div>
     }
 
@@ -540,41 +597,184 @@ function UsersTab() {
             </div>
 
             {actionError && (
-                <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-3">
-                    <AlertCircle size={20} className="shrink-0" aria-hidden="true" />
-                    <p className="text-sm font-medium flex-1">{actionError}</p>
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-3">
+                    <AlertCircle size={18} className="shrink-0" aria-hidden="true" />
+                    <p className="text-xs sm:text-sm font-medium flex-1">{actionError}</p>
                     <button type="button" onClick={() => setActionError(null)} className="text-xs font-bold underline">tutup</button>
                 </div>
             )}
 
-            <Card className="border-slate-200/80 shadow-sm overflow-hidden bg-white rounded-2xl">
-                <CardHeader className="border-b border-slate-100 p-6">
-                    <form onSubmit={handleSearch} className="flex items-center gap-3">
-                        <div className="relative flex-1 max-w-md">
-                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} aria-hidden="true" />
-                            <input
-                                type="text"
-                                aria-label="Cari pengguna terdaftar"
-                                placeholder="Cari nama atau email..."
-                                className="pl-11 h-11 w-full rounded-xl bg-slate-50 border border-slate-200 px-4 py-2 text-[16px] sm:text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/20 focus-visible:border-brand-500 transition-all"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                            />
-                        </div>
-                        <Button type="submit" className="bg-brand-600 hover:bg-brand-700 text-white h-11 px-6 rounded-xl font-bold">Cari</Button>
-                        <Button variant="outline" type="button" aria-label="Muat ulang daftar pengguna" onClick={() => fetchData('/users')} className="h-11 w-11 rounded-xl border-slate-200 p-0">
-                            <RefreshCw size={18} aria-hidden="true" className={isLoading ? 'animate-spin' : ''} />
+            {resetLinkInfo && (
+                <div className="p-3.5 rounded-xl bg-brand-50 border border-brand-200 text-brand-900 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs sm:text-sm font-bold">
+                            Tautan reset sekali pakai untuk {resetLinkInfo.email}
+                        </p>
+                        <button type="button" onClick={() => setResetLinkInfo(null)} className="text-xs font-bold underline">tutup</button>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                            type="text"
+                            readOnly
+                            aria-label="Tautan reset kata sandi"
+                            value={resetLinkInfo.url}
+                            className="flex-1 h-10 px-3 rounded-lg border border-brand-200 bg-white text-xs font-mono text-slate-700"
+                        />
+                        <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                                navigator.clipboard?.writeText(resetLinkInfo.url).then(() => setCopiedReset(true)).catch(() => {})
+                            }}
+                            className="shrink-0 rounded-lg bg-brand-600 hover:bg-brand-700 text-white"
+                        >
+                            {copiedReset ? 'Tersalin!' : 'Salin Tautan'}
                         </Button>
-                    </form>
-                </CardHeader>
-                <CardContent className="p-0">
+                    </div>
+                </div>
+            )}
+
+            <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                    {([
+                        { id: 'active', label: 'Aktif' },
+                        { id: 'inactive', label: 'Non-Aktif / Alumni' },
+                        { id: 'banned', label: 'Di-Ban' },
+                        { id: 'active,inactive,banned', label: 'Semua Anggota' },
+                    ] as const).map((f) => (
+                        <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => setStatusFilter(f.id)}
+                            className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
+                                statusFilter === f.id
+                                    ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
+                                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                            }`}
+                        >
+                            {f.label}
+                        </button>
+                    ))}
+                </div>
+
+                <form onSubmit={handleSearch} className="flex items-center gap-2">
+                    <div className="relative flex-1 sm:max-w-md">
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} aria-hidden="true" />
+                        <input
+                            type="text"
+                            aria-label="Cari pengguna terdaftar"
+                            placeholder="Cari nama atau email..."
+                            className="pl-10 h-11 w-full rounded-xl bg-white border border-slate-200 px-4 py-2 text-[16px] sm:text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/20 focus-visible:border-brand-500 transition-all shadow-xs"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                        />
+                    </div>
+                    <Button type="submit" className="bg-brand-600 hover:bg-brand-700 text-white h-11 px-4 sm:px-6 rounded-xl font-bold shrink-0">Cari</Button>
+                    <Button variant="outline" type="button" aria-label="Muat ulang daftar pengguna" onClick={() => fetchData(listEndpoint)} className="h-11 w-11 rounded-xl border-slate-200 bg-white p-0 shrink-0">
+                        <RefreshCw size={17} aria-hidden="true" className={isLoading ? 'animate-spin' : ''} />
+                    </Button>
+                </form>
+
+                {/* Mobile Card List */}
+                <div className="md:hidden space-y-2.5">
+                    {isLoading ? (
+                        <div className="h-36 rounded-2xl bg-white border border-slate-200 flex items-center justify-center">
+                            <Loader2 className="animate-spin text-brand-500" size={24} aria-label="Memuat pengguna" />
+                        </div>
+                    ) : userList.length > 0 ? (
+                        userList.map((u) => (
+                            <div key={u.id} className="rounded-2xl bg-white border border-slate-200/90 p-3.5 shadow-xs space-y-2.5">
+                                <div className="flex items-start justify-between gap-2.5">
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                        <UserAvatar src={u.avatar_url} name={u.full_name || u.email} size="md" rounded="xl" />
+                                        <div className="min-w-0">
+                                            <p className="font-bold text-slate-900 text-sm truncate leading-tight">{u.full_name || '(Tanpa nama)'}</p>
+                                            <p className="text-xs text-slate-500 truncate">{u.email}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                        {u.status === 'active' ? (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Nonaktifkan ${u.full_name || u.email}`}
+                                                    onClick={() => setStatusTarget({ user: u, nextStatus: 'inactive' })}
+                                                    className="h-10 w-10 rounded-xl border border-slate-200 text-amber-600 hover:bg-amber-50 transition-all inline-flex items-center justify-center"
+                                                    title="Nonaktifkan (Alumni)"
+                                                >
+                                                    <PauseCircle size={15} aria-hidden="true" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Ban ${u.full_name || u.email}`}
+                                                    onClick={() => setStatusTarget({ user: u, nextStatus: 'banned' })}
+                                                    className="h-10 w-10 rounded-xl border border-slate-200 text-rose-600 hover:bg-rose-50 transition-all inline-flex items-center justify-center"
+                                                    title="Ban / Bekukan akun"
+                                                >
+                                                    <Ban size={15} aria-hidden="true" />
+                                                </button>
+                                            </>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                aria-label={`Aktifkan kembali ${u.full_name || u.email}`}
+                                                onClick={() => setStatusTarget({ user: u, nextStatus: 'active' })}
+                                                className="h-10 w-10 rounded-xl border border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-all inline-flex items-center justify-center"
+                                                title="Aktifkan kembali"
+                                            >
+                                                <RotateCcw size={15} aria-hidden="true" />
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            aria-label={`Reset password ${u.full_name || u.email}`}
+                                            onClick={() => handleResetPassword(u)}
+                                            disabled={resettingId === u.id}
+                                            className="h-10 w-10 rounded-xl border border-slate-200 text-slate-500 hover:text-brand-600 hover:border-brand-200 hover:bg-brand-50 transition-all inline-flex items-center justify-center"
+                                            title="Buat tautan reset password"
+                                        >
+                                            {resettingId === u.id ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Key size={15} aria-hidden="true" />}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            aria-label={`Hapus akun ${u.full_name || u.email}`}
+                                            onClick={() => { setActionError(null); setDeleteTarget(u) }}
+                                            className="h-10 w-10 rounded-xl border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all inline-flex items-center justify-center"
+                                            title="Hapus permanen"
+                                        >
+                                            <Trash2 size={15} aria-hidden="true" />
+                                        </button>
+                                    </div>
+                                </div>
+                                {u.status_reason && u.status !== 'active' && (
+                                    <p className="text-xs text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">
+                                        Catatan: {u.status_reason}
+                                    </p>
+                                )}
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                    {getRoleBadge(u)}
+                                    <span className="text-xs text-slate-500 font-mono">
+                                        {u.divisi?.nama || 'Tanpa Divisi'} · {u.nomor_induk || '-'}
+                                    </span>
+                                </div>
+                            </div>
+                        ))
+                    ) : (
+                        <div className="rounded-2xl bg-white border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500">
+                            Tidak ada pengguna ditemukan.
+                        </div>
+                    )}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden bg-white">
                     <div className="overflow-x-auto">
-                        <Table className="min-w-[640px]">
-                            <TableHeader className="bg-slate-50/50">
+                        <Table className="min-w-[680px]">
+                            <TableHeader className="bg-slate-50/70">
                                 <TableRow>
                                     <TableHead className="px-6 font-bold text-slate-500 uppercase text-xs tracking-wider h-12">Nama</TableHead>
                                     <TableHead className="font-bold text-slate-500 uppercase text-xs tracking-wider h-12">Identitas</TableHead>
-                                    <TableHead className="font-bold text-slate-500 uppercase text-xs tracking-wider h-12">Role</TableHead>
+                                    <TableHead className="font-bold text-slate-500 uppercase text-xs tracking-wider h-12">Role &amp; Status</TableHead>
                                     <TableHead className="font-bold text-slate-500 uppercase text-xs tracking-wider h-12">Bergabung</TableHead>
                                     <TableHead className="text-right px-6 font-bold text-slate-500 uppercase text-xs tracking-wider h-12">Aksi</TableHead>
                                 </TableRow>
@@ -587,17 +787,22 @@ function UsersTab() {
                                 ) : userList.length > 0 ? (
                                     userList.map((u) => (
                                         <TableRow key={u.id} className="hover:bg-slate-50/50 transition-colors">
-                                            <TableCell className="px-6 py-4">
-                                                <div className="flex items-center gap-3.5">
+                                            <TableCell className="px-6 py-3.5">
+                                                <div className="flex items-center gap-3">
                                                     <UserAvatar src={u.avatar_url} name={u.full_name || u.email} size="md" rounded="xl" />
                                                     <div>
-                                                        <div className="font-bold text-slate-800 text-base leading-tight">{u.full_name}</div>
+                                                        <div className="font-bold text-slate-800 text-sm leading-tight">{u.full_name}</div>
                                                         <div className="text-xs text-slate-500 font-medium mt-0.5">{u.divisi?.nama || 'Tanpa Divisi'}</div>
+                                                        {u.status_reason && u.status !== 'active' && (
+                                                            <div className="text-[11px] text-rose-600 mt-0.5 max-w-[220px] truncate" title={u.status_reason}>
+                                                                {u.status_reason}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </TableCell>
                                             <TableCell>
-                                                <div className="text-sm font-semibold text-slate-700">{u.email}</div>
+                                                <div className="text-sm font-medium text-slate-700">{u.email}</div>
                                                 <div className="text-xs font-mono text-slate-500 mt-0.5">NIS: {u.nomor_induk || '-'}</div>
                                             </TableCell>
                                             <TableCell>{getRoleBadge(u)}</TableCell>
@@ -605,23 +810,67 @@ function UsersTab() {
                                                 {format(new Date(u.created_at), 'dd MMM yyyy', { locale: id })}
                                             </TableCell>
                                             <TableCell className="text-right px-6">
-                                                <button
-                                                    type="button"
-                                                    aria-label={`Hapus akun ${u.full_name || u.email}`}
-                                                    onClick={() => { setActionError(null); setDeleteTarget(u) }}
-                                                    className="h-11 w-11 sm:h-9 sm:w-9 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all inline-flex items-center justify-center"
-                                                    title="Hapus user"
-                                                >
-                                                    <Trash2 size={16} aria-hidden="true" />
-                                                </button>
+                                                <div className="inline-flex items-center gap-1.5">
+                                                    {u.status === 'active' ? (
+                                                        <>
+                                                            <button
+                                                                type="button"
+                                                                aria-label={`Nonaktifkan ${u.full_name || u.email}`}
+                                                                onClick={() => setStatusTarget({ user: u, nextStatus: 'inactive' })}
+                                                                className="h-9 w-9 rounded-xl border border-slate-200 text-amber-600 hover:border-amber-200 hover:bg-amber-50 transition-all inline-flex items-center justify-center"
+                                                                title="Nonaktifkan (Alumni)"
+                                                            >
+                                                                <PauseCircle size={15} aria-hidden="true" />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                aria-label={`Ban ${u.full_name || u.email}`}
+                                                                onClick={() => setStatusTarget({ user: u, nextStatus: 'banned' })}
+                                                                className="h-9 w-9 rounded-xl border border-slate-200 text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all inline-flex items-center justify-center"
+                                                                title="Ban / Bekukan akun"
+                                                            >
+                                                                <Ban size={15} aria-hidden="true" />
+                                                            </button>
+                                                        </>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`Aktifkan kembali ${u.full_name || u.email}`}
+                                                            onClick={() => setStatusTarget({ user: u, nextStatus: 'active' })}
+                                                            className="h-9 px-2.5 rounded-xl border border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold transition-all inline-flex items-center gap-1"
+                                                            title="Aktifkan kembali"
+                                                        >
+                                                            <RotateCcw size={13} aria-hidden="true" /> Aktifkan
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        aria-label={`Reset password ${u.full_name || u.email}`}
+                                                        onClick={() => handleResetPassword(u)}
+                                                        disabled={resettingId === u.id}
+                                                        className="h-9 w-9 rounded-xl border border-slate-200 text-slate-500 hover:text-brand-600 hover:border-brand-200 hover:bg-brand-50 transition-all inline-flex items-center justify-center"
+                                                        title="Buat tautan reset password"
+                                                    >
+                                                        {resettingId === u.id ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Key size={15} aria-hidden="true" />}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        aria-label={`Hapus akun ${u.full_name || u.email}`}
+                                                        onClick={() => { setActionError(null); setDeleteTarget(u) }}
+                                                        className="h-9 w-9 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all inline-flex items-center justify-center"
+                                                        title="Hapus permanen"
+                                                    >
+                                                        <Trash2 size={15} aria-hidden="true" />
+                                                    </button>
+                                                </div>
                                             </TableCell>
                                         </TableRow>
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={5} className="h-48 text-center">
+                                        <TableCell colSpan={5} className="h-44 text-center">
                                             <div className="flex flex-col items-center justify-center gap-2 text-slate-400">
-                                                <User size={40} className="opacity-40" aria-hidden="true" />
+                                                <User size={36} className="opacity-40" aria-hidden="true" />
                                                 <p className="font-semibold text-sm">Tidak ada pengguna ditemukan.</p>
                                             </div>
                                         </TableCell>
@@ -630,8 +879,8 @@ function UsersTab() {
                             </TableBody>
                         </Table>
                     </div>
-                </CardContent>
-            </Card>
+                </div>
+            </div>
 
             <Modal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} title="Tambah User / Staf Baru" size="md">
                 <form onSubmit={handleCreateUser} className="space-y-5 py-2">
@@ -655,6 +904,37 @@ function UsersTab() {
                     </div>
                 </form>
             </Modal>
+
+            <ConfirmDialog
+                isOpen={!!statusTarget}
+                title={
+                    statusTarget?.nextStatus === 'banned'
+                        ? `Bekukan (Ban) "${statusTarget.user.full_name || statusTarget.user.email}"?`
+                        : statusTarget?.nextStatus === 'inactive'
+                            ? `Nonaktifkan "${statusTarget.user.full_name || statusTarget.user.email}"?`
+                            : `Aktifkan kembali "${statusTarget?.user.full_name || statusTarget?.user.email}"?`
+                }
+                description={
+                    statusTarget?.nextStatus === 'banned'
+                        ? 'Sesi login langsung diblokir dan portofolio publik akun ini ikut disembunyikan.'
+                        : statusTarget?.nextStatus === 'inactive'
+                            ? 'Akun tidak bisa masuk dashboard (cocok untuk alumni), tetapi riwayat karya dan portofolio publik tetap terjaga.'
+                            : 'Akun akan kembali memiliki akses penuh seperti anggota aktif.'
+                }
+                confirmLabel={
+                    statusTarget?.nextStatus === 'banned'
+                        ? 'Bekukan Akun'
+                        : statusTarget?.nextStatus === 'inactive'
+                            ? 'Nonaktifkan'
+                            : 'Aktifkan'
+                }
+                tone={statusTarget?.nextStatus === 'banned' ? 'danger' : 'brand'}
+                optionalReason={statusTarget?.nextStatus !== 'active'}
+                reasonLabel={statusTarget?.nextStatus === 'banned' ? 'Alasan pembekuan' : 'Keterangan (misal: Alumni 2026)'}
+                isLoading={isUpdatingStatus}
+                onConfirm={confirmStatusChange}
+                onClose={() => setStatusTarget(null)}
+            />
 
             <ConfirmDialog
                 isOpen={!!deleteTarget}

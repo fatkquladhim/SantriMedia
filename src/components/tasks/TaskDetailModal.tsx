@@ -1,21 +1,25 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { format } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
 import {
-    Calendar, CheckCircle2, Clock, ExternalLink, FolderOpen,
-    MessageSquare, PlayCircle, RotateCcw, Send, User
+    Calendar, CheckCircle2, Clock, Download, ExternalLink, FolderOpen,
+    ImagePlus, Loader2, MessageSquare, PlayCircle, RotateCcw, Send, User, X
 } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { UserAvatar } from '@/components/ui/UserAvatar'
 import { DriveFilePickerModal } from '@/components/drive/DriveFilePickerModal'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
+import { createClient } from '@/lib/supabase/client'
+import { compressImageToWebp } from '@/lib/imageCompress'
 import {
+    getGoogleDriveDownloadUrl,
     getGoogleDriveEmbedUrl,
     isDirectImageUrl,
     isGoogleDriveUrl,
@@ -45,6 +49,11 @@ const COMMENT_TYPE_BADGE: Record<string, { label: string; className: string }> =
 }
 
 type EvidenceType = 'foto' | 'video' | 'desain' | 'dokumen' | 'lainnya'
+
+interface UploadedScreenshot {
+    url: string
+    storagePath: string
+}
 
 function inferEvidenceType(mimeType: string): EvidenceType {
     if (mimeType.startsWith('image/')) return 'foto'
@@ -82,11 +91,17 @@ export function TaskDetailModal({
     } = useApi<ApiDataResponse<TaskCommentApi[]>>(commentsEndpoint, { immediate: Boolean(commentsEndpoint) })
 
     const [commentBody, setCommentBody] = useState('')
+    const [chatScreenshot, setChatScreenshot] = useState<UploadedScreenshot | null>(null)
+    const [isUploadingChatImg, setIsUploadingChatImg] = useState(false)
+
     const [revisionNote, setRevisionNote] = useState('')
+    const [revScreenshot, setRevScreenshot] = useState<UploadedScreenshot | null>(null)
+    const [isUploadingRevImg, setIsUploadingRevImg] = useState(false)
+    const [revisionSubmittedLocal, setRevisionSubmittedLocal] = useState(false)
+
     const [isSendingComment, setIsSendingComment] = useState(false)
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
 
-    // Form inline pengiriman hasil / revisi (100% Google Drive)
     const [revUrl, setRevUrl] = useState('')
     const [revFileId, setRevFileId] = useState('')
     const [revMimeType, setRevMimeType] = useState('')
@@ -97,15 +112,104 @@ export function TaskDetailModal({
     const [isSendingRevision, setIsSendingRevision] = useState(false)
     const [isDrivePickerOpen, setIsDrivePickerOpen] = useState(false)
 
+    const chatEndRef = useRef<HTMLDivElement | null>(null)
+    const revFileInputRef = useRef<HTMLInputElement | null>(null)
+    const chatFileInputRef = useRef<HTMLInputElement | null>(null)
+
+    const taskId = task?.id
+
+    // Subscribe Supabase Realtime hanya saat modal terbuka agar koneksi tetap hemat.
+    useEffect(() => {
+        if (!isOpen || !taskId) return
+        const supabase = createClient()
+        const channel = supabase
+            .channel(`task-comments-${taskId}`)
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'task_comments',
+                    filter: `task_id=eq.${taskId}`,
+                },
+                () => {
+                    fetchComments()
+                }
+            )
+            .subscribe()
+
+        return () => {
+            supabase.removeChannel(channel)
+        }
+    }, [isOpen, taskId, fetchComments])
+
+    const commentsCount = commentsRes?.data?.length || 0
+    useEffect(() => {
+        if (isOpen && commentsCount > 0) {
+            chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+        }
+    }, [isOpen, commentsCount])
+
     if (!task) return null
 
     const comments = commentsRes?.data || []
     const assigneeDisplay = task.assigned_user?.full_name || task.assigned_name
     const driveEmbedUrl = getGoogleDriveEmbedUrl(task.evidence_url)
+    const downloadUrl = getGoogleDriveDownloadUrl(task.evidence_url)
     const isDrive = isGoogleDriveUrl(task.evidence_url)
     const isDirectImg = isDirectImageUrl(task.evidence_url)
-    const canStartTask = Boolean(currentUserId && task.status === 'todo' && (task.assigned_to === currentUserId || (!task.assigned_to && canClaimOpen)))
-    const canSubmitRevision = Boolean(currentUserId && task.assigned_to === currentUserId && task.status === 'in_progress')
+    const effectiveStatus = revisionSubmittedLocal ? 'in_progress' : task.status
+    const isRevisionPending = effectiveStatus === 'in_progress' && Number(task.evidence_version || 0) > 0
+    const canStartTask = Boolean(currentUserId && effectiveStatus === 'todo' && (task.assigned_to === currentUserId || (!task.assigned_to && canClaimOpen)))
+    const canSubmitRevision = Boolean(currentUserId && task.assigned_to === currentUserId && effectiveStatus === 'in_progress')
+
+    const uploadScreenshotFile = async (
+        rawFile: File,
+        target: 'revision' | 'chat'
+    ) => {
+        if (!rawFile.type.startsWith('image/')) {
+            onNotify('Hanya file gambar (PNG/JPG/WebP) yang dapat dilampirkan.', 'error')
+            return
+        }
+        const setBusy = target === 'revision' ? setIsUploadingRevImg : setIsUploadingChatImg
+        const setShot = target === 'revision' ? setRevScreenshot : setChatScreenshot
+        setBusy(true)
+        try {
+            const compressed = await compressImageToWebp(rawFile)
+            const fd = new FormData()
+            fd.append('file', compressed)
+            fd.append('task_id', task.id)
+            const res = await apiFetch<ApiDataResponse<{ url: string; storage_path: string }>>('/upload/revision-image', {
+                method: 'POST',
+                body: fd,
+            })
+            if (res.data?.url && res.data?.storage_path) {
+                setShot({ url: res.data.url, storagePath: res.data.storage_path })
+            }
+        } catch (err) {
+            onNotify(getApiErrorMessage(err, 'Gagal mengunggah screenshot revisi'), 'error')
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    const handlePasteScreenshot = (
+        e: React.ClipboardEvent<HTMLElement>,
+        target: 'revision' | 'chat'
+    ) => {
+        const items = e.clipboardData?.items
+        if (!items) return
+        for (const item of Array.from(items)) {
+            if (item.type.startsWith('image/')) {
+                const file = item.getAsFile()
+                if (file) {
+                    e.preventDefault()
+                    void uploadScreenshotFile(file, target)
+                    return
+                }
+            }
+        }
+    }
 
     const handleStartTask = async () => {
         setIsUpdatingStatus(true)
@@ -170,14 +274,21 @@ export function TaskDetailModal({
 
     const handleSendComment = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!commentBody.trim()) return
+        if (!commentBody.trim() && !chatScreenshot) return
         setIsSendingComment(true)
         try {
             await apiFetch(`/tasks/${task.id}/comments`, {
                 method: 'POST',
-                body: JSON.stringify({ body: commentBody.trim(), comment_type: 'comment' }),
+                body: JSON.stringify({
+                    body: commentBody.trim() || 'Melampirkan screenshot.',
+                    comment_type: 'comment',
+                    attachment_url: chatScreenshot?.url || undefined,
+                    attachment_storage_path: chatScreenshot?.storagePath || undefined,
+                    attachment_name: chatScreenshot ? 'Screenshot diskusi' : undefined,
+                }),
             })
             setCommentBody('')
+            setChatScreenshot(null)
             fetchComments()
         } catch (err) {
             onNotify(getApiErrorMessage(err, 'Gagal mengirim komentar'), 'error')
@@ -204,8 +315,8 @@ export function TaskDetailModal({
     }
 
     const handleRequestRevision = async () => {
-        if (!revisionNote.trim()) {
-            onNotify('Isi catatan revisi terlebih dahulu agar pelaksana tahu bagian yang diperbaiki.', 'error')
+        if (!revisionNote.trim() && !revScreenshot) {
+            onNotify('Isi catatan revisi atau lampirkan screenshot agar pelaksana tahu bagian yang diperbaiki.', 'error')
             return
         }
         setIsUpdatingStatus(true)
@@ -214,14 +325,17 @@ export function TaskDetailModal({
                 method: 'PATCH',
                 body: JSON.stringify({
                     status: 'in_progress',
-                    revision_note: revisionNote.trim(),
+                    revision_note: revisionNote.trim() || 'Periksa screenshot revisi terlampir.',
+                    revision_image_url: revScreenshot?.url || undefined,
+                    revision_storage_path: revScreenshot?.storagePath || undefined,
                 }),
             })
             setRevisionNote('')
+            setRevScreenshot(null)
+            setRevisionSubmittedLocal(true)
             onNotify('Permintaan revisi dikirim ke pelaksana')
             onUpdated()
             fetchComments()
-            onClose()
         } catch (err) {
             onNotify(getApiErrorMessage(err, 'Gagal meminta revisi'), 'error')
         } finally {
@@ -229,19 +343,42 @@ export function TaskDetailModal({
         }
     }
 
+    const displayedPoints = task.status === 'done' && typeof task.awarded_points === 'number'
+        ? task.awarded_points
+        : task.poin
+
     return (
         <>
-            <Modal isOpen={isOpen} onClose={onClose} title="Detail &amp; Diskusi Tugas" size="lg">
+            <Modal
+                isOpen={isOpen}
+                onClose={() => {
+                    setRevisionSubmittedLocal(false)
+                    onClose()
+                }}
+                title="Detail &amp; Diskusi Tugas"
+                size="lg"
+            >
                 <div className="space-y-5 max-h-[76vh] overflow-y-auto pr-1 custom-scrollbar">
                     <div className="space-y-2.5">
                         <div className="flex flex-wrap items-center gap-2">
                             <Badge variant="outline">{task.divisi?.nama || 'General'}</Badge>
-                            <Badge className={STATUS_STYLE[task.status] || 'bg-slate-100 text-slate-600'}>
-                                {STATUS_LABEL[task.status] || task.status}
-                            </Badge>
+                            {isRevisionPending ? (
+                                <Badge className="bg-orange-100 text-orange-800 border border-orange-200 font-bold">
+                                    Perlu Revisi
+                                </Badge>
+                            ) : (
+                                <Badge className={STATUS_STYLE[effectiveStatus] || 'bg-slate-100 text-slate-600'}>
+                                    {STATUS_LABEL[effectiveStatus] || effectiveStatus}
+                                </Badge>
+                            )}
                             <Badge className="bg-brand-50 text-brand-700 border border-brand-200">
-                                +{task.poin} XP
+                                +{displayedPoints} Poin
                             </Badge>
+                            {task.point_note && task.status === 'done' && (
+                                <Badge variant="outline" className="text-[11px] text-slate-600">
+                                    {task.point_note}
+                                </Badge>
+                            )}
                             {Number(task.evidence_version || 0) > 0 && (
                                 <Badge variant="outline" className="text-[11px] font-mono">
                                     Versi #{task.evidence_version}
@@ -260,7 +397,7 @@ export function TaskDetailModal({
                                 <User size={13} className="text-slate-400" aria-hidden="true" />
                                 Pelaksana:{' '}
                                 <strong className="text-slate-800">
-                                    {assigneeDisplay || (task.status === 'todo' ? 'Belum diambil' : 'Terdata')}
+                                    {assigneeDisplay || (effectiveStatus === 'todo' ? 'Belum diambil' : 'Terdata')}
                                 </strong>
                             </span>
                             {task.scheduled_at && (
@@ -284,19 +421,31 @@ export function TaskDetailModal({
 
                     {task.evidence_url && (
                         <div className="space-y-2.5 p-3.5 rounded-xl bg-white border border-slate-200 shadow-xs">
-                            <div className="flex items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                                 <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
                                     Hasil Terkirim {Number(task.evidence_version || 0) > 0 ? `(Versi #${task.evidence_version})` : ''}
                                 </p>
-                                <a
-                                    href={task.evidence_url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 hover:underline"
-                                >
-                                    <ExternalLink size={13} aria-hidden="true" />
-                                    {isDrive ? 'Buka di Google Drive' : 'Buka Tautan'}
-                                </a>
+                                <div className="flex items-center gap-3">
+                                    {downloadUrl && (
+                                        <a
+                                            href={downloadUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline"
+                                        >
+                                            <Download size={13} aria-hidden="true" /> Unduh
+                                        </a>
+                                    )}
+                                    <a
+                                        href={task.evidence_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:underline"
+                                    >
+                                        <ExternalLink size={13} aria-hidden="true" />
+                                        {isDrive ? 'Buka Drive' : 'Buka Tautan'}
+                                    </a>
+                                </div>
                             </div>
 
                             {driveEmbedUrl ? (
@@ -414,16 +563,66 @@ export function TaskDetailModal({
                         </form>
                     )}
 
-                    {canReview && task.status === 'review' && (
+                    {canReview && effectiveStatus === 'review' && (
                         <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-3">
-                            <p className="text-xs font-bold text-amber-900">Keputusan Review</p>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-xs font-bold text-amber-900">Keputusan Review</p>
+                                <span className="text-[11px] text-amber-700">
+                                    Bisa tempel screenshot (Ctrl+V). Otomatis dikompres &amp; dihapus saat ACC.
+                                </span>
+                            </div>
                             <textarea
                                 rows={2}
-                                placeholder="Tulis catatan revisi jika ada bagian yang perlu diperbaiki (wajib saat minta revisi)..."
+                                placeholder="Tulis catatan revisi atau tempel screenshot (Ctrl+V) di sini..."
                                 value={revisionNote}
                                 onChange={(e) => setRevisionNote(e.target.value)}
+                                onPaste={(e) => handlePasteScreenshot(e, 'revision')}
                                 className="w-full rounded-lg border border-amber-200 bg-white p-2.5 text-[16px] sm:text-xs text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                             />
+
+                            <div className="flex flex-wrap items-center gap-2">
+                                <input
+                                    ref={revFileInputRef}
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                        const file = e.target.files?.[0]
+                                        if (file) void uploadScreenshotFile(file, 'revision')
+                                        e.target.value = ''
+                                    }}
+                                />
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={isUploadingRevImg}
+                                    onClick={() => revFileInputRef.current?.click()}
+                                    className="bg-white border-amber-300 text-amber-800 hover:bg-amber-100/60 rounded-xl gap-1.5 text-xs"
+                                >
+                                    {isUploadingRevImg
+                                        ? <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                                        : <ImagePlus size={14} aria-hidden="true" />}
+                                    {isUploadingRevImg ? 'Mengompres...' : 'Lampirkan Screenshot'}
+                                </Button>
+
+                                {revScreenshot && (
+                                    <div className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-white p-1.5 pr-2.5">
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img src={revScreenshot.url} alt="Pratinjau screenshot revisi" className="h-9 w-12 rounded-lg object-cover border border-slate-200" />
+                                        <span className="text-xs font-semibold text-slate-700">Screenshot siap</span>
+                                        <button
+                                            type="button"
+                                            aria-label="Hapus screenshot revisi"
+                                            onClick={() => setRevScreenshot(null)}
+                                            className="p-1 rounded-md text-slate-400 hover:text-rose-600"
+                                        >
+                                            <X size={14} aria-hidden="true" />
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+
                             <div className="flex flex-col sm:flex-row gap-2">
                                 <Button
                                     type="button"
@@ -437,7 +636,7 @@ export function TaskDetailModal({
                                     type="button"
                                     variant="outline"
                                     onClick={handleRequestRevision}
-                                    disabled={isUpdatingStatus}
+                                    disabled={isUpdatingStatus || isUploadingRevImg}
                                     className="flex-1 border-amber-300 text-amber-800 hover:bg-amber-100/70 rounded-xl gap-1.5"
                                 >
                                     <RotateCcw size={15} aria-hidden="true" /> Minta Revisi
@@ -447,9 +646,15 @@ export function TaskDetailModal({
                     )}
 
                     <div className="space-y-3 pt-2 border-t border-slate-100">
-                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-                            <MessageSquare size={14} aria-hidden="true" />
-                            <span>Diskusi &amp; Riwayat Revisi ({comments.length})</span>
+                        <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                                <MessageSquare size={14} aria-hidden="true" />
+                                <span>Diskusi &amp; Riwayat Revisi ({comments.length})</span>
+                            </div>
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                                Live
+                            </span>
                         </div>
 
                         {isCommentsLoading ? (
@@ -457,62 +662,146 @@ export function TaskDetailModal({
                         ) : comments.length === 0 ? (
                             <p className="text-xs text-slate-400 py-2">Belum ada catatan atau diskusi pada tugas ini.</p>
                         ) : (
-                            <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                            <div className="space-y-3 max-h-72 overflow-y-auto px-1 py-1 custom-scrollbar">
                                 {comments.map((c) => {
                                     const badge = COMMENT_TYPE_BADGE[c.comment_type]
+                                    const isMine = Boolean(currentUserId && c.author_id === currentUserId)
+                                    const isImageAttachment = Boolean(
+                                        c.attachment_url && (c.attachment_storage_path || isDirectImageUrl(c.attachment_url))
+                                    )
                                     return (
-                                        <div key={c.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1.5">
-                                            <div className="flex items-center justify-between gap-2">
-                                                <div className="flex flex-wrap items-center gap-1.5">
-                                                    <span className="text-xs font-bold text-slate-800">{c.author_name}</span>
-                                                    {badge && (
-                                                        <Badge className={`text-[10px] border ${badge.className}`}>{badge.label}</Badge>
-                                                    )}
-                                                    {c.attachment_version && (
-                                                        <Badge variant="outline" className="text-[10px] font-mono">
-                                                            v{c.attachment_version}
-                                                        </Badge>
-                                                    )}
+                                        <div key={c.id} className={`flex items-end gap-2 ${isMine ? 'justify-end' : 'justify-start'}`}>
+                                            {!isMine && (
+                                                <UserAvatar src={c.author?.avatar_url} name={c.author_name} size="xs" />
+                                            )}
+                                            <div
+                                                className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 space-y-1.5 border ${
+                                                    c.comment_type === 'revision'
+                                                        ? 'bg-amber-50 border-amber-200 text-slate-800'
+                                                        : c.comment_type === 'approval'
+                                                            ? 'bg-emerald-50 border-emerald-200 text-slate-800'
+                                                            : isMine
+                                                                ? 'bg-brand-600 border-brand-600 text-white'
+                                                                : 'bg-slate-50 border-slate-200/80 text-slate-800'
+                                                }`}
+                                            >
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <span className={`text-xs font-bold ${isMine && !badge ? 'text-white' : 'text-slate-800'}`}>
+                                                            {isMine ? 'Anda' : c.author_name}
+                                                        </span>
+                                                        {badge && (
+                                                            <Badge className={`text-[10px] border ${badge.className}`}>{badge.label}</Badge>
+                                                        )}
+                                                        {c.attachment_version && (
+                                                            <Badge variant="outline" className="text-[10px] font-mono bg-white">
+                                                                v{c.attachment_version}
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                    <span className={`text-[10px] shrink-0 ${isMine && !badge ? 'text-brand-100' : 'text-slate-400'}`}>
+                                                        {format(new Date(c.created_at), 'dd MMM HH:mm', { locale: localeId })}
+                                                    </span>
                                                 </div>
-                                                <span className="text-[11px] text-slate-400 shrink-0">
-                                                    {format(new Date(c.created_at), 'dd MMM HH:mm', { locale: localeId })}
-                                                </span>
-                                            </div>
-                                            <p className="text-xs text-slate-700 whitespace-pre-line">{c.body}</p>
-                                            {c.attachment_archived ? (
-                                                <p className="text-[11px] italic text-slate-400">
-                                                    Draf versi #{c.attachment_version || '?'} sudah digantikan versi final; file draf aman dihapus dari Google Drive.
+
+                                                <p className={`text-xs whitespace-pre-line leading-relaxed ${isMine && !badge ? 'text-white' : 'text-slate-700'}`}>
+                                                    {c.body}
                                                 </p>
-                                            ) : c.attachment_url ? (
-                                                <a
-                                                    href={c.attachment_url}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 hover:underline"
-                                                >
-                                                    <ExternalLink size={11} aria-hidden="true" />
-                                                    Lihat lampiran{c.attachment_name ? `: ${c.attachment_name}` : ''}
-                                                </a>
-                                            ) : null}
+
+                                                {c.attachment_archived ? (
+                                                    <p className={`text-[11px] italic ${isMine && !badge ? 'text-brand-100' : 'text-slate-400'}`}>
+                                                        {c.attachment_version
+                                                            ? `Draf versi #${c.attachment_version} sudah digantikan versi final; file draf aman dihapus dari Google Drive.`
+                                                            : 'Lampiran screenshot revisi dibersihkan otomatis setelah tugas di-ACC untuk menghemat ruang.'}
+                                                    </p>
+                                                ) : c.attachment_url ? (
+                                                    isImageAttachment ? (
+                                                        <a
+                                                            href={c.attachment_url}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="block overflow-hidden rounded-xl border border-slate-200 bg-white mt-1"
+                                                        >
+                                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                            <img
+                                                                src={c.attachment_url}
+                                                                alt={c.attachment_name || 'Lampiran screenshot revisi'}
+                                                                className="max-h-52 w-full object-contain bg-slate-900/5"
+                                                            />
+                                                        </a>
+                                                    ) : (
+                                                        <a
+                                                            href={c.attachment_url}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className={`inline-flex items-center gap-1 text-[11px] font-semibold hover:underline ${isMine && !badge ? 'text-white underline' : 'text-brand-600'}`}
+                                                        >
+                                                            <ExternalLink size={11} aria-hidden="true" />
+                                                            Lihat lampiran{c.attachment_name ? `: ${c.attachment_name}` : ''}
+                                                        </a>
+                                                    )
+                                                ) : null}
+                                            </div>
                                         </div>
                                     )
                                 })}
+                                <div ref={chatEndRef} />
+                            </div>
+                        )}
+
+                        {chatScreenshot && (
+                            <div className="inline-flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50/50 p-1.5 pr-2.5">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={chatScreenshot.url} alt="Pratinjau lampiran chat" className="h-9 w-12 rounded-lg object-cover border border-slate-200" />
+                                <span className="text-xs font-semibold text-brand-900">Screenshot siap dikirim</span>
+                                <button
+                                    type="button"
+                                    aria-label="Hapus lampiran screenshot"
+                                    onClick={() => setChatScreenshot(null)}
+                                    className="p-1 rounded-md text-slate-400 hover:text-rose-600"
+                                >
+                                    <X size={14} aria-hidden="true" />
+                                </button>
                             </div>
                         )}
 
                         <form onSubmit={handleSendComment} className="flex items-center gap-2 pt-1">
                             <input
+                                ref={chatFileInputRef}
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                className="hidden"
+                                onChange={(e) => {
+                                    const file = e.target.files?.[0]
+                                    if (file) void uploadScreenshotFile(file, 'chat')
+                                    e.target.value = ''
+                                }}
+                            />
+                            <button
+                                type="button"
+                                aria-label="Lampirkan screenshot di diskusi"
+                                title="Lampirkan gambar (atau tekan Ctrl+V di kolom pesan)"
+                                disabled={isUploadingChatImg}
+                                onClick={() => chatFileInputRef.current?.click()}
+                                className="h-11 w-11 sm:h-10 sm:w-10 shrink-0 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-brand-600 hover:border-brand-200 transition-colors"
+                            >
+                                {isUploadingChatImg
+                                    ? <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                                    : <ImagePlus size={16} aria-hidden="true" />}
+                            </button>
+                            <input
                                 type="text"
                                 aria-label="Tulis komentar diskusi tugas"
-                                placeholder="Tulis balasan atau catatan (mis. Siap, saya revisi...)"
+                                placeholder="Tulis balasan atau tempel screenshot (Ctrl+V)..."
                                 value={commentBody}
                                 onChange={(e) => setCommentBody(e.target.value)}
+                                onPaste={(e) => handlePasteScreenshot(e, 'chat')}
                                 className="flex-1 h-11 sm:h-10 px-3.5 rounded-xl border border-slate-200 bg-white text-[16px] sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                             />
                             <Button
                                 type="submit"
                                 isLoading={isSendingComment}
-                                disabled={!commentBody.trim()}
+                                disabled={(!commentBody.trim() && !chatScreenshot) || isUploadingChatImg}
                                 className="h-11 sm:h-10 px-4 rounded-xl gap-1.5"
                             >
                                 <Send size={14} aria-hidden="true" /> Kirim

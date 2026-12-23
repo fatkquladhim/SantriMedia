@@ -131,12 +131,12 @@ export default function KepegawaianPage() {
 
     return (
         <div className="space-y-6 animate-in fade-in duration-500">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <h1 className="text-3xl font-bold text-slate-900">Kepegawaian & Grading</h1>
-                    <p className="text-slate-500 mt-1">Monitoring performa dan penilaian berkala anggota & staf.</p>
+                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900">Kepegawaian &amp; Grading</h1>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Monitoring performa dan penilaian berkala anggota &amp; staf.</p>
                 </div>
-                <Button className="flex items-center gap-2" onClick={() => openInputModal()}>
+                <Button className="flex items-center gap-2 w-fit" onClick={() => openInputModal()}>
                     <Award size={18} aria-hidden="true" />
                     Input Nilai Baru
                 </Button>
@@ -183,9 +183,60 @@ export default function KepegawaianPage() {
                 </Card>
             </div>
 
-            <Card>
+            {/* Mobile Card List */}
+            <div className="md:hidden space-y-2.5">
+                {isLoading ? (
+                    <div className="rounded-2xl bg-white border border-slate-200 p-8 text-center text-xs text-slate-500">Memuat data penilaian...</div>
+                ) : activeUsers.length === 0 ? (
+                    <div className="rounded-2xl bg-white border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">Belum ada anggota aktif.</div>
+                ) : activeUsers.map((u) => {
+                    const latest = latestByUser.get(u.id)
+                    return (
+                        <div key={u.id} className="rounded-2xl bg-white border border-slate-200/90 p-3.5 shadow-xs space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                    <UserAvatar src={u.avatar_url} name={u.full_name || u.email} size="sm" />
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-bold text-slate-900 truncate">{u.full_name || u.email}</p>
+                                        <p className="text-xs text-slate-500">{u.divisi?.nama || 'Tanpa Divisi'}</p>
+                                    </div>
+                                </div>
+                                {latest?.grade ? (
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <Badge variant={latest.grade === 'A' ? 'success' : latest.grade === 'B' ? 'info' : 'warning'}>
+                                            Grade {latest.grade}
+                                        </Badge>
+                                        {!latest.is_published && <span className="text-xs font-semibold text-amber-600">Draft</span>}
+                                    </div>
+                                ) : (
+                                    <span className="text-xs text-slate-400 shrink-0">Belum dinilai</span>
+                                )}
+                            </div>
+                            <div className="flex items-center justify-between text-xs text-slate-600 bg-slate-50 rounded-xl px-3 py-2">
+                                <span>Skor: <strong>{latest?.skor_teknis != null ? `${latest.skor_teknis}/100` : '-'}</strong></span>
+                                <span>Periode: <strong>{latest ? latest.periode : '-'}</strong></span>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                {latest && !latest.is_published && (
+                                    <Button variant="outline" size="sm" className="flex-1 min-h-[40px]" isLoading={publishingId === latest.id} onClick={() => handlePublish(latest.id)}>
+                                        <CheckCircle2 size={14} className="mr-1" aria-hidden="true" /> Publish
+                                    </Button>
+                                )}
+                                <Button variant="outline" size="sm" className="flex-1 min-h-[40px]" onClick={() => openInputModal(u.id)}>
+                                    Nilai
+                                </Button>
+                                <Button variant="outline" size="sm" className="flex-1 min-h-[40px]" onClick={() => setHistoryUser(u)}>
+                                    <History size={14} className="mr-1" aria-hidden="true" /> Histori
+                                </Button>
+                            </div>
+                        </div>
+                    )
+                })}
+            </div>
+
+            <Card className="hidden md:block">
                 <CardHeader>
-                    <CardTitle>Daftar Penilaian & Grade Anggota</CardTitle>
+                    <CardTitle>Daftar Penilaian &amp; Grade Anggota</CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
                     <Table className="min-w-[640px]">

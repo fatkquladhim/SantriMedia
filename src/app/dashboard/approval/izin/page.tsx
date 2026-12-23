@@ -143,16 +143,16 @@ export default function ApprovalIzinPage() {
 
     return (
         <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 h-full">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-slate-800">Validasi Izin Malam</h1>
-                    <p className="text-slate-500 mt-1">Tinjau dan proses permohonan izin santri atau staf.</p>
+                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-800">Validasi Izin Malam</h1>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Tinjau dan proses permohonan izin santri atau staf.</p>
                 </div>
                 <Button
                     variant="outline"
                     onClick={() => fetchData()}
                     disabled={isLoading}
-                    className="flex items-center gap-2 rounded-xl bg-white hover:bg-slate-50 shadow-sm border-slate-200"
+                    className="flex items-center gap-2 rounded-xl bg-white hover:bg-slate-50 shadow-xs border-slate-200 w-fit"
                 >
                     <RefreshCw size={16} aria-hidden="true" className={isLoading ? 'animate-spin text-brand-600' : 'text-slate-500'} />
                     Muat Ulang Data
@@ -246,42 +246,70 @@ export default function ApprovalIzinPage() {
                 </div>
 
                 <div className="min-w-0 md:col-span-2 space-y-4">
-                    <div className="grid grid-cols-2 gap-4 mb-2">
-                        <div className="bg-white p-4 rounded-2xl flex items-center justify-between border border-slate-200/80 shadow-sm">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                        <div className="bg-white p-3.5 sm:p-4 rounded-2xl flex items-center justify-between gap-2 border border-slate-200/80 shadow-xs">
                             <div>
-                                <p className="text-xs sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest">Disetujui</p>
-                                <p className="text-3xl font-black text-slate-800">{historyIzin.filter((i) => i.status === 'approved').length}</p>
+                                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Disetujui</p>
+                                <p className="text-2xl sm:text-3xl font-bold text-slate-800">{historyIzin.filter((i) => i.status === 'approved').length}</p>
                             </div>
-                            <div className="p-3 bg-brand-50 text-brand-600 rounded-xl">
-                                <Check size={24} aria-hidden="true" />
+                            <div className="p-2.5 sm:p-3 bg-brand-50 text-brand-600 rounded-xl shrink-0">
+                                <Check size={20} aria-hidden="true" />
                             </div>
                         </div>
-                        <div className="bg-white p-4 rounded-2xl flex items-center justify-between border border-slate-200/80 shadow-sm">
+                        <div className="bg-white p-3.5 sm:p-4 rounded-2xl flex items-center justify-between gap-2 border border-slate-200/80 shadow-xs">
                             <div>
-                                <p className="text-xs sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest">Total Riwayat</p>
-                                <p className="text-3xl font-black text-slate-800">{historyIzin.length}</p>
+                                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Riwayat</p>
+                                <p className="text-2xl sm:text-3xl font-bold text-slate-800">{historyIzin.length}</p>
                             </div>
-                            <div className="p-3 bg-slate-100 text-slate-500 rounded-xl">
-                                <History size={24} aria-hidden="true" />
+                            <div className="p-2.5 sm:p-3 bg-slate-100 text-slate-500 rounded-xl shrink-0">
+                                <History size={20} aria-hidden="true" />
                             </div>
                         </div>
                     </div>
 
-                    <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-1">
-                        {isLoading ? (
-                            <div className="flex flex-col justify-center items-center h-64">
-                                <div className="w-10 h-10 border-4 border-slate-200 border-t-slate-400 rounded-full animate-spin" role="status" aria-label="Memuat riwayat izin"></div>
-                                <p className="mt-4 text-slate-500 font-medium">Memuat riwayat izin...</p>
-                            </div>
-                        ) : (
-                            <DataTable
-                                columns={historyColumns}
-                                data={historyIzin || []}
-                                searchKey="pendaftar"
-                                searchPlaceholder="Cari nama pemohon..."
-                            />
-                        )}
-                    </div>
+                    {isLoading ? (
+                        <div className="flex flex-col justify-center items-center h-64 rounded-2xl bg-white border border-slate-200/80">
+                            <div className="w-9 h-9 border-4 border-slate-200 border-t-slate-400 rounded-full animate-spin" role="status" aria-label="Memuat riwayat izin"></div>
+                            <p className="mt-3 text-slate-500 font-medium text-xs">Memuat riwayat izin...</p>
+                        </div>
+                    ) : (
+                        <DataTable
+                            columns={historyColumns}
+                            data={historyIzin || []}
+                            searchKey="pendaftar"
+                            searchPlaceholder="Cari nama pemohon..."
+                            emptyMessage="Belum ada riwayat izin malam."
+                            renderMobileCard={(item) => {
+                                const expired = item.status === 'pending' && isExpired(item)
+                                const start = new Date(item.jam_keluar)
+                                const end = item.estimasi_kembali ? new Date(item.estimasi_kembali) : null
+                                return (
+                                    <div className="rounded-2xl bg-white border border-slate-200/90 p-3.5 shadow-xs space-y-2">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <UserAvatar src={item.user?.avatar_url} name={item.user?.full_name} size="sm" />
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-bold text-slate-800 truncate">{item.user?.full_name}</p>
+                                                    <p className="text-xs text-slate-500 font-mono">NIS: {item.user?.nomor_induk || '-'}</p>
+                                                </div>
+                                            </div>
+                                            <Badge variant={expired ? 'outline' : getStatusVariant(item.status)} className="font-bold text-xs shrink-0">
+                                                {expired ? 'Kedaluwarsa' : item.status === 'approved' ? 'Disetujui' : 'Ditolak'}
+                                            </Badge>
+                                        </div>
+                                        <p className="text-xs text-slate-600 line-clamp-2">{item.alasan}</p>
+                                        <div className="flex items-center gap-3 text-xs text-slate-500 font-medium">
+                                            <span className="inline-flex items-center gap-1">
+                                                <Calendar size={12} className="text-brand-500" aria-hidden="true" />
+                                                {format(start, 'dd MMM yyyy', { locale: id })}
+                                            </span>
+                                            <span>{format(start, 'HH:mm')} - {end ? format(end, 'HH:mm') : '?'}</span>
+                                        </div>
+                                    </div>
+                                )
+                            }}
+                        />
+                    )}
                 </div>
             </div>
 

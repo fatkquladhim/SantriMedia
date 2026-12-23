@@ -11,7 +11,7 @@ import {
     BrandShowcase,
     FormPanel,
 } from '@/components/brand/BrandCanvas'
-import { Clock, LogOut, RefreshCw, XCircle } from 'lucide-react'
+import { Ban, Clock, LogOut, PauseCircle, RefreshCw, XCircle } from 'lucide-react'
 
 const btnPrimary =
     'flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 via-brand-500 to-brand-400 px-4 py-3 text-xs font-bold tracking-wide text-white shadow-md shadow-brand-500/30 transition-all duration-200 hover:from-brand-700 hover:to-brand-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px] sm:rounded-2xl sm:py-3.5 sm:text-sm'
@@ -44,6 +44,8 @@ export default function PendingPage() {
     }
 
     const isRejected = user?.status === 'rejected'
+    const isInactive = user?.status === 'inactive'
+    const isBanned = user?.status === 'banned'
 
     return (
         <AuthShell>
@@ -61,6 +63,87 @@ export default function PendingPage() {
                         <RefreshCw className="h-4 w-4 animate-spin" />
                         Memuat status akun...
                     </div>
+                ) : isBanned ? (
+                    <>
+                        <div className="mb-2 flex flex-col items-center text-center">
+                            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 ring-1 ring-rose-100 sm:mb-5 sm:h-16 sm:w-16">
+                                <Ban size={30} />
+                            </div>
+                            <h2 className="text-xl font-bold leading-tight tracking-tight text-slate-900 sm:text-2xl">
+                                Akun Dibekukan
+                            </h2>
+                            <p className="mt-1.5 max-w-[42ch] text-xs text-slate-500 sm:mt-2 sm:text-sm">
+                                {user.statusReason
+                                    ? `Alasan: ${user.statusReason}`
+                                    : 'Akses akun Anda telah dibekukan oleh admin.'}
+                            </p>
+                        </div>
+
+                        <div className="mt-3 rounded-xl border border-rose-100 bg-rose-50/50 p-3 sm:mt-5 sm:rounded-2xl sm:p-4">
+                            <p className="text-xs font-semibold uppercase tracking-widest text-rose-700/70">
+                                Email terdaftar
+                            </p>
+                            <p className="mt-1 break-all font-mono text-xs text-slate-700">{user.email}</p>
+                        </div>
+
+                        <p className="mt-4 text-center text-xs text-slate-500 sm:text-sm">
+                            Hubungi pengurus atau admin pesantren untuk informasi pemulihan akun.
+                        </p>
+
+                        <div className="mt-4 flex flex-col gap-3 sm:mt-6 sm:flex-row">
+                            <button
+                                type="button"
+                                onClick={() => logout().then(() => router.push('/login'))}
+                                className={btnPrimary}
+                            >
+                                <LogOut size={16} />
+                                Keluar
+                            </button>
+                        </div>
+                    </>
+                ) : isInactive ? (
+                    <>
+                        <div className="mb-2 flex flex-col items-center text-center">
+                            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 ring-1 ring-amber-100 sm:mb-5 sm:h-16 sm:w-16">
+                                <PauseCircle size={30} />
+                            </div>
+                            <h2 className="text-xl font-bold leading-tight tracking-tight text-slate-900 sm:text-2xl">
+                                Akun Non-Aktif
+                            </h2>
+                            <p className="mt-1.5 max-w-[44ch] text-xs text-slate-500 sm:mt-2 sm:text-sm">
+                                {user.statusReason
+                                    ? `Keterangan: ${user.statusReason}`
+                                    : 'Akun Anda saat ini berstatus non-aktif (alumni atau sedang tidak aktif di kepengurusan). Riwayat karya dan portofolio publik Anda tetap tersimpan.'}
+                            </p>
+                        </div>
+
+                        <div className="mt-3 rounded-xl border border-amber-100 bg-amber-50/50 p-3 sm:mt-5 sm:rounded-2xl sm:p-4">
+                            <p className="text-xs font-semibold uppercase tracking-widest text-amber-700/80">
+                                Email terdaftar
+                            </p>
+                            <p className="mt-1 break-all font-mono text-xs text-slate-700">{user.email}</p>
+                        </div>
+
+                        <div className="mt-4 flex flex-col gap-3 sm:mt-6 sm:flex-row">
+                            <button
+                                type="button"
+                                onClick={handleRefresh}
+                                disabled={refreshing}
+                                className={btnPrimary}
+                            >
+                                <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+                                {refreshing ? 'Memeriksa...' : 'Cek Status'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => logout().then(() => router.push('/login'))}
+                                className={btnGhost}
+                            >
+                                <LogOut size={16} />
+                                Keluar
+                            </button>
+                        </div>
+                    </>
                 ) : isRejected ? (
                     <>
                         <div className="mb-2 flex flex-col items-center text-center">
