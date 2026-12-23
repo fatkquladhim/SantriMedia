@@ -90,7 +90,7 @@ function LoginForm() {
             router.push('/login')
         } else if (u.status !== 'active') {
             router.push('/pending')
-        } else if (!u.isProfileComplete) {
+        } else if (u.baseRole !== 'admin' && !u.isProfileComplete) {
             router.push('/dashboard/profile')
         } else {
             router.push('/dashboard')

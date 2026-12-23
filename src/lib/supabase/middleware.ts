@@ -65,6 +65,8 @@ export async function updateSession(request: NextRequest) {
     const hasHookClaims = claims.account_status !== undefined
 
     const accountStatus = (claims.account_status as string) ?? null
+    const baseRole = (claims.base_role as string) ?? null
+    const isAdmin = baseRole === 'admin'
     const isProfileComplete = (claims.is_profile_complete as boolean) ?? null
     const isActive = accountStatus === 'active'
 
@@ -75,15 +77,15 @@ export async function updateSession(request: NextRequest) {
         return NextResponse.redirect(url)
     }
 
-    // RULE 4 - sudah aktif, tapi profil belum lengkap -> lengkapi profil
-    if (isActive && isProfileComplete === false && !isAuthCallback && pathname !== '/dashboard/profile') {
+    // RULE 4 - sudah aktif, tapi profil belum lengkap -> lengkapi profil (admin dikecualikan)
+    if (isActive && !isAdmin && isProfileComplete === false && !isAuthCallback && pathname !== '/dashboard/profile') {
         const url = request.nextUrl.clone()
         url.pathname = '/dashboard/profile'
         return NextResponse.redirect(url)
     }
 
-    // RULE 5 - sudah aktif dan profil lengkap, tapi buka /pending -> dashboard
-    if (isActive && isProfileComplete === true && isPendingPage) {
+    // RULE 5 - sudah aktif dan profil lengkap (atau admin), tapi buka /pending -> dashboard
+    if (isActive && (isAdmin || isProfileComplete === true) && isPendingPage) {
         const url = request.nextUrl.clone()
         url.pathname = '/dashboard'
         return NextResponse.redirect(url)

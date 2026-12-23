@@ -420,15 +420,34 @@ const MODEL_PRESETS = [
     { id: 'openai/gpt-4o-mini', label: 'GPT-4o Mini' },
 ]
 
+const AI_KEY_SESSION_KEY = 'sm_ai_byok_key_v1'
+let logSeq = 0
+
+function nextLogMeta() {
+    logSeq += 1
+    return {
+        id: `log-${logSeq}`,
+        time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    }
+}
+
 function loadAiConfig(): AiByokConfig {
     if (typeof window === 'undefined') return DEFAULT_AI_CONFIG
     try {
         const raw = localStorage.getItem(AI_CONFIG_KEY)
-        if (!raw) return DEFAULT_AI_CONFIG
-        const parsed = JSON.parse(raw) as Partial<AiByokConfig>
+        const parsed = raw ? (JSON.parse(raw) as Partial<AiByokConfig>) : {}
+        // Bersihkan legacy apiKey dari localStorage agar tidak tersimpan permanen di komputer bersama.
+        if (parsed.apiKey) {
+            sessionStorage.setItem(AI_KEY_SESSION_KEY, parsed.apiKey)
+            localStorage.setItem(AI_CONFIG_KEY, JSON.stringify({
+                baseUrl: parsed.baseUrl || DEFAULT_AI_CONFIG.baseUrl,
+                model: parsed.model || DEFAULT_AI_CONFIG.model,
+            }))
+        }
+        const sessionKey = sessionStorage.getItem(AI_KEY_SESSION_KEY) || ''
         return {
             baseUrl: parsed.baseUrl || DEFAULT_AI_CONFIG.baseUrl,
-            apiKey: parsed.apiKey || '',
+            apiKey: sessionKey,
             model: parsed.model || DEFAULT_AI_CONFIG.model,
         }
     } catch {
@@ -459,15 +478,22 @@ export default function AdminAiAgentPage() {
     const [logs, setLogs] = useState<LogEntry[]>([])
 
     const appendLog = (kind: AgentKind, agent: string, options: { payload?: unknown; errorText?: string }) => {
-        const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-        const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+        const { id, time } = nextLogMeta()
         setLogs((prev) => [{ id, time, agent, kind, ...options }, ...prev.slice(0, 19)])
     }
 
     const persistConfig = (next: AiByokConfig) => {
         setAiConfig(next)
         if (typeof window !== 'undefined') {
-            localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(next))
+            localStorage.setItem(AI_CONFIG_KEY, JSON.stringify({
+                baseUrl: next.baseUrl,
+                model: next.model,
+            }))
+            if (next.apiKey.trim()) {
+                sessionStorage.setItem(AI_KEY_SESSION_KEY, next.apiKey)
+            } else {
+                sessionStorage.removeItem(AI_KEY_SESSION_KEY)
+            }
         }
     }
 

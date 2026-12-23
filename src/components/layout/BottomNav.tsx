@@ -58,15 +58,21 @@ export function BottomNav() {
     const isActive = (href: string, exact = false) =>
         exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
 
+    const coreItems = CORE_ITEMS.map((item) =>
+        item.id === 'izin' && user.baseRole === 'admin'
+            ? { ...item, href: '/dashboard/admin/izin' }
+            : item
+    )
+
     // Menu kapsul sudah menampung Beranda, Papan Tugas, dan Izin Malam; sisa menu masuk ke grid mengambang.
     const extraItems = filterSidebarMenu(sidebarMenuConfig, {
         baseRole: user.baseRole,
         dynamicPermissions: user.dynamicPermissions,
     })
         .flatMap((group) => group.items)
-        .filter((item) => !CORE_IDS.has(item.id))
+        .filter((item) => !CORE_IDS.has(item.id) && !(user.baseRole === 'admin' && item.id === 'monitor-izin'))
 
-    const isMenuRouteActive = !CORE_ITEMS.some((item) => isActive(item.href, item.exact))
+    const isMenuRouteActive = !coreItems.some((item) => isActive(item.href, item.exact))
     const isCompactMenu = extraItems.length <= 2
     const compactGridCols = extraItems.length === 1 ? 'grid-cols-2' : 'grid-cols-3'
 
@@ -147,7 +153,7 @@ export function BottomNav() {
             >
                 <div className="mx-auto flex w-full max-w-[340px] items-center justify-center gap-2.5 pointer-events-auto">
                     <div className="flex-1 h-14 px-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-[0_8px_30px_rgba(12,74,110,0.12)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.45)] flex items-center gap-1">
-                        {CORE_ITEMS.map(({ id, label, href, icon: Icon, exact }) => {
+                        {coreItems.map(({ id, label, href, icon: Icon, exact }) => {
                             const active = isActive(href, exact) && !isMenuOpen
                             return (
                                 <Link

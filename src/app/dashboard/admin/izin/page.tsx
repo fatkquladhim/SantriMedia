@@ -18,7 +18,7 @@ import type { LucideIcon } from 'lucide-react'
 import type { ApiListResponse, IzinApi } from '@/types/api'
 
 export default function GlobalIzinMonitorPage() {
-    const { data: izinData, isLoading } = useApi<ApiListResponse<IzinApi>>('/izin?mode=management', { immediate: true })
+    const { data: izinData, isLoading, error } = useApi<ApiListResponse<IzinApi>>('/izin?mode=management', { immediate: true })
 
     const columns: ColumnDef<IzinApi>[] = [
         {
@@ -34,8 +34,8 @@ export default function GlobalIzinMonitorPage() {
                         <User size={18} aria-hidden="true" />
                     </div>
                     <div>
-                        <p className="font-bold text-slate-800 leading-none">{row.original.user?.full_name}</p>
-                        <p className="text-xs sm:text-[10px] text-slate-500 font-medium uppercase mt-1 tracking-tight">ID: {row.original.user?.id.substring(0, 8)}</p>
+                        <p className="font-bold text-slate-800 leading-none">{row.original.user?.full_name || 'Santri'}</p>
+                        <p className="text-xs sm:text-[10px] text-slate-500 font-medium uppercase mt-1 tracking-tight">ID: {row.original.user?.id?.substring(0, 8) || '-'}</p>
                     </div>
                 </div>
             )
@@ -134,6 +134,12 @@ export default function GlobalIzinMonitorPage() {
                     <div className="flex flex-col justify-center items-center h-80">
                         <div className="w-10 h-10 border-4 border-brand-100 border-t-brand-600 rounded-full animate-spin" role="status" aria-label="Memuat data izin"></div>
                         <p className="mt-4 text-brand-800 font-semibold text-xs">Memuat data izin...</p>
+                    </div>
+                ) : error ? (
+                    <div className="flex flex-col justify-center items-center h-64 text-center px-4">
+                        <AlertCircle size={32} className="text-rose-500 mb-2" aria-hidden="true" />
+                        <p className="text-sm font-semibold text-slate-700">Gagal memuat data izin malam</p>
+                        <p className="text-xs text-slate-500 mt-1">{error}</p>
                     </div>
                 ) : (
                     <DataTable

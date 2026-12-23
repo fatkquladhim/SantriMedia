@@ -23,7 +23,7 @@ export default function IzinPage() {
     useEffect(() => {
         if (user) {
             if (isAdmin) {
-                router.push('/dashboard')
+                router.replace('/dashboard/admin/izin')
                 return
             }
             fetchData()
