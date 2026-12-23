@@ -13,6 +13,7 @@ import {
     ClipboardCheck,
     Images,
     Share2,
+    CalendarDays,
     type LucideIcon,
 } from 'lucide-react'
 import type { BaseRole, DynamicPermission } from '@/stores/authStore'
@@ -73,6 +74,12 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
                 label: 'Galeri Karya',
                 icon: Images,
                 href: '/dashboard/karya',
+            },
+            {
+                id: 'kalender-agenda',
+                label: 'Kalender Agenda',
+                icon: CalendarDays,
+                href: '/dashboard/kalender',
             },
         ],
     },

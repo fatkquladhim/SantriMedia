@@ -8,6 +8,7 @@ import { useSidebarStore } from '@/stores/sidebarStore'
 import { sidebarMenuConfig } from '@/config/sidebarMenu'
 import { filterSidebarMenu } from '@/lib/filterSidebarMenu'
 import { BrandMark } from '@/components/brand/Logo'
+import { APP_VERSION } from '@/config/appVersion'
 import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react'
 
 // Desktop only: di HP navigasi ditangani BottomNav + sheet Menu.
@@ -110,7 +111,7 @@ export function Sidebar() {
                 </div>
             </nav>
 
-            <div className="p-3 mt-auto border-t border-slate-100 dark:border-slate-800/60">
+            <div className="p-3 mt-auto border-t border-slate-100 dark:border-slate-800/60 space-y-2">
                 <button
                     type="button"
                     aria-label={!isOpen ? 'Keluar' : undefined}
@@ -124,6 +125,12 @@ export function Sidebar() {
                     <LogOut size={20} aria-hidden="true" className="shrink-0 group-hover:scale-105 transition-transform" />
                     <span className={cn('font-medium', !isOpen && 'hidden')}>Keluar</span>
                 </button>
+                <p className={cn(
+                    'text-[11px] font-medium text-slate-400 dark:text-slate-500 text-center tabular-nums',
+                    isOpen && 'px-3 text-left'
+                )}>
+                    {isOpen ? `Santri Media v${APP_VERSION}` : `v${APP_VERSION}`}
+                </p>
             </div>
         </aside>
     )

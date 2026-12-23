@@ -63,6 +63,8 @@ export interface KaryaItemApi {
     updated_at: string
     social_media_status: 'belum_tayang' | 'terjadwal' | 'sudah_tayang'
     social_media_url: string | null
+    social_media_platform: string | null
+    social_media_scheduled_at: string | null
     social_media_published_at: string | null
     assigned_to: string | null
     assigned_name: string | null

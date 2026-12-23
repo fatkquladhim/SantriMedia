@@ -198,7 +198,7 @@ function RBACTab() {
             {notification && (
                 <div className={`fixed top-8 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-6 py-4 rounded-xl shadow-2xl border animate-in slide-in-from-top-full duration-300 ${notification.type === 'success' ? 'bg-brand-50 border-brand-100 text-brand-800' : 'bg-rose-50 border-rose-100 text-rose-800'}`}>
                     {notification.type === 'success' ? <CheckCircle2 className="text-brand-500" size={24} aria-hidden="true" /> : <AlertCircle className="text-rose-500" size={24} aria-hidden="true" />}
-                    <p className="text-sm font-black">{notification.message}</p>
+                    <p className="text-sm font-bold">{notification.message}</p>
                 </div>
             )}
 
@@ -248,7 +248,7 @@ function RBACTab() {
                                         )}
                                         <Badge
                                             variant={u.base_role === 'admin' ? 'error' : 'info'}
-                                            className={`px-2 py-0.5 text-xs sm:text-[8px] sm:h-4 sm:py-0 sm:px-1.5 uppercase ${selectedUserId === u.id ? 'bg-white/20 border-white/20 text-white' : ''}`}
+                                            className={`px-2 py-0.5 text-[11px] uppercase ${selectedUserId === u.id ? 'bg-white/20 border-white/20 text-white' : ''}`}
                                         >
                                             {u.base_role?.replace('_', ' ')}
                                         </Badge>
@@ -305,7 +305,7 @@ function RBACTab() {
                                         className="bg-brand-600 text-white border-brand-500 shadow-sm"
                                     />
                                     <div>
-                                        <h2 className="text-2xl font-black text-slate-900 leading-none">{userDetail.full_name}</h2>
+                                        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 leading-none">{userDetail.full_name}</h2>
                                         <p className="text-slate-500 font-medium mt-1">{userDetail.email}</p>
                                         <div className="flex items-center gap-2 mt-3">
                                             <Badge variant={getRoleVariant(userDetail.base_role)} className="px-3 py-0.5 rounded-full font-bold tracking-tight uppercase">
@@ -588,7 +588,7 @@ function UsersTab() {
         <div className="space-y-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
-                    <h2 className="text-xl font-black text-slate-900">Daftar Pengguna</h2>
+                    <h2 className="text-lg sm:text-xl font-bold text-slate-900">Daftar Pengguna</h2>
                     <p className="text-slate-500 text-sm">Kelola semua pengguna aktif yang terdaftar dalam sistem.</p>
                 </div>
                 <Button onClick={() => { setCreateError(null); setIsCreateModalOpen(true) }} className="bg-slate-900 hover:bg-slate-800 text-white h-11 px-5 rounded-xl font-bold flex items-center gap-2 shadow-sm">

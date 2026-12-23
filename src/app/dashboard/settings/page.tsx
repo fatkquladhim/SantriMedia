@@ -2,14 +2,16 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import {
-    User, Save, Camera, Bell, Lock, Loader2, CheckCircle2, AlertCircle, ExternalLink
+    User, Save, Camera, Bell, Lock, Loader2, CheckCircle2, AlertCircle, ExternalLink, Trash2
 } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { TabNav, useUrlTab, type TabItem } from '@/components/ui/TabNav'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { InstallAppCard } from '@/components/pwa/PwaSupport'
@@ -25,10 +27,13 @@ const SETTINGS_TABS: TabItem<SettingsTabKey>[] = [
 const VALID_SETTINGS_TABS: readonly SettingsTabKey[] = ['profile', 'account', 'notif']
 
 export default function SettingsPage() {
+    const router = useRouter()
     const { user, setUser } = useAuthStore()
     const [activeTab, setActiveTab] = useUrlTab<SettingsTabKey>(VALID_SETTINGS_TABS, 'profile')
     const [isSaving, setIsSaving] = useState(false)
     const [isUploading, setIsUploading] = useState(false)
+    const [isConfirmClearNotif, setIsConfirmClearNotif] = useState(false)
+    const [isDeletingNotifs, setIsDeletingNotifs] = useState(false)
     const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
 
     const [fullNameDraft, setFullName] = useState<string | null>(null)
@@ -110,6 +115,53 @@ export default function SettingsPage() {
         }
     }
 
+    const handleDeleteOneNotif = async (id: string) => {
+        try {
+            await apiFetch(`/notifications/${id}`, { method: 'DELETE' })
+            fetchNotifs()
+        } catch (err) {
+            setFeedback({ type: 'error', message: getApiErrorMessage(err, 'Gagal menghapus notifikasi.') })
+        }
+    }
+
+    const handleDeleteReadNotifs = async () => {
+        setIsDeletingNotifs(true)
+        try {
+            await apiFetch('/notifications?only_read=true', { method: 'DELETE' })
+            fetchNotifs()
+            setFeedback({ type: 'success', message: 'Notifikasi yang sudah dibaca berhasil dihapus.' })
+        } catch (err) {
+            setFeedback({ type: 'error', message: getApiErrorMessage(err, 'Gagal menghapus notifikasi.') })
+        } finally {
+            setIsDeletingNotifs(false)
+        }
+    }
+
+    const handleDeleteAllNotifs = async () => {
+        setIsDeletingNotifs(true)
+        try {
+            await apiFetch('/notifications', { method: 'DELETE' })
+            setIsConfirmClearNotif(false)
+            fetchNotifs()
+            setFeedback({ type: 'success', message: 'Semua riwayat notifikasi berhasil dihapus.' })
+        } catch (err) {
+            setFeedback({ type: 'error', message: getApiErrorMessage(err, 'Gagal menghapus semua notifikasi.') })
+        } finally {
+            setIsDeletingNotifs(false)
+        }
+    }
+
+    const handleOpenNotif = async (notif: TableRow<'notifications'>) => {
+        if (!notif.is_read) {
+            await apiFetch(`/notifications/${notif.id}/read`, { method: 'PATCH' }).catch(() => {})
+            fetchNotifs()
+        }
+        if (notif.link) {
+            if (notif.link.startsWith('/')) router.push(notif.link)
+            else window.location.assign(notif.link)
+        }
+    }
+
     return (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
@@ -180,7 +232,7 @@ export default function SettingsPage() {
                                         </label>
                                     </div>
                                     <div className="text-center sm:text-left space-y-1.5">
-                                        <h3 className="text-lg font-black text-slate-800">Foto Profil</h3>
+                                        <h3 className="text-base sm:text-lg font-bold text-slate-800">Foto Profil</h3>
                                         <p className="text-sm text-slate-500 max-w-xs">Klik gambar untuk mengunggah foto profil (PNG, JPG, WEBP, atau GIF).</p>
                                         <Link href="/dashboard/profile" className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 hover:text-brand-700">
                                             Edit divisi, alamat & nomor HP di halaman Profil Lengkap <ExternalLink size={13} aria-hidden="true" />
@@ -250,7 +302,7 @@ export default function SettingsPage() {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <h3 className="text-lg font-black text-slate-800">Izin Dinamis Aktif</h3>
+                                    <h3 className="text-base sm:text-lg font-bold text-slate-800">Izin Dinamis Aktif</h3>
                                     {user.dynamicPermissions && user.dynamicPermissions.length > 0 ? (
                                         <div className="flex flex-wrap gap-2">
                                             {user.dynamicPermissions.map((perm) => (
@@ -267,16 +319,40 @@ export default function SettingsPage() {
                         )}
 
                         {activeTab === 'notif' && (
-                            <div className="space-y-6 animate-in fade-in duration-300">
+                            <div className="space-y-5 animate-in fade-in duration-300">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div>
-                                        <h3 className="text-lg font-black text-slate-800">Riwayat Notifikasi</h3>
-                                        <p className="text-sm text-slate-500">Daftar pemberitahuan terbaru untuk akun Anda.</p>
+                                        <h3 className="text-base sm:text-lg font-bold text-slate-800">Riwayat Notifikasi</h3>
+                                        <p className="text-xs sm:text-sm text-slate-500">Daftar pemberitahuan terbaru untuk akun Anda.</p>
                                     </div>
-                                    {notifications.some((n) => !n.is_read) && (
-                                        <Button variant="outline" size="sm" onClick={handleMarkAllRead}>
-                                            <CheckCircle2 size={15} className="mr-1.5" aria-hidden="true" /> Tandai Semua Dibaca
-                                        </Button>
+                                    {notifications.length > 0 && (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            {notifications.some((n) => !n.is_read) && (
+                                                <Button variant="outline" size="sm" onClick={handleMarkAllRead} className="rounded-xl text-xs">
+                                                    <CheckCircle2 size={14} className="mr-1.5" aria-hidden="true" /> Tandai Dibaca
+                                                </Button>
+                                            )}
+                                            {notifications.some((n) => n.is_read) && (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={isDeletingNotifs}
+                                                    onClick={handleDeleteReadNotifs}
+                                                    className="rounded-xl text-xs text-slate-700"
+                                                >
+                                                    <Trash2 size={14} className="mr-1.5" aria-hidden="true" /> Hapus Sudah Dibaca
+                                                </Button>
+                                            )}
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                disabled={isDeletingNotifs}
+                                                onClick={() => setIsConfirmClearNotif(true)}
+                                                className="rounded-xl text-xs border-rose-200 text-rose-600 hover:bg-rose-50"
+                                            >
+                                                <Trash2 size={14} className="mr-1.5" aria-hidden="true" /> Hapus Semua
+                                            </Button>
+                                        </div>
                                     )}
                                 </div>
 
@@ -287,16 +363,31 @@ export default function SettingsPage() {
                                 ) : (
                                     <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden bg-white">
                                         {notifications.map((n) => (
-                                            <div key={n.id} className={cn('p-4 flex items-start justify-between gap-4', !n.is_read && 'bg-brand-50/40')}>
-                                                <div className="space-y-1">
-                                                    <p className="text-sm font-bold text-slate-800">{n.title}</p>
-                                                    <p className="text-xs text-slate-500">{n.message}</p>
-                                                </div>
-                                                {!n.is_read && (
-                                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-700 shrink-0">
-                                                        Baru
-                                                    </span>
-                                                )}
+                                            <div key={n.id} className={cn('p-3.5 sm:p-4 flex items-start justify-between gap-3 transition-colors hover:bg-slate-50/70', !n.is_read && 'bg-brand-50/40')}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenNotif(n)}
+                                                    className="flex-1 min-w-0 text-left space-y-1 cursor-pointer"
+                                                >
+                                                    <div className="flex items-center gap-2">
+                                                        <p className="text-sm font-bold text-slate-800">{n.title}</p>
+                                                        {!n.is_read && (
+                                                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-100 text-brand-700 shrink-0">
+                                                                Baru
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <p className="text-xs text-slate-500 leading-relaxed">{n.message}</p>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Hapus notifikasi ${n.title}`}
+                                                    onClick={() => handleDeleteOneNotif(n.id)}
+                                                    className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                                    title="Hapus notifikasi"
+                                                >
+                                                    <Trash2 size={15} aria-hidden="true" />
+                                                </button>
                                             </div>
                                         ))}
                                     </div>
@@ -305,6 +396,17 @@ export default function SettingsPage() {
                         )}
                 </div>
             </div>
+
+            <ConfirmDialog
+                isOpen={isConfirmClearNotif}
+                title="Hapus semua riwayat notifikasi?"
+                description="Seluruh daftar pemberitahuan pada akun Anda akan dihapus permanen."
+                confirmLabel="Hapus Semua"
+                tone="danger"
+                isLoading={isDeletingNotifs}
+                onConfirm={handleDeleteAllNotifs}
+                onClose={() => setIsConfirmClearNotif(false)}
+            />
         </div>
     )
 }

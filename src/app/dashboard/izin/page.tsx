@@ -88,8 +88,8 @@ export default function IzinPage() {
         <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-slate-800 dark:text-slate-100">Izin Keluar / Bermalam</h1>
-                    <p className="text-slate-500 dark:text-slate-400 mt-1">Ajukan izin dan pantau status persetujuan staf kantor.</p>
+                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-800 dark:text-slate-100">Izin Keluar / Bermalam</h1>
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Ajukan izin dan pantau status persetujuan staf kantor.</p>
                 </div>
                 <Button
                     className="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl shadow-sm"

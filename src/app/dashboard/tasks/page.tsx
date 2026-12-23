@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
@@ -12,7 +13,6 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { TabNav, useUrlTab, type TabItem } from '@/components/ui/TabNav'
-import { TaskDetailModal } from '@/components/tasks/TaskDetailModal'
 import { DriveFilePickerModal } from '@/components/drive/DriveFilePickerModal'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
 import {
@@ -22,7 +22,7 @@ import {
 } from '@/lib/googleDrive'
 import {
     CheckCircle2, Clock, PlayCircle, AlertCircle, FolderOpen,
-    ExternalLink, Search, Trash2, ClipboardList, Plus, Calendar, MessageSquare
+    ExternalLink, Search, Trash2, ClipboardList, Plus, Calendar, MessageSquare, Lock, Unlock
 } from 'lucide-react'
 import { format, differenceInHours, isPast, isFuture, addDays, addMonths } from 'date-fns'
 import { id } from 'date-fns/locale'
@@ -88,6 +88,7 @@ function Pager({ pagination, onPage }: { pagination?: ApiListResponse<unknown>['
 }
 
 function HistoriView() {
+    const router = useRouter()
     const { user } = useAuthStore()
     const isAdmin = user?.baseRole === 'admin'
 
@@ -124,7 +125,6 @@ function HistoriView() {
 
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
     const [deleteTarget, setDeleteTarget] = useState<TaskApi | null>(null)
-    const [detailTask, setDetailTask] = useState<TaskApi | null>(null)
     const [isDeleting, setIsDeleting] = useState(false)
 
     const [isCreateOpen, setIsCreateOpen] = useState(false)
@@ -164,19 +164,22 @@ function HistoriView() {
 
     const tasks = data?.data || []
 
-    // Deep-link dari notifikasi (?taskId=<uuid>) agar klik notif langsung membuka diskusi tugas terkait.
+    // Redirect kompatibilitas untuk notifikasi lama (?taskId=<uuid>) ke halaman chat penuh.
     useEffect(() => {
         if (typeof window === 'undefined') return
         const params = new URLSearchParams(window.location.search)
         const targetId = params.get('taskId')
         if (!targetId) return
-        params.delete('taskId')
-        const qs = params.toString()
-        window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`)
-        apiFetch<{ data?: TaskApi }>(`/tasks/${encodeURIComponent(targetId)}`)
-            .then((res) => { if (res.data) setDetailTask(res.data) })
-            .catch(() => {})
-    }, [])
+        router.replace(`/dashboard/tasks/${encodeURIComponent(targetId)}`)
+    }, [router])
+
+    const handleUnlockSchedule = async (taskId: string) => {
+        try {
+            await apiFetch(`/tasks/${taskId}`, { method: 'PUT', body: JSON.stringify({ scheduled_at: null }) })
+            showNotif('Jadwal dibuka sekarang')
+            refreshAll()
+        } catch (err: unknown) { showNotif(getApiErrorMessage(err, 'Gagal membuka jadwal'), 'error') }
+    }
 
     const openCreateModal = () => {
         setCreateError(null)
@@ -350,13 +353,108 @@ function HistoriView() {
                 </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            {/* Mobile Card List */}
+            <div className="md:hidden space-y-2.5">
+                {isLoading ? (
+                    <div className="rounded-2xl bg-white border border-slate-200 py-10 text-center text-sm text-slate-500">Memuat daftar tugas...</div>
+                ) : tasks.length === 0 ? (
+                    <div className="rounded-2xl bg-white border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500">Tidak ada tugas pada filter ini.</div>
+                ) : tasks.map((t: TaskApi) => {
+                    const isScheduledFuture = Boolean(t.scheduled_at && isFuture(new Date(t.scheduled_at)))
+                    const isOverdue = Boolean(t.deadline && isPast(new Date(t.deadline)) && t.status !== 'done' && t.status !== 'cancelled')
+                    const assigneeName = t.assigned_user?.full_name || t.assigned_name
+                    const isMyTask = Boolean(user?.id && t.assigned_to === user.id)
+                    const canClaimOpenRow = Boolean(!isAdmin && !t.assigned_to && t.status === 'todo' && !isScheduledFuture)
+                    const canApproveRow = t.status === 'review' && (isAdmin || !isMyTask)
+
+                    return (
+                        <div key={t.id} className="rounded-2xl bg-white border border-slate-200/90 p-3.5 shadow-xs space-y-2.5">
+                            <div className="flex items-start justify-between gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => router.push(`/dashboard/tasks/${t.id}`)}
+                                    className="font-bold text-sm text-slate-900 text-left line-clamp-2 hover:text-brand-600"
+                                >
+                                    {t.judul}
+                                </button>
+                                {t.status === 'in_progress' && Number(t.evidence_version || 0) > 0 ? (
+                                    <Badge className="text-xs bg-orange-100 text-orange-800 border border-orange-200 font-bold shrink-0">Perlu Revisi</Badge>
+                                ) : (
+                                    <Badge className={`text-xs shrink-0 ${STATUS_STYLE[t.status] || 'bg-slate-100 text-slate-600'}`}>
+                                        {STATUS_LABEL[t.status] || t.status.replace('_', ' ')}
+                                    </Badge>
+                                )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                                <Badge variant="outline" className="text-xs">{t.divisi?.nama || 'General'}</Badge>
+                                <span className="font-bold text-brand-700">+{t.awarded_points ?? t.poin} Poin</span>
+                                {isScheduledFuture && (
+                                    <Badge className="bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs gap-1 inline-flex items-center">
+                                        <Lock size={10} aria-hidden="true" /> Terjadwal
+                                    </Badge>
+                                )}
+                                {isOverdue && <Badge className="bg-rose-100 text-rose-700 text-xs">Terlambat</Badge>}
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                                {assigneeName ? (
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <UserAvatar src={t.assigned_user?.avatar_url} name={assigneeName} size="xs" />
+                                        <span className="truncate font-medium text-slate-700">{assigneeName}</span>
+                                    </div>
+                                ) : (
+                                    <span className="italic">Belum diambil</span>
+                                )}
+                                <span className="shrink-0">
+                                    {t.deadline ? `Deadline ${format(new Date(t.deadline), 'dd MMM', { locale: id })}` : 'Tanpa deadline'}
+                                </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                                <Button size="sm" variant="outline" onClick={() => router.push(`/dashboard/tasks/${t.id}`)} className="flex-1 h-10 rounded-xl text-xs gap-1.5">
+                                    <MessageSquare size={14} aria-hidden="true" /> Ruang Chat &amp; Review
+                                </Button>
+                                {isScheduledFuture && (
+                                    <Button size="sm" variant="outline" onClick={() => handleUnlockSchedule(t.id)} className="h-10 rounded-xl text-xs border-indigo-200 text-indigo-700 gap-1">
+                                        <Unlock size={13} aria-hidden="true" /> Buka
+                                    </Button>
+                                )}
+                                {!isScheduledFuture && (canClaimOpenRow || (isMyTask && t.status === 'todo')) && (
+                                    <Button size="sm" onClick={() => handleStartTask(t.id)} className="h-10 rounded-xl text-xs gap-1">
+                                        <PlayCircle size={13} aria-hidden="true" /> Mulai
+                                    </Button>
+                                )}
+                                {canApproveRow && (
+                                    <Button size="sm" onClick={() => handleApprove(t.id)} className="h-10 rounded-xl text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
+                                        ACC
+                                    </Button>
+                                )}
+                                {t.status !== 'done' && (
+                                    <button
+                                        type="button"
+                                        aria-label={`Hapus tugas ${t.judul}`}
+                                        onClick={() => setDeleteTarget(t)}
+                                        className="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-slate-200 text-slate-400 hover:text-rose-500 hover:bg-rose-50"
+                                    >
+                                        <Trash2 size={15} aria-hidden="true" />
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    )
+                })}
+                <Pager pagination={data?.pagination} onPage={setPage} />
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
                 <Table className="min-w-[760px]">
                     <TableHeader>
                         <TableRow>
                             <TableHead>Tugas</TableHead>
                             <TableHead>Anggota</TableHead>
-                            <TableHead>Jadwal & Deadline</TableHead>
+                            <TableHead>Jadwal &amp; Deadline</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead>Bukti</TableHead>
                             <TableHead className="text-right">Aksi</TableHead>
@@ -372,23 +470,23 @@ function HistoriView() {
                             const isOverdue = Boolean(t.deadline && isPast(new Date(t.deadline)) && t.status !== 'done' && t.status !== 'cancelled')
                             const assigneeName = t.assigned_user?.full_name || t.assigned_name
                             const isMyTask = Boolean(user?.id && t.assigned_to === user.id)
-                            const canClaimOpenRow = Boolean(!isAdmin && !t.assigned_to && t.status === 'todo')
+                            const canClaimOpenRow = Boolean(!isAdmin && !t.assigned_to && t.status === 'todo' && !isScheduledFuture)
                             const canApproveRow = t.status === 'review' && (isAdmin || !isMyTask)
                             return (
                                 <TableRow key={t.id}>
                                     <TableCell>
                                         <button
                                             type="button"
-                                            onClick={() => setDetailTask(t)}
+                                            onClick={() => router.push(`/dashboard/tasks/${t.id}`)}
                                             className="font-semibold text-slate-800 hover:text-brand-600 max-w-[220px] truncate block text-left cursor-pointer"
                                         >
                                             {t.judul}
                                         </button>
                                         <div className="flex items-center gap-1.5 mt-1">
-                                            <span className="text-xs sm:text-[10px] text-slate-500">{t.divisi?.nama || 'General'}</span>
+                                            <span className="text-xs text-slate-500">{t.divisi?.nama || 'General'}</span>
                                             {isScheduledFuture && (
-                                                <Badge className="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px]">
-                                                    Terjadwal
+                                                <Badge className="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] gap-1 inline-flex items-center">
+                                                    <Lock size={10} aria-hidden="true" /> Terjadwal
                                                 </Badge>
                                             )}
                                         </div>
@@ -414,16 +512,16 @@ function HistoriView() {
                                         )}
                                         <div className="flex items-center gap-1.5">
                                             <span>Deadline: {t.deadline ? format(new Date(t.deadline), 'dd MMM yyyy', { locale: id }) : '-'}</span>
-                                            {isOverdue && <Badge className="bg-rose-100 text-rose-700 text-[10px]">Terlambat</Badge>}
+                                            {isOverdue && <Badge className="bg-rose-100 text-rose-700 text-[11px]">Terlambat</Badge>}
                                         </div>
                                     </TableCell>
                                     <TableCell>
                                         {t.status === 'in_progress' && Number(t.evidence_version || 0) > 0 ? (
-                                            <Badge className="text-xs sm:text-[10px] bg-orange-100 text-orange-800 border border-orange-200 font-bold">
+                                            <Badge className="text-xs bg-orange-100 text-orange-800 border border-orange-200 font-bold">
                                                 Perlu Revisi
                                             </Badge>
                                         ) : (
-                                            <Badge className={`text-xs sm:text-[10px] ${STATUS_STYLE[t.status] || 'bg-slate-100 text-slate-600'}`}>
+                                            <Badge className={`text-xs ${STATUS_STYLE[t.status] || 'bg-slate-100 text-slate-600'}`}>
                                                 {STATUS_LABEL[t.status] || t.status.replace('_', ' ')}
                                             </Badge>
                                         )}
@@ -432,29 +530,40 @@ function HistoriView() {
                                         {t.evidence_url ? (
                                             <button
                                                 type="button"
-                                                onClick={() => setDetailTask(t)}
-                                                className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 text-xs font-semibold text-brand-600 hover:underline cursor-pointer"
+                                                onClick={() => router.push(`/dashboard/tasks/${t.id}`)}
+                                                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline cursor-pointer"
                                             >
                                                 <ExternalLink size={12} aria-hidden="true" /> Pratinjau
                                             </button>
                                         ) : <span className="text-xs text-slate-400">-</span>}
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        <div className="flex items-center justify-end gap-1">
-                                            {(canClaimOpenRow || (isMyTask && t.status === 'todo')) && (
+                                        <div className="flex items-center justify-end gap-1.5">
+                                            {isScheduledFuture && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => handleUnlockSchedule(t.id)}
+                                                    className="h-8 px-2.5 text-xs rounded-lg gap-1 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                                                    title="Buka jadwal sekarang agar bisa mulai dikerjakan"
+                                                >
+                                                    <Unlock size={12} aria-hidden="true" /> Buka
+                                                </Button>
+                                            )}
+                                            {!isScheduledFuture && (canClaimOpenRow || (isMyTask && t.status === 'todo')) && (
                                                 <Button
                                                     size="sm"
                                                     onClick={() => handleStartTask(t.id)}
-                                                    className="h-11 px-3 sm:h-7 sm:px-2.5 text-xs sm:text-[10px] rounded-lg gap-1"
+                                                    className="h-8 px-2.5 text-xs rounded-lg gap-1"
                                                 >
-                                                    <PlayCircle size={12} aria-hidden="true" /> {canClaimOpenRow ? 'Ambil Tugas' : 'Kerjakan'}
+                                                    <PlayCircle size={12} aria-hidden="true" /> {canClaimOpenRow ? 'Ambil' : 'Kerjakan'}
                                                 </Button>
                                             )}
-                                            {isMyTask && t.status === 'in_progress' && (
+                                            {!isScheduledFuture && isMyTask && t.status === 'in_progress' && (
                                                 <Button
                                                     size="sm"
-                                                    onClick={() => setDetailTask(t)}
-                                                    className="h-11 px-3 sm:h-7 sm:px-2.5 text-xs sm:text-[10px] rounded-lg gap-1"
+                                                    onClick={() => router.push(`/dashboard/tasks/${t.id}`)}
+                                                    className="h-8 px-2.5 text-xs rounded-lg gap-1"
                                                 >
                                                     Kirim Hasil
                                                 </Button>
@@ -462,13 +571,13 @@ function HistoriView() {
                                             <Button
                                                 size="sm"
                                                 variant="outline"
-                                                onClick={() => setDetailTask(t)}
-                                                className="h-11 px-3 sm:h-7 sm:px-2 text-xs sm:text-[10px] rounded-lg gap-1"
+                                                onClick={() => router.push(`/dashboard/tasks/${t.id}`)}
+                                                className="h-8 px-2.5 text-xs rounded-lg gap-1"
                                             >
-                                                <MessageSquare size={12} aria-hidden="true" /> Detail
+                                                <MessageSquare size={12} aria-hidden="true" /> Chat
                                             </Button>
                                             {canApproveRow && (
-                                                <Button size="sm" className="h-11 px-4 sm:h-7 sm:px-2.5 text-xs sm:text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
+                                                <Button size="sm" className="h-8 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
                                                     onClick={() => handleApprove(t.id)}>ACC</Button>
                                             )}
                                             {t.status !== 'done' && (
@@ -476,7 +585,7 @@ function HistoriView() {
                                                     type="button"
                                                     aria-label={`Hapus tugas ${t.judul}`}
                                                     onClick={() => setDeleteTarget(t)}
-                                                    className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
+                                                    className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
                                                 >
                                                     <Trash2 size={14} aria-hidden="true" />
                                                 </button>
@@ -638,17 +747,6 @@ function HistoriView() {
                 </form>
             </Modal>
 
-            <TaskDetailModal
-                task={detailTask}
-                isOpen={!!detailTask}
-                canReview={Boolean(detailTask && (isAdmin || detailTask.assigned_to !== user?.id))}
-                canClaimOpen={!isAdmin}
-                currentUserId={user?.id}
-                onClose={() => setDetailTask(null)}
-                onUpdated={refreshAll}
-                onNotify={showNotif}
-            />
-
             <ConfirmDialog
                 isOpen={!!deleteTarget}
                 title={`Hapus tugas "${deleteTarget?.judul ?? ''}"?`}
@@ -664,6 +762,7 @@ function HistoriView() {
 }
 
 function KanbanView() {
+    const router = useRouter()
     const { user } = useAuthStore()
     const [searchQuery, setSearchQuery] = useState('')
     const [viewMode, switchViewMode] = useUrlTab<KanbanTab>(VALID_KANBAN_TABS, 'all')
@@ -676,7 +775,6 @@ function KanbanView() {
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
     const [isEvidenceModalOpen, setIsEvidenceModalOpen] = useState(false)
     const [selectedTask, setSelectedTask] = useState<TaskApi | null>(null)
-    const [detailTask, setDetailTask] = useState<TaskApi | null>(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [evidenceUrl, setEvidenceUrl] = useState('')
     const [evidenceFileId, setEvidenceFileId] = useState('')
@@ -694,13 +792,8 @@ function KanbanView() {
         const params = new URLSearchParams(window.location.search)
         const targetId = params.get('taskId')
         if (!targetId) return
-        params.delete('taskId')
-        const qs = params.toString()
-        window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`)
-        apiFetch<{ data?: TaskApi }>(`/tasks/${encodeURIComponent(targetId)}`)
-            .then((res) => { if (res.data) setDetailTask(res.data) })
-            .catch(() => {})
-    }, [])
+        router.replace(`/dashboard/tasks/${encodeURIComponent(targetId)}`)
+    }, [router])
 
     const showNotification = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type })
@@ -785,7 +878,7 @@ function KanbanView() {
         const isScheduledFuture = Boolean(task.scheduled_at && isFuture(new Date(task.scheduled_at)))
         const needsRevision = task.status === 'in_progress' && Number(task.evidence_version || 0) > 0
 
-        const openDetail = () => setDetailTask(task)
+        const openDetail = () => router.push(`/dashboard/tasks/${task.id}`)
 
         return (
             <div
@@ -821,20 +914,25 @@ function KanbanView() {
                         <Clock size={12} aria-hidden="true" />
                         {task.deadline ? format(new Date(task.deadline), 'dd MMM', { locale: id }) : '-'}
                     </div>
-                    {task.status === 'todo' && (
+                    {task.status === 'todo' && isScheduledFuture && (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-1 rounded-lg">
+                            <Lock size={11} aria-hidden="true" /> Terjadwal
+                        </span>
+                    )}
+                    {task.status === 'todo' && !isScheduledFuture && (
                         <Button size="sm" variant="outline" onClick={e => { e.stopPropagation(); handleStatusUpdate(task.id, 'in_progress') }}
-                            className="h-11 px-4 sm:h-7 sm:px-2 text-xs sm:text-[10px] gap-1 rounded-lg text-brand-600 border-brand-200 hover:bg-brand-50">
+                            className="h-10 px-3 sm:h-7 sm:px-2 text-xs gap-1 rounded-lg text-brand-600 border-brand-200 hover:bg-brand-50">
                             <PlayCircle size={12} aria-hidden="true" /> Ambil
                         </Button>
                     )}
-                    {task.status === 'in_progress' && isAssignedToMe && (
+                    {task.status === 'in_progress' && isAssignedToMe && !isScheduledFuture && (
                         <Button size="sm" variant="outline" onClick={e => { e.stopPropagation(); openEvidenceModal(task) }}
-                            className="h-11 px-4 sm:h-7 sm:px-2 text-xs sm:text-[10px] gap-1 rounded-lg text-brand-600 border-brand-200 hover:bg-brand-50">
+                            className="h-10 px-3 sm:h-7 sm:px-2 text-xs gap-1 rounded-lg text-brand-600 border-brand-200 hover:bg-brand-50">
                             <CheckCircle2 size={12} aria-hidden="true" /> Serahkan
                         </Button>
                     )}
                     {task.status === 'review' && (
-                        <div className="flex items-center gap-1 text-xs sm:text-[9px] font-black text-amber-600 uppercase">
+                        <div className="flex items-center gap-1 text-xs font-bold text-amber-600 uppercase">
                             <MessageSquare size={11} aria-hidden="true" /> Diskusi / Review
                         </div>
                     )}
@@ -873,12 +971,12 @@ function KanbanView() {
                     <div className="flex items-center gap-3 bg-white/5 border border-white/10 p-2 rounded-xl w-fit">
                         <div className="px-4 py-2 text-center">
                             <p className="text-xs sm:text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total</p>
-                            <p className="text-xl font-black text-white">{data?.pagination?.total ?? filteredTasks.length}</p>
+                            <p className="text-xl font-bold text-white">{data?.pagination?.total ?? filteredTasks.length}</p>
                         </div>
                         <div className="w-px h-8 bg-white/10" />
                         <div className="px-4 py-2 text-center">
                             <p className="text-xs sm:text-[10px] font-bold text-brand-400 uppercase tracking-widest">Selesai</p>
-                            <p className="text-xl font-black text-white">{doneData?.pagination?.total ?? 0}</p>
+                            <p className="text-xl font-bold text-white">{doneData?.pagination?.total ?? 0}</p>
                         </div>
                     </div>
                 </div>
@@ -1024,17 +1122,6 @@ function KanbanView() {
                 isOpen={isDrivePickerOpen}
                 onClose={() => setIsDrivePickerOpen(false)}
                 onSelect={handlePickDriveFile}
-            />
-
-            <TaskDetailModal
-                task={detailTask}
-                isOpen={!!detailTask}
-                canReview={false}
-                canClaimOpen={true}
-                currentUserId={user?.id}
-                onClose={() => setDetailTask(null)}
-                onUpdated={fetchData}
-                onNotify={showNotification}
             />
         </div>
     )

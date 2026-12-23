@@ -818,8 +818,10 @@ export type Database = {
           priority: Database["public"]["Enums"]["task_priority"]
           scheduled_at: string | null
           show_in_portfolio: boolean
+          social_media_platform: string | null
           social_media_published_at: string | null
           social_media_published_by: string | null
+          social_media_scheduled_at: string | null
           social_media_status: string
           social_media_url: string | null
           status: Database["public"]["Enums"]["task_status"]

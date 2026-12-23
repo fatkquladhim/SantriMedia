@@ -51,6 +51,20 @@ export class ApiError extends Error {
     }
 }
 
+// Listener ringan agar cache GET (useApi) otomatis dibersihkan saat mutasi sukses tanpa import melingkar.
+const mutationListeners = new Set<(endpoint: string) => void>();
+
+export function onApiMutation(listener: (endpoint: string) => void): () => void {
+    mutationListeners.add(listener);
+    return () => { mutationListeners.delete(listener); };
+}
+
+function notifyMutation(endpoint: string, method?: string) {
+    const normalized = (method || 'GET').toUpperCase();
+    if (normalized === 'GET' || normalized === 'HEAD' || normalized === 'OPTIONS') return;
+    mutationListeners.forEach((fn) => fn(endpoint));
+}
+
 export async function apiFetch<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const token = await getCachedToken();
 
@@ -86,6 +100,7 @@ export async function apiFetch<T = unknown>(endpoint: string, options: RequestIn
                     retryData?.errors
                 );
             }
+            notifyMutation(endpoint, options.method);
             return retryData as T;
         }
         throw new ApiError(401, 'Sesi Anda telah berakhir. Silakan login kembali.');
@@ -101,6 +116,7 @@ export async function apiFetch<T = unknown>(endpoint: string, options: RequestIn
         );
     }
 
+    notifyMutation(endpoint, options.method);
     return data as T;
 }
 

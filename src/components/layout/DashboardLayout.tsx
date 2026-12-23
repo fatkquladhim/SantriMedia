@@ -34,7 +34,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
             <div className="flex flex-col flex-1 min-w-0 bg-transparent">
                 <Header />
-                <main className="flex-1 overflow-y-auto p-4 pb-24 lg:p-8 lg:pb-8 custom-scrollbar">
+                <main className="flex-1 overflow-y-auto px-4 pt-4 pb-24 lg:px-8 lg:py-6 custom-scrollbar">
                     <div className="mx-auto max-w-[1400px]">
                         <PwaSupport />
                         {children}

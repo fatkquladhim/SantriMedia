@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { apiFetch } from '@/lib/api'
+import { apiFetch, onApiMutation } from '@/lib/api'
 
 interface UseApiResponse<T> {
     data: T | null
@@ -9,19 +9,23 @@ interface UseApiResponse<T> {
     mutate: (newData: T | ((prev: T | null) => T)) => void
 }
 
-// Disimpan di luar React agar cache bertahan saat komponen unmount/remount selama navigasi.
 interface CacheEntry {
     data: unknown
     fetchedAt: number
     inFlight: Promise<unknown> | null
 }
 
-const CACHE_TTL_MS = 60_000       // 60s: serve from cache, no network call
-const STALE_TTL_MS = 300_000      // 5min: serve stale data immediately, revalidate in background
+interface RequestState<T> {
+    endpoint: string
+    data: T | null
+    isLoading: boolean
+    error: string | null
+}
 
+const CACHE_TTL_MS = 60_000
 const apiCache = new Map<string, CacheEntry>()
 
-/** Manually invalidate one or all cache entries. Call after mutations. */
+/** Hapus satu entri cache atau seluruh cache. */
 export function invalidateCache(endpoint?: string) {
     if (endpoint) {
         apiCache.delete(endpoint)
@@ -30,9 +34,35 @@ export function invalidateCache(endpoint?: string) {
     }
 }
 
+/** Hapus seluruh entri cache yang diawali prefix modul (mis. '/tasks' atau '/notifications'). */
+export function invalidateCacheByPrefix(prefix: string) {
+    const clean = prefix.startsWith('/') ? prefix : `/${prefix}`
+    for (const key of Array.from(apiCache.keys())) {
+        if (key === clean || key.startsWith(`${clean}?`) || key.startsWith(`${clean}/`)) {
+            apiCache.delete(key)
+        }
+    }
+}
+
+// Setiap mutasi sukses (POST/PUT/PATCH/DELETE) otomatis membersihkan cache modul terkait agar pindah tab tidak pernah basi.
+onApiMutation((endpoint) => {
+    const pathOnly = endpoint.split('?')[0]
+    const firstSegment = pathOnly.split('/').filter(Boolean)[0]
+    if (firstSegment) {
+        invalidateCacheByPrefix(`/${firstSegment}`)
+    }
+})
+
+function readCached(endpoint: string): CacheEntry | undefined {
+    if (!endpoint) return undefined
+    const entry = apiCache.get(endpoint)
+    if (!entry || entry.fetchedAt === 0) return undefined
+    return entry
+}
+
 /**
- * Custom hook to handle data fetching via apiFetch wrapper.
- * Strategy: cache-first with stale-while-revalidate.
+ * Custom hook data fetching dengan cache-first + stale-while-revalidate.
+ * State terikat pada endpoint aktif sehingga pergantian tab langsung sinkron dan kebal race condition.
  */
 export function useApi<T = unknown>(
     initialEndpoint: string,
@@ -40,21 +70,18 @@ export function useApi<T = unknown>(
 ): UseApiResponse<T> {
     const { immediate = true, initialData = null } = options
 
-    const getCachedData = (): T | null => {
-        const entry = apiCache.get(initialEndpoint)
-        if (!entry) return initialData ?? null
-        return entry.data as T
-    }
-
-    const [data, setData] = useState<T | null>(getCachedData)
-    const [isLoading, setIsLoading] = useState<boolean>(() => {
-        if (!immediate) return false
-        const entry = apiCache.get(initialEndpoint)
-        if (!entry) return true
-        return false
+    const [state, setState] = useState<RequestState<T>>(() => {
+        const cached = readCached(initialEndpoint)
+        return {
+            endpoint: initialEndpoint,
+            data: cached ? (cached.data as T) : (initialData ?? null),
+            isLoading: Boolean(immediate && initialEndpoint && !cached),
+            error: null,
+        }
     })
-    const [error, setError] = useState<string | null>(null)
+
     const mountedRef = useRef(true)
+    const requestSeqRef = useRef(0)
 
     useEffect(() => {
         mountedRef.current = true
@@ -64,82 +91,134 @@ export function useApi<T = unknown>(
     const fetchData = useCallback(
         async (overrideEndpoint?: string): Promise<T | null> => {
             const endpoint = overrideEndpoint || initialEndpoint
+            if (!endpoint) return null
 
+            const seq = ++requestSeqRef.current
             const existing = apiCache.get(endpoint)
+            const hasCachedData = Boolean(existing && existing.fetchedAt > 0)
+
             if (existing?.inFlight) {
                 try {
                     const result = await existing.inFlight
-                    if (mountedRef.current) setData(result as T)
+                    if (mountedRef.current && seq === requestSeqRef.current) {
+                        setState({
+                            endpoint: initialEndpoint,
+                            data: result as T,
+                            isLoading: false,
+                            error: null,
+                        })
+                    }
                     return result as T
                 } catch {
                     return null
                 }
             }
 
-            if (mountedRef.current) {
-                setIsLoading(true)
-                setError(null)
+            if (mountedRef.current && !hasCachedData) {
+                setState((prev) => ({
+                    endpoint: initialEndpoint,
+                    data: prev.endpoint === initialEndpoint ? prev.data : (initialData ?? null),
+                    isLoading: true,
+                    error: null,
+                }))
             }
 
             const request = apiFetch(endpoint)
-
-            apiCache.set(endpoint, { data: existing?.data ?? null, fetchedAt: existing?.fetchedAt ?? 0, inFlight: request })
+            apiCache.set(endpoint, {
+                data: existing?.data ?? null,
+                fetchedAt: existing?.fetchedAt ?? 0,
+                inFlight: request,
+            })
 
             try {
                 const response = await request
                 apiCache.set(endpoint, { data: response, fetchedAt: Date.now(), inFlight: null })
-                if (mountedRef.current) setData(response as T)
+                if (mountedRef.current && seq === requestSeqRef.current) {
+                    setState({
+                        endpoint: initialEndpoint,
+                        data: response as T,
+                        isLoading: false,
+                        error: null,
+                    })
+                }
                 return response as T
             } catch (err: unknown) {
-                apiCache.set(endpoint, { ...(apiCache.get(endpoint)!), inFlight: null })
-                if (mountedRef.current) {
-                    setError(
-                        err instanceof Error && err.message
-                            ? err.message
-                            : 'Terjadi kesalahan sistem'
-                    )
+                const current = apiCache.get(endpoint)
+                if (current) {
+                    apiCache.set(endpoint, { ...current, inFlight: null })
+                }
+                if (mountedRef.current && seq === requestSeqRef.current) {
+                    const fallbackData = (readCached(endpoint)?.data as T | undefined) ?? (initialData ?? null)
+                    setState((prev) => ({
+                        endpoint: initialEndpoint,
+                        data: prev.endpoint === initialEndpoint ? prev.data : fallbackData,
+                        isLoading: false,
+                        error: err instanceof Error && err.message ? err.message : 'Terjadi kesalahan sistem',
+                    }))
                 }
                 return null
-            } finally {
-                if (mountedRef.current) setIsLoading(false)
             }
+        },
+        [initialEndpoint, initialData]
+    )
+
+    useEffect(() => {
+        if (!immediate || !initialEndpoint) return
+
+        const cached = readCached(initialEndpoint)
+        if (!cached || Date.now() - cached.fetchedAt >= CACHE_TTL_MS) {
+            void fetchData()
+        }
+
+        return () => {
+            requestSeqRef.current += 1
+        }
+    }, [initialEndpoint, immediate, fetchData])
+
+    // Saat initialEndpoint baru berubah sebelum effect selesai, langsung tampilkan data cache endpoint baru (bukan sisa tab lama).
+    const cachedForCurrent = readCached(initialEndpoint)
+    const isSameEndpoint = state.endpoint === initialEndpoint
+    const resolvedData = isSameEndpoint
+        ? state.data
+        : (cachedForCurrent ? (cachedForCurrent.data as T) : (initialData ?? null))
+    const resolvedLoading = isSameEndpoint
+        ? state.isLoading
+        : Boolean(immediate && initialEndpoint && !cachedForCurrent)
+    const resolvedError = isSameEndpoint ? state.error : null
+
+    const mutate = useCallback(
+        (newData: T | ((prev: T | null) => T)) => {
+            setState((prev) => {
+                const base = prev.endpoint === initialEndpoint
+                    ? prev.data
+                    : (readCached(initialEndpoint)?.data as T | undefined) ?? null
+                const resolved = typeof newData === 'function'
+                    ? (newData as (previous: T | null) => T)(base)
+                    : newData
+                if (initialEndpoint) {
+                    const entry = apiCache.get(initialEndpoint)
+                    apiCache.set(initialEndpoint, {
+                        data: resolved,
+                        fetchedAt: entry?.fetchedAt || Date.now(),
+                        inFlight: entry?.inFlight ?? null,
+                    })
+                }
+                return {
+                    endpoint: initialEndpoint,
+                    data: resolved,
+                    isLoading: false,
+                    error: null,
+                }
+            })
         },
         [initialEndpoint]
     )
 
-    useEffect(() => {
-        if (!immediate) return
-
-        const entry = apiCache.get(initialEndpoint)
-        const age = entry ? Date.now() - entry.fetchedAt : Infinity
-
-        if (age < CACHE_TTL_MS) {
-            return
-        }
-
-        if (age < STALE_TTL_MS) {
-            fetchData()
-            return
-        }
-
-        fetchData()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [initialEndpoint, immediate])
-
     return {
-        data,
-        isLoading,
-        error,
+        data: resolvedData,
+        isLoading: resolvedLoading,
+        error: resolvedError,
         fetchData,
-        mutate: (newData) => {
-            const resolved = typeof newData === 'function'
-                ? (newData as (previous: T | null) => T)(data)
-                : newData
-            setData(resolved)
-            const entry = apiCache.get(initialEndpoint)
-            if (entry) {
-                apiCache.set(initialEndpoint, { ...entry, data: resolved })
-            }
-        }
+        mutate,
     }
 }

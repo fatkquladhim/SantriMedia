@@ -159,11 +159,11 @@ export default function InventarisPage() {
                     <div className="flex gap-3 sm:gap-4">
                         <div className="bg-white/10 px-5 py-3.5 rounded-xl border border-white/10 flex flex-col items-center">
                             <span className="text-xs sm:text-[10px] font-bold text-brand-300 uppercase tracking-wider mb-1">Unit Siap Pakai</span>
-                            <span className="text-2xl sm:text-3xl font-black">{catalog.reduce((n, i) => n + (i.is_available ? i.jumlah_tersedia : 0), 0)}</span>
+                            <span className="text-2xl sm:text-3xl font-bold">{catalog.reduce((n, i) => n + (i.is_available ? i.jumlah_tersedia : 0), 0)}</span>
                         </div>
                         <div className="bg-white/10 px-5 py-3.5 rounded-xl border border-white/10 flex flex-col items-center">
                             <span className="text-xs sm:text-[10px] font-bold text-amber-300 uppercase tracking-wider mb-1">Pinjaman Aktif</span>
-                            <span className="text-2xl sm:text-3xl font-black">{borrows.filter((i) => i.status === 'approved' || i.status === 'terlambat').length}</span>
+                            <span className="text-2xl sm:text-3xl font-bold">{borrows.filter((i) => i.status === 'approved' || i.status === 'terlambat').length}</span>
                         </div>
                     </div>
                 </div>

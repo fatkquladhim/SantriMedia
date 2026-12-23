@@ -187,7 +187,7 @@ export default function ProfilePage() {
                             <AlertCircle size={24} aria-hidden="true" />
                         </div>
                         <div>
-                            <h3 className="font-black text-lg">Profil Belum Lengkap</h3>
+                            <h3 className="font-bold text-base sm:text-lg">Profil Belum Lengkap</h3>
                             <p className="text-xs font-medium text-amber-700 mt-0.5">Mohon lengkapi divisi dan kontak untuk akses penuh fitur ERP.</p>
                         </div>
                     </div>
@@ -300,7 +300,7 @@ export default function ProfilePage() {
                             <stat.icon size={22} aria-hidden="true" />
                         </div>
                         <p className="text-xs font-bold text-slate-500 uppercase tracking-wider leading-none">{stat.label}</p>
-                        <p className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-none">{stat.val}</p>
+                        <p className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-none">{stat.val}</p>
                     </div>
                 ))}
             </div>

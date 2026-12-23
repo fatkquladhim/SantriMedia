@@ -275,7 +275,7 @@ html.dark :is(.bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/85, .bg-white\
   background-color: #0f172a;
 }
 
-html.dark :is(.bg-slate-50, .bg-slate-50\/90, .bg-slate-50\/70, .bg-slate-50\/60, .bg-slate-50\/50, .bg-slate-50\/40, .bg-slate-50\/30, .bg-slate-50\/20):not([class*="dark:bg-"]) {
+html.dark :is(.bg-slate-50, .bg-slate-50\/90, .bg-slate-50\/80, .bg-slate-50\/70, .bg-slate-50\/60, .bg-slate-50\/50, .bg-slate-50\/40, .bg-slate-50\/30, .bg-slate-50\/20):not([class*="dark:bg-"]) {
   background-color: rgba(30, 41, 59, 0.72);
 }
 
@@ -341,7 +341,7 @@ html.dark :is(.bg-emerald-50, .bg-emerald-50\/70, .bg-emerald-50\/20, .bg-emeral
   background-color: rgba(16, 185, 129, 0.16);
 }
 
-html.dark :is(.bg-amber-50, .bg-amber-50\/70, .bg-amber-50\/50, .bg-amber-50\/40, .bg-amber-50\/30, .bg-amber-50\/20, .bg-amber-100, .bg-amber-100\/70, .bg-yellow-50, .bg-yellow-100):not([class*="dark:bg-"]) {
+html.dark :is(.bg-amber-50, .bg-amber-50\/80, .bg-amber-50\/70, .bg-amber-50\/50, .bg-amber-50\/40, .bg-amber-50\/30, .bg-amber-50\/20, .bg-amber-100, .bg-amber-100\/70, .bg-orange-50, .bg-orange-50\/30, .bg-orange-100, .bg-yellow-50, .bg-yellow-100):not([class*="dark:bg-"]) {
   background-color: rgba(245, 158, 11, 0.16);
 }
 
@@ -365,7 +365,7 @@ html.dark :is(.border-emerald-100, .border-emerald-200, .border-emerald-300):not
   border-color: rgba(52, 211, 153, 0.28);
 }
 
-html.dark :is(.border-amber-100, .border-amber-200, .border-amber-200\/80, .border-amber-200\/50, .border-amber-300, .border-yellow-200):not([class*="dark:border-"]) {
+html.dark :is(.border-amber-100, .border-amber-200, .border-amber-200\/80, .border-amber-200\/70, .border-amber-200\/50, .border-amber-300, .border-orange-200, .border-orange-300, .border-yellow-200):not([class*="dark:border-"]) {
   border-color: rgba(251, 191, 36, 0.28);
 }
 
@@ -389,7 +389,7 @@ html.dark :is(.text-emerald-600, .text-emerald-700, .text-emerald-700\/70, .text
   color: #6ee7b7;
 }
 
-html.dark :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-amber-800\/80, .text-amber-900, .text-yellow-700):not([class*="dark:text-"]) {
+html.dark :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-amber-800\/80, .text-amber-900, .text-orange-700, .text-orange-800, .text-yellow-700):not([class*="dark:text-"]) {
   color: #fcd34d;
 }
 

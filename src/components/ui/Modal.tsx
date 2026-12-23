@@ -83,7 +83,7 @@ export function Modal({
                     </button>
                 </div>
 
-                <div className="overflow-y-auto p-4 max-h-[70vh] sm:p-6">
+                <div className="overflow-y-auto p-4 max-h-[78dvh] sm:p-6 custom-scrollbar">
                     {children}
                 </div>
 

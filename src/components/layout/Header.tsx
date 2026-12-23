@@ -5,12 +5,13 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { 
-    Bell, CheckCircle2, ChevronDown, 
+    Bell, CheckCircle2, ChevronDown, HelpCircle,
     User as UserIcon, Settings, LogOut, Trash2
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { BrandMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
+import { QuickGuideModal } from '@/components/onboarding/QuickGuide'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -29,6 +30,7 @@ function getMobileTitle(pathname: string): string {
     if (pathname === '/dashboard') return 'Beranda'
     if (pathname.startsWith('/dashboard/profile')) return 'Profil'
     if (pathname.startsWith('/dashboard/settings')) return 'Pengaturan'
+    if (pathname.startsWith('/dashboard/tasks/')) return 'Diskusi Tugas'
     const matched = MENU_ITEMS.find((item) => item.href !== '/dashboard' && pathname.startsWith(item.href))
     return matched?.label || 'Beranda'
 }
@@ -41,6 +43,7 @@ export function Header() {
     const [isNotifOpen, setIsNotifOpen] = useState(false)
     const [isProfileOpen, setIsProfileOpen] = useState(false)
     const [isSearchOpen, setIsSearchOpen] = useState(false)
+    const [isGuideOpen, setIsGuideOpen] = useState(false)
     const notifRef = useRef<HTMLDivElement>(null)
     const profileRef = useRef<HTMLDivElement>(null)
 
@@ -160,9 +163,8 @@ export function Header() {
 
     return (
         <header className={cn(
-            "sticky top-0 z-40 h-16 lg:h-20 flex items-center justify-between gap-3 px-4 lg:px-6 shrink-0 transition-all duration-300",
-            "bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80",
-            "lg:mt-4 lg:mr-4 lg:rounded-2xl lg:border lg:shadow-sm"
+            "sticky top-0 z-40 h-16 lg:h-[68px] flex items-center justify-between gap-3 px-4 lg:px-8 shrink-0 transition-all duration-200",
+            "bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80"
         )}>
             <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 lg:hidden">
                 <BrandMark size={26} className="shrink-0" />
@@ -178,7 +180,7 @@ export function Header() {
                 </h2>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-3 shrink-0">
                 <button
                     type="button"
                     aria-label="Cari di aplikasi"
@@ -192,6 +194,16 @@ export function Header() {
                     </kbd>
                 </button>
 
+                <button
+                    type="button"
+                    aria-label="Panduan penggunaan"
+                    title="Panduan penggunaan"
+                    onClick={() => setIsGuideOpen(true)}
+                    className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center text-slate-500 hover:text-brand-600 hover:bg-slate-100/80 dark:hover:bg-slate-800 rounded-xl transition-all cursor-pointer"
+                >
+                    <HelpCircle size={20} aria-hidden="true" />
+                </button>
+
                 <ThemeToggle variant="header" />
 
                 <div className="relative" ref={notifRef}>
@@ -201,7 +213,7 @@ export function Header() {
                         aria-expanded={isNotifOpen}
                         onClick={() => setIsNotifOpen(!isNotifOpen)}
                         className={cn(
-                            "flex h-11 w-11 items-center justify-center text-slate-500 hover:text-brand-600 hover:bg-slate-100/80 dark:hover:bg-slate-800 rounded-xl transition-all relative",
+                            "flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center text-slate-500 hover:text-brand-600 hover:bg-slate-100/80 dark:hover:bg-slate-800 rounded-xl transition-all relative",
                             isPinging && "animate-bounce text-brand-600 bg-brand-50"
                         )}
                     >
@@ -281,7 +293,7 @@ export function Header() {
                         </div>
                         <div className="text-left hidden md:block">
                             <p className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate max-w-[120px]">{user?.fullName || 'Pengguna'}</p>
-                            <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest leading-none mt-0.5">{user?.baseRole.replace('_', ' ')}</p>
+                            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-none mt-0.5">{user?.baseRole.replace('_', ' ')}</p>
                         </div>
                         <ChevronDown size={14} aria-hidden="true" className={cn("text-slate-400 transition-transform duration-300", isProfileOpen && "rotate-180")} />
                     </button>
@@ -289,7 +301,7 @@ export function Header() {
                     {isProfileOpen && (
                         <div className="absolute top-full right-0 mt-3 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/50 rounded-2xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20">
-                                <p className="text-xs font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1">Masuk sebagai</p>
+                                <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Masuk sebagai</p>
                                 <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{user?.email}</p>
                             </div>
                             
@@ -329,6 +341,8 @@ export function Header() {
             {isSearchOpen && (
                 <CommandPalette isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
             )}
+
+            <QuickGuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
         </header>
     )
 }
