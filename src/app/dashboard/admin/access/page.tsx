@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { UserAvatar } from '@/components/ui/UserAvatar'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
 import { Shield, ShieldAlert, User, Check, Search, Loader2, RefreshCw, AlertCircle, Info, ChevronRight, Key, CheckCircle2, Plus, Trash2, LayoutGrid } from 'lucide-react'
 import { format } from 'date-fns'
@@ -227,9 +228,12 @@ function RBACTab() {
                                     onClick={() => handleSelectUser(u.id)}
                                     className={`w-full text-left p-3 rounded-xl flex items-center gap-3 transition-all ${selectedUserId === u.id ? 'bg-brand-600 text-white shadow-sm' : 'hover:bg-white hover:shadow-sm text-slate-700'}`}
                                 >
-                                    <div className={`h-10 w-10 shrink-0 rounded-full flex items-center justify-center font-bold text-sm ${selectedUserId === u.id ? 'bg-white/20' : 'bg-slate-200 text-slate-600'}`}>
-                                        {u.full_name?.charAt(0).toUpperCase()}
-                                    </div>
+                                    <UserAvatar
+                                        src={u.avatar_url}
+                                        name={u.full_name || u.email}
+                                        size="md"
+                                        className={selectedUserId === u.id ? 'bg-white/20 text-white border-white/30' : ''}
+                                    />
                                     <div className="min-w-0 flex-1">
                                         <p className="font-semibold truncate leading-tight">{u.full_name}</p>
                                         <p className={`text-xs sm:text-[10px] truncate ${selectedUserId === u.id ? 'text-brand-100' : 'text-slate-500'}`}>{u.email}</p>
@@ -291,9 +295,13 @@ function RBACTab() {
                         <div className="flex-1 lg:overflow-y-auto p-4 lg:p-6 space-y-4 lg:space-y-6 custom-scrollbar">
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 rounded-2xl bg-white border border-slate-200/80 shadow-sm relative overflow-hidden">
                                 <div className="flex items-center gap-5 relative z-10">
-                                    <div className="h-16 w-16 rounded-2xl bg-brand-600 flex items-center justify-center text-white text-2xl font-black shadow-sm">
-                                        {userDetail.full_name?.charAt(0).toUpperCase()}
-                                    </div>
+                                    <UserAvatar
+                                        src={userDetail.avatar_url}
+                                        name={userDetail.full_name || userDetail.email}
+                                        size="xl"
+                                        rounded="2xl"
+                                        className="bg-brand-600 text-white border-brand-500 shadow-sm"
+                                    />
                                     <div>
                                         <h2 className="text-2xl font-black text-slate-900 leading-none">{userDetail.full_name}</h2>
                                         <p className="text-slate-500 font-medium mt-1">{userDetail.email}</p>
@@ -581,9 +589,7 @@ function UsersTab() {
                                         <TableRow key={u.id} className="hover:bg-slate-50/50 transition-colors">
                                             <TableCell className="px-6 py-4">
                                                 <div className="flex items-center gap-3.5">
-                                                    <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center font-bold text-base border border-brand-100 overflow-hidden shrink-0">
-                                                        {u.avatar_url ? <img src={u.avatar_url} alt="" width={40} height={40} className="w-full h-full object-cover" /> : u.full_name?.charAt(0) || 'U'}
-                                                    </div>
+                                                    <UserAvatar src={u.avatar_url} name={u.full_name || u.email} size="md" rounded="xl" />
                                                     <div>
                                                         <div className="font-bold text-slate-800 text-base leading-tight">{u.full_name}</div>
                                                         <div className="text-xs text-slate-500 font-medium mt-0.5">{u.divisi?.nama || 'Tanpa Divisi'}</div>

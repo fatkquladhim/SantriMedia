@@ -1,12 +1,13 @@
 'use client'
 
+import { useState } from 'react'
 import { useApi } from '@/hooks/useApi'
 import { DataTable } from '@/components/ui/DataTable'
 import { Badge } from '@/components/ui/Badge'
+import { UserAvatar } from '@/components/ui/UserAvatar'
 import { 
     Moon, 
     Clock, 
-    User, 
     MapPin, 
     CheckCircle2, 
     AlertCircle, 
@@ -19,6 +20,11 @@ import type { ApiListResponse, IzinApi } from '@/types/api'
 
 export default function GlobalIzinMonitorPage() {
     const { data: izinData, isLoading, error } = useApi<ApiListResponse<IzinApi>>('/izin?mode=management', { immediate: true })
+    const [nowMs] = useState(() => Date.now())
+    const allIzin = izinData?.data || []
+    const isPastReturn = (item: IzinApi) => Boolean(item.estimasi_kembali && new Date(item.estimasi_kembali).getTime() < nowMs)
+    const activeApprovedCount = allIzin.filter((i) => i.status === 'approved' && !isPastReturn(i)).length
+    const activePendingCount = allIzin.filter((i) => i.status === 'pending' && !isPastReturn(i)).length
 
     const columns: ColumnDef<IzinApi>[] = [
         {
@@ -30,9 +36,7 @@ export default function GlobalIzinMonitorPage() {
             },
             cell: ({ row }) => (
                 <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-brand-100 flex items-center justify-center text-brand-700 font-bold">
-                        <User size={18} aria-hidden="true" />
-                    </div>
+                    <UserAvatar src={row.original.user?.avatar_url} name={row.original.user?.full_name} size="sm" />
                     <div>
                         <p className="font-bold text-slate-800 leading-none">{row.original.user?.full_name || 'Santri'}</p>
                         <p className="text-xs sm:text-[10px] text-slate-500 font-medium uppercase mt-1 tracking-tight">ID: {row.original.user?.id?.substring(0, 8) || '-'}</p>
@@ -81,9 +85,14 @@ export default function GlobalIzinMonitorPage() {
             header: 'Status Izin',
             cell: ({ row }) => {
                 const status = row.original.status
-                const config: Partial<Record<IzinApi['status'], { label: string; color: string; icon: LucideIcon }>> = {
-                    pending: { label: 'Menunggu', color: 'bg-amber-100 text-amber-700 border-amber-200', icon: Activity },
-                    approved: { label: 'Izin Aktif', color: 'bg-brand-100 text-brand-700 border-brand-200', icon: CheckCircle2 },
+                const expired = isPastReturn(row.original)
+                const config: Record<string, { label: string; color: string; icon: LucideIcon }> = {
+                    pending: expired
+                        ? { label: 'Kedaluwarsa', color: 'bg-slate-100 text-slate-600 border-slate-200', icon: Clock }
+                        : { label: 'Menunggu', color: 'bg-amber-100 text-amber-700 border-amber-200', icon: Activity },
+                    approved: expired
+                        ? { label: 'Selesai', color: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: CheckCircle2 }
+                        : { label: 'Izin Aktif', color: 'bg-brand-100 text-brand-700 border-brand-200', icon: CheckCircle2 },
                     rejected: { label: 'Ditolak', color: 'bg-rose-100 text-rose-700 border-rose-200', icon: AlertCircle },
                 }
                 const s = config[status] || { label: status, color: 'bg-slate-100', icon: AlertCircle }
@@ -115,14 +124,14 @@ export default function GlobalIzinMonitorPage() {
                         <div className="text-center">
                             <p className="text-xs sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider leading-none mb-1">Lembur Aktif</p>
                             <p className="text-2xl font-black text-brand-600 leading-none">
-                                {izinData?.data?.filter((i) => i.status === 'approved').length || 0}
+                                {activeApprovedCount}
                             </p>
                         </div>
                         <div className="w-px h-8 bg-slate-200"></div>
                         <div className="text-center">
                             <p className="text-xs sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider leading-none mb-1">Menunggu</p>
                             <p className="text-2xl font-black text-amber-600 leading-none">
-                                {izinData?.data?.filter((i) => i.status === 'pending').length || 0}
+                                {activePendingCount}
                             </p>
                         </div>
                     </div>

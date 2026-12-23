@@ -38,14 +38,14 @@ export function getUserPermissionNames(user: Pick<UserApi, 'dynamic_permissions'
 
 export type TaskApi = TableRow<'tasks'> & {
     divisi?: DivisionSummary | null
-    assigned_user?: Pick<TableRow<'profiles'>, 'id' | 'full_name'> | null
-    creator?: Pick<TableRow<'profiles'>, 'id' | 'full_name'> | null
+    assigned_user?: Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'avatar_url'> | null
+    creator?: Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'avatar_url'> | null
 }
 
 export type TaskCommentApi = TableRow<'task_comments'>
 
 export type IzinApi = TableRow<'izin_malam'> & {
-    user?: Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'nomor_induk'> & { nama?: string | null } | null
+    user?: Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'nomor_induk' | 'avatar_url'> & { nama?: string | null } | null
 }
 
 export type InventoryApi = TableRow<'inventaris_alat'>
@@ -63,7 +63,7 @@ export type KategoriAlatApi = {
 
 export type BorrowApi = TableRow<'peminjaman_alat'> & {
     alat?: Pick<InventoryApi, 'id' | 'nama' | 'kategori'> | null
-    user?: Pick<TableRow<'profiles'>, 'id' | 'full_name'> | null
+    user?: Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'avatar_url'> | null
 }
 
 export interface UploadApiResponse {

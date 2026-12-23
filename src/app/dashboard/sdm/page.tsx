@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { UserAvatar } from '@/components/ui/UserAvatar'
 import type { ApiDataResponse, ApiListResponse, TableRow as DbTableRow, UserApi } from '@/types/api'
 import { Award, TrendingUp, UserCheck, AlertTriangle, CheckCircle2, History, AlertCircle } from 'lucide-react'
 import { format } from 'date-fns'
@@ -207,7 +208,12 @@ export default function KepegawaianPage() {
                                 const latest = latestByUser.get(u.id)
                                 return (
                                     <TableRow key={u.id}>
-                                        <TableCell className="font-medium">{u.full_name || u.email}</TableCell>
+                                        <TableCell className="font-medium">
+                                            <div className="flex items-center gap-2.5">
+                                                <UserAvatar src={u.avatar_url} name={u.full_name || u.email} size="sm" />
+                                                <span>{u.full_name || u.email}</span>
+                                            </div>
+                                        </TableCell>
                                         <TableCell>{u.divisi?.nama || '-'}</TableCell>
                                         <TableCell>{latest?.skor_teknis != null ? `${latest.skor_teknis} / 100` : '-'}</TableCell>
                                         <TableCell>

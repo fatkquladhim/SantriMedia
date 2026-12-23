@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { 
     Bell, CheckCircle2, ChevronDown, 
-    User as UserIcon, Settings, LogOut
+    User as UserIcon, Settings, LogOut, Trash2
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { BrandMark } from '@/components/brand/Logo'
@@ -128,6 +128,25 @@ export function Header() {
         }
     }
 
+    const handleDeleteNotif = async (id: string) => {
+        try {
+            await apiFetch(`/notifications/${id}`, { method: 'DELETE' })
+            fetchNotifs()
+        } catch (err) {
+            console.error(err)
+        }
+    }
+
+    const handleDeleteAllNotifs = async () => {
+        if (unreadCount === 0) return
+        try {
+            await apiFetch('/notifications', { method: 'DELETE' })
+            fetchNotifs()
+        } catch (err) {
+            console.error(err)
+        }
+    }
+
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
@@ -194,12 +213,17 @@ export function Header() {
 
                     {isNotifOpen && (
                         <div className="absolute top-full right-0 mt-2 w-80 max-sm:fixed max-sm:top-[68px] max-sm:left-4 max-sm:right-4 max-sm:w-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/50 rounded-2xl shadow-xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-4 duration-200">
-                            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+                            <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 dark:border-slate-800">
                                 <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200">Notifikasi</h3>
                                 {unreadCount > 0 && (
-                                    <button type="button" onClick={handleMarkAllRead} className="text-xs font-semibold text-brand-600 hover:text-brand-700 flex min-h-[44px] sm:min-h-0 items-center gap-1">
-                                        <CheckCircle2 size={12} aria-hidden="true" /> Tandai dibaca
-                                    </button>
+                                    <div className="flex items-center gap-3">
+                                        <button type="button" onClick={handleMarkAllRead} className="text-xs font-semibold text-brand-600 hover:text-brand-700 flex min-h-[44px] sm:min-h-0 items-center gap-1">
+                                            <CheckCircle2 size={12} aria-hidden="true" /> Dibaca
+                                        </button>
+                                        <button type="button" onClick={handleDeleteAllNotifs} className="text-xs font-semibold text-rose-600 hover:text-rose-700 flex min-h-[44px] sm:min-h-0 items-center gap-1">
+                                            <Trash2 size={12} aria-hidden="true" /> Hapus
+                                        </button>
+                                    </div>
                                 )}
                             </div>
                             <div className="max-h-80 overflow-y-auto custom-scrollbar">
@@ -209,18 +233,30 @@ export function Header() {
                                     </div>
                                 ) : (
                                     notifications.map((notif) => (
-                                        <button
+                                        <div
                                             key={notif.id}
-                                            type="button"
-                                            onClick={() => handleMarkRead(notif.id, notif.link)}
-                                            className="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-50 dark:border-slate-800/50 last:border-0 transition-colors group"
+                                            className="flex items-start gap-1 border-b border-slate-50 dark:border-slate-800/50 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
                                         >
-                                            <div className="flex justify-between gap-2">
-                                                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 line-clamp-1 group-hover:text-brand-600 transition-colors">{notif.title}</p>
-                                                {!notif.is_read && <div className="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0 mt-1.5" aria-hidden="true"></div>}
-                                            </div>
-                                            <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{notif.message}</p>
-                                        </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleMarkRead(notif.id, notif.link)}
+                                                className="flex-1 min-w-0 text-left px-4 py-3 group"
+                                            >
+                                                <div className="flex justify-between gap-2">
+                                                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 line-clamp-1 group-hover:text-brand-600 transition-colors">{notif.title}</p>
+                                                    {!notif.is_read && <div className="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0 mt-1.5" aria-hidden="true"></div>}
+                                                </div>
+                                                <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{notif.message}</p>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                aria-label={`Hapus notifikasi ${notif.title}`}
+                                                onClick={() => handleDeleteNotif(notif.id)}
+                                                className="flex h-11 w-10 shrink-0 items-center justify-center text-slate-400 hover:text-rose-600 transition-colors"
+                                            >
+                                                <Trash2 size={14} aria-hidden="true" />
+                                            </button>
+                                        </div>
                                     ))
                                 )}
                             </div>

@@ -6,6 +6,7 @@ import { useApi } from '@/hooks/useApi'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
+import { UserAvatar } from '@/components/ui/UserAvatar'
 import { Modal } from '@/components/ui/Modal'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Input } from '@/components/ui/Input'
@@ -381,9 +382,7 @@ function HistoriView() {
                                     <TableCell>
                                         {assigneeName ? (
                                             <div className="flex items-center gap-2">
-                                                <div className="w-6 h-6 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-xs sm:text-[10px] font-black shrink-0">
-                                                    {assigneeName.charAt(0)}
-                                                </div>
+                                                <UserAvatar src={t.assigned_user?.avatar_url} name={assigneeName} size="xs" />
                                                 <span className="text-sm text-slate-700">{assigneeName}</span>
                                             </div>
                                         ) : t.status === 'todo' ? (
@@ -452,14 +451,16 @@ function HistoriView() {
                                                 <Button size="sm" className="h-11 px-4 sm:h-7 sm:px-2.5 text-xs sm:text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
                                                     onClick={() => handleApprove(t.id)}>ACC</Button>
                                             )}
-                                            <button
-                                                type="button"
-                                                aria-label={`Hapus tugas ${t.judul}`}
-                                                onClick={() => setDeleteTarget(t)}
-                                                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
-                                            >
-                                                <Trash2 size={14} aria-hidden="true" />
-                                            </button>
+                                            {t.status !== 'done' && (
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Hapus tugas ${t.judul}`}
+                                                    onClick={() => setDeleteTarget(t)}
+                                                    className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
+                                                >
+                                                    <Trash2 size={14} aria-hidden="true" />
+                                                </button>
+                                            )}
                                         </div>
                                     </TableCell>
                                 </TableRow>

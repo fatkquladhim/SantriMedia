@@ -16,6 +16,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import { UserAvatar } from '@/components/ui/UserAvatar'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
 import { format, isPast } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
@@ -52,6 +53,7 @@ interface TeamMember {
     id: string
     full_name: string | null
     divisi_id: string | null
+    avatar_url?: string | null
 }
 
 interface Division {
@@ -205,10 +207,10 @@ export default function DashboardOverview() {
     const isStafAlat = hasAnyPermission('staf_alat')
     const isStafKantor = hasAnyPermission('staf_kantor')
 
-    const { data: tasksData, fetchData: fetchTasks } = useApi<ApiListResponse<TaskApi>>('/tasks?status=todo,in_progress,review&limit=1', { immediate: false })
-    const { data: profilesData, fetchData: fetchProfiles } = useApi<ApiListResponse<UserApi>>('/users?limit=1', { immediate: false })
-    const { data: invData, fetchData: fetchInv } = useApi<ApiListResponse<InventoryApi>>('/inventaris?is_available=false&limit=1', { immediate: false })
-    const { data: izinData, fetchData: fetchIzin } = useApi<ApiListResponse<IzinApi>>(
+    const { data: tasksData, isLoading: isTasksLoading, fetchData: fetchTasks } = useApi<ApiListResponse<TaskApi>>('/tasks?status=todo,in_progress,review&limit=1', { immediate: false })
+    const { data: profilesData, isLoading: isProfilesLoading, fetchData: fetchProfiles } = useApi<ApiListResponse<UserApi>>('/users?limit=1', { immediate: false })
+    const { data: invData, isLoading: isInvLoading, fetchData: fetchInv } = useApi<ApiListResponse<InventoryApi>>('/inventaris?is_available=false&limit=1', { immediate: false })
+    const { data: izinData, isLoading: isIzinLoading, fetchData: fetchIzin } = useApi<ApiListResponse<IzinApi>>(
         isKetua ? '/izin?status=approved&limit=1' : '/izin?status=approved',
         { immediate: false }
     )
@@ -221,9 +223,15 @@ export default function DashboardOverview() {
     const { data: divisiData, fetchData: fetchDivisi } = useApi<ApiListResponse<DivisionSummary>>('/divisi', { immediate: false })
     const { data: allTasksData, isLoading: isAllTasksLoading, fetchData: refreshTasks } = useApi<ApiListResponse<DashboardTask>>('/tasks', { immediate: !!isKetua })
 
-    const [isLoading, setIsLoading] = useState(false)
+    const isLoading = isTasksLoading || isProfilesLoading || isInvLoading || isIzinLoading
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
+    const [nowMs] = useState(() => Date.now())
+
+    const activeIzinList = useMemo(
+        () => (izinData?.data || []).filter((i) => !i.estimasi_kembali || new Date(i.estimasi_kembali).getTime() >= nowMs),
+        [izinData?.data, nowMs]
+    )
 
     const todayLabel = useMemo(
         () => new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
@@ -232,14 +240,10 @@ export default function DashboardOverview() {
 
     useEffect(() => {
         if (!user) return
-        const loaders: Promise<unknown>[] = []
-        if (isAdmin || isKetua) loaders.push(fetchTasks())
-        if (isAdmin || isStafAlat) loaders.push(fetchInv())
-        if (isAdmin || isSDM) loaders.push(fetchProfiles())
-        if (isStafKantor || isAdmin) loaders.push(fetchIzin())
-        if (loaders.length === 0) return
-        setIsLoading(true)
-        Promise.all(loaders).finally(() => setIsLoading(false))
+        if (isAdmin || isKetua) fetchTasks()
+        if (isAdmin || isStafAlat) fetchInv()
+        if (isAdmin || isSDM) fetchProfiles()
+        if (isStafKantor || isAdmin) fetchIzin()
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user?.id])
 
@@ -298,13 +302,13 @@ export default function DashboardOverview() {
             { title: 'Total Anggota', value: profilesData?.pagination?.total || 0, icon: Users, color: 'text-brand-600', bg: 'bg-brand-50' },
             { title: 'Tugas Global', value: tasksData?.pagination?.total || 0, icon: ClipboardList, color: 'text-violet-600', bg: 'bg-violet-50' },
             { title: 'Alat Keluar', value: invData?.pagination?.total || 0, icon: Package, color: 'text-amber-600', bg: 'bg-amber-50' },
-            { title: 'Izin Aktif', value: izinData?.pagination?.total || 0, icon: Moon, color: 'text-rose-600', bg: 'bg-rose-50' },
+            { title: 'Izin Aktif', value: activeIzinList.length, icon: Moon, color: 'text-rose-600', bg: 'bg-rose-50' },
         ]
         const stats: DashboardStat[] = []
         if (isSDM) stats.push({ title: 'Total Anggota', value: profilesData?.pagination?.total || 0, icon: Users, color: 'text-brand-600', bg: 'bg-brand-50' })
         if (isKetua) stats.push({ title: 'Tugas Divisi', value: tasksData?.pagination?.total || 0, icon: ClipboardList, color: 'text-violet-600', bg: 'bg-violet-50' })
         if (isStafAlat) stats.push({ title: 'Alat Keluar', value: invData?.pagination?.total || 0, icon: Package, color: 'text-amber-600', bg: 'bg-amber-50' })
-        if (isStafKantor) stats.push({ title: 'Izin Aktif', value: izinData?.pagination?.total || 0, icon: Moon, color: 'text-rose-600', bg: 'bg-rose-50' })
+        if (isStafKantor) stats.push({ title: 'Izin Aktif', value: activeIzinList.length, icon: Moon, color: 'text-rose-600', bg: 'bg-rose-50' })
         if (stats.length === 0) return [
             { title: 'Poin Saya', value: user.totalPoin || 0, icon: Award, color: 'text-indigo-600', bg: 'bg-indigo-50' },
             { title: 'Tugas Aktif', value: myActiveTasks, icon: ClipboardList, color: 'text-brand-600', bg: 'bg-brand-50' },
@@ -392,7 +396,7 @@ export default function DashboardOverview() {
                                             <TableRow key={m.id} className="bg-slate-50/40">
                                                 <TableCell className="font-semibold text-slate-800">
                                                     <div className="flex items-center gap-2">
-                                                        <div className="w-7 h-7 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-xs font-black">{m.full_name?.charAt(0)}</div>
+                                                        <UserAvatar src={m.avatar_url} name={m.full_name} size="xs" />
                                                         {m.full_name}
                                                     </div>
                                                 </TableCell>
@@ -406,7 +410,7 @@ export default function DashboardOverview() {
                                                     {idx === 0 && (
                                                         <TableCell rowSpan={memberTasks.length} className="font-semibold text-slate-800 align-top pt-4">
                                                             <div className="flex items-center gap-2">
-                                                                <div className="w-7 h-7 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-xs font-black">{m.full_name?.charAt(0)}</div>
+                                                                <UserAvatar src={m.avatar_url} name={m.full_name} size="xs" />
                                                                 {m.full_name}
                                                             </div>
                                                         </TableCell>
@@ -555,12 +559,12 @@ export default function DashboardOverview() {
                                     <Activity className="text-brand-400" size={22} aria-hidden="true" /> Monitoring Izin Aktif
                                 </h3>
                                 <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2">
-                                    {(izinData?.data || []).length === 0 ? (
+                                    {activeIzinList.length === 0 ? (
                                         <p className="text-center py-8 text-sm text-slate-400">Tidak ada santri yang sedang izin malam.</p>
-                                    ) : (izinData?.data || []).map((izin) => (
+                                    ) : activeIzinList.map((izin) => (
                                         <div key={izin.id} className="p-3.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-8 h-8 rounded-full bg-brand-500/20 flex items-center justify-center font-bold text-xs">{izin.user?.full_name?.charAt(0)}</div>
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <UserAvatar src={izin.user?.avatar_url} name={izin.user?.full_name} size="sm" className="border-white/20 bg-brand-500/20 text-white" />
                                                 <p className="font-bold text-sm truncate max-w-[150px]">{izin.user?.full_name}</p>
                                             </div>
                                             <Badge className="bg-brand-500/20 text-brand-300 border-none">Aktif</Badge>

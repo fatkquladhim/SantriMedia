@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { DataTable } from '@/components/ui/DataTable'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { UserAvatar } from '@/components/ui/UserAvatar'
 import { TabNav, useUrlTab, type TabItem } from '@/components/ui/TabNav'
 import {
     Box,
@@ -49,7 +50,7 @@ type BorrowRecord = {
     id: string
     estimasi_kembali: string
     alat?: { nama: string } | null
-    user?: { full_name?: string | null } | null
+    user?: { full_name?: string | null; avatar_url?: string | null } | null
 }
 
 type ImportResult = { imported: unknown[]; errors: { row: number; error: string }[] }
@@ -396,9 +397,7 @@ export default function AdminInventarisPage() {
                                         <tr key={b.id} className="hover:bg-brand-50/30 transition-colors">
                                             <td className="px-5 py-4">
                                                 <div className="flex items-center gap-2.5">
-                                                    <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center font-bold text-xs">
-                                                        {b.user?.full_name?.charAt(0)}
-                                                    </div>
+                                                    <UserAvatar src={b.user?.avatar_url} name={b.user?.full_name} size="sm" />
                                                     <span className="font-bold text-slate-700 text-sm">{b.user?.full_name}</span>
                                                 </div>
                                             </td>

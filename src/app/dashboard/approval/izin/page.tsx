@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { UserAvatar } from '@/components/ui/UserAvatar'
 import { Check, X, Clock, FileText, RefreshCw, Calendar, CheckCircle2, History, AlertCircle } from 'lucide-react'
 import { format } from 'date-fns'
 import { id } from 'date-fns/locale'
@@ -21,6 +22,7 @@ export default function ApprovalIzinPage() {
     const { data: izinData, isLoading, error, fetchData } = useApi<ApiListResponse<IzinApi>>('/izin?mode=management', { immediate: true })
     const [actionLoading, setActionLoading] = useState<string | null>(null)
     const [rejectTarget, setRejectTarget] = useState<IzinApi | null>(null)
+    const [nowMs] = useState(() => Date.now())
 
     const isAdmin = user?.baseRole === 'admin'
     const canManageIzin = isAdmin || hasPermission('staf_kantor')
@@ -66,9 +68,10 @@ export default function ApprovalIzinPage() {
         )
     }
 
-    const pendingIzin = izinData?.data?.filter((i) => i.status === 'pending') || []
+    const isExpired = (item: IzinApi) => Boolean(item.estimasi_kembali && new Date(item.estimasi_kembali).getTime() < nowMs)
+    const pendingIzin = izinData?.data?.filter((i) => i.status === 'pending' && !isExpired(i)) || []
     const historyIzin = izinData?.data?.filter((i) =>
-        i.status === 'approved' || i.status === 'rejected'
+        i.status === 'approved' || i.status === 'rejected' || (i.status === 'pending' && isExpired(i))
     ) || []
 
     const getStatusVariant = (status: string) => {
@@ -85,9 +88,12 @@ export default function ApprovalIzinPage() {
             accessorKey: 'user.full_name',
             header: 'Pemohon',
             cell: ({ row }) => (
-                <div>
-                    <p className="font-bold text-slate-800 leading-none">{row.original.user?.full_name}</p>
-                    <p className="text-xs sm:text-[10px] text-slate-500 font-mono mt-1">NIS: {row.original.user?.nomor_induk || '-'}</p>
+                <div className="flex items-center gap-2.5">
+                    <UserAvatar src={row.original.user?.avatar_url} name={row.original.user?.full_name} size="sm" />
+                    <div>
+                        <p className="font-bold text-slate-800 leading-none">{row.original.user?.full_name}</p>
+                        <p className="text-xs sm:text-[10px] text-slate-500 font-mono mt-1">NIS: {row.original.user?.nomor_induk || '-'}</p>
+                    </div>
                 </div>
             )
         },
@@ -125,9 +131,10 @@ export default function ApprovalIzinPage() {
             header: 'Keputusan',
             cell: ({ row }) => {
                 const status: string = row.getValue('status')
+                const expired = status === 'pending' && isExpired(row.original)
                 return (
-                    <Badge variant={getStatusVariant(status)} className="font-bold text-xs sm:text-[10px] uppercase tracking-wider px-2 rounded-lg">
-                        {status === 'approved' ? 'Disetujui' : status === 'rejected' ? 'Ditolak' : 'Menunggu'}
+                    <Badge variant={expired ? 'outline' : getStatusVariant(status)} className="font-bold text-xs sm:text-[10px] uppercase tracking-wider px-2 rounded-lg">
+                        {expired ? 'Kedaluwarsa' : status === 'approved' ? 'Disetujui' : status === 'rejected' ? 'Ditolak' : 'Menunggu'}
                     </Badge>
                 )
             }
@@ -180,13 +187,18 @@ export default function ApprovalIzinPage() {
                             ) : pendingIzin.length > 0 ? (
                                 pendingIzin.map((izin) => (
                                     <div key={izin.id} className="bg-white rounded-2xl p-4 border border-amber-200/80 shadow-sm flex flex-col">
-                                        <div className="flex justify-between items-start mb-2">
-                                            <div className="font-bold text-slate-800 leading-tight pr-2">{izin.user?.full_name}</div>
+                                        <div className="flex justify-between items-start gap-2 mb-2">
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <UserAvatar src={izin.user?.avatar_url} name={izin.user?.full_name} size="sm" />
+                                                <div className="min-w-0">
+                                                    <div className="font-bold text-slate-800 leading-tight truncate">{izin.user?.full_name}</div>
+                                                    <p className="text-xs sm:text-[10px] text-slate-500 font-mono mt-0.5">NIS: {izin.user?.nomor_induk || '-'}</p>
+                                                </div>
+                                            </div>
                                             <Badge variant="warning" className="text-xs sm:text-[10px] h-5 bg-amber-50 text-amber-700 border-amber-200 shrink-0">
                                                 Menunggu
                                             </Badge>
                                         </div>
-                                        <p className="text-xs sm:text-[10px] text-slate-500 font-mono mb-3">NIS: {izin.user?.nomor_induk || '-'}</p>
 
                                         <div className="bg-amber-50/50 rounded-lg p-3 text-sm text-slate-700 border border-amber-100 mb-3 relative">
                                             <FileText size={14} className="absolute top-3 left-3 text-amber-500" aria-hidden="true" />

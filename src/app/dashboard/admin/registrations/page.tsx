@@ -9,8 +9,9 @@ import { Input } from '@/components/ui/Input'
 import { Badge } from '@/components/ui/Badge'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { UserAvatar } from '@/components/ui/UserAvatar'
 import { useAuthStore } from '@/stores/authStore'
-import { UserCheck, UserX, RotateCcw, Search, MailCheck, MailWarning, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { UserCheck, UserX, RotateCcw, Search, MailCheck, MailWarning, AlertCircle, CheckCircle2, Trash2 } from 'lucide-react'
 
 type Status = 'pending' | 'active' | 'rejected'
 
@@ -18,6 +19,7 @@ interface Registration {
     id: string
     email: string
     full_name: string | null
+    avatar_url?: string | null
     status: Status
     email_verified: boolean
     base_role: string
@@ -44,6 +46,7 @@ export default function RegistrationsPage() {
     const [busyId, setBusyId] = useState<string | null>(null)
     const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
     const [rejectTarget, setRejectTarget] = useState<Registration | null>(null)
+    const [deleteTarget, setDeleteTarget] = useState<Registration | null>(null)
 
     const isAdmin = hasRole('admin')
 
@@ -122,6 +125,21 @@ export default function RegistrationsPage() {
             load()
         } catch (err: unknown) {
             setNotice({ type: 'err', text: getApiErrorMessage(err, 'Gagal mengembalikan.') })
+        } finally {
+            setBusyId(null)
+        }
+    }
+
+    const deleteRejected = async (id: string) => {
+        setBusyId(id)
+        setNotice(null)
+        try {
+            await apiFetch(`/admin/registrations/${id}`, { method: 'DELETE' })
+            setNotice({ type: 'ok', text: 'Data pendaftaran yang ditolak berhasil dihapus permanen.' })
+            setDeleteTarget(null)
+            load()
+        } catch (err: unknown) {
+            setNotice({ type: 'err', text: getApiErrorMessage(err, 'Gagal menghapus pendaftaran.') })
         } finally {
             setBusyId(null)
         }
@@ -211,7 +229,9 @@ export default function RegistrationsPage() {
                         <div className="divide-y divide-slate-100">
                             {rows.map((r) => (
                                 <div key={r.id} className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-                                    <div className="flex-1 min-w-0">
+                                    <div className="flex items-start gap-3 flex-1 min-w-0">
+                                        <UserAvatar src={r.avatar_url} name={r.full_name || r.email} size="md" />
+                                        <div className="flex-1 min-w-0">
                                         <p className="font-semibold text-slate-800 truncate">
                                             {r.full_name || '(nama belum diisi)'}
                                         </p>
@@ -250,6 +270,7 @@ export default function RegistrationsPage() {
                                                 Alasan: {r.rejection_reason}
                                             </p>
                                         )}
+                                        </div>
                                     </div>
 
                                     <div className="flex gap-2 flex-shrink-0">
@@ -281,15 +302,27 @@ export default function RegistrationsPage() {
                                             </>
                                         )}
                                         {r.status === 'rejected' && (
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                onClick={() => reinstate(r.id)}
-                                                disabled={busyId === r.id}
-                                            >
-                                                <RotateCcw size={14} className="mr-1.5" aria-hidden="true" />
-                                                Kembalikan
-                                            </Button>
+                                            <>
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => reinstate(r.id)}
+                                                    disabled={busyId === r.id}
+                                                >
+                                                    <RotateCcw size={14} className="mr-1.5" aria-hidden="true" />
+                                                    Kembalikan
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => setDeleteTarget(r)}
+                                                    disabled={busyId === r.id}
+                                                    className="border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                                                >
+                                                    <Trash2 size={14} className="mr-1.5" aria-hidden="true" />
+                                                    Hapus Permanen
+                                                </Button>
+                                            </>
                                         )}
                                         {r.status === 'active' && (
                                             <span className="text-xs text-slate-500 self-center">
@@ -315,6 +348,17 @@ export default function RegistrationsPage() {
                 isLoading={busyId !== null}
                 onConfirm={(reason) => { if (rejectTarget) reject(rejectTarget.id, reason) }}
                 onClose={() => setRejectTarget(null)}
+            />
+
+            <ConfirmDialog
+                isOpen={!!deleteTarget}
+                title={`Hapus permanen "${deleteTarget?.email || ''}"?`}
+                description="Profil dan akun login pendaftar yang ditolak ini akan dihapus total dan tidak bisa dikembalikan."
+                confirmLabel="Hapus Permanen"
+                tone="danger"
+                isLoading={busyId !== null}
+                onConfirm={() => { if (deleteTarget) deleteRejected(deleteTarget.id) }}
+                onClose={() => setDeleteTarget(null)}
             />
         </div>
     )
