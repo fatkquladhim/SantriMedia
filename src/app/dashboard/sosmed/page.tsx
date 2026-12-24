@@ -271,7 +271,7 @@ export default function PublikasiSosmedPage() {
                         aria-label="Filter divisi sosmed"
                         value={divisiId}
                         onChange={(e) => setDivisiId(e.target.value)}
-                        className="h-11 sm:h-10 px-3 rounded-xl border border-slate-200 bg-white text-[16px] sm:text-sm text-slate-700"
+                        className="h-11 sm:h-10 px-3 py-0 leading-normal rounded-xl border border-slate-200 bg-white text-[16px] sm:text-sm text-slate-700"
                     >
                         <option value="">Semua Divisi</option>
                         {divisions.map((d) => <option key={d.id} value={d.id}>{d.nama}</option>)}
@@ -280,7 +280,7 @@ export default function PublikasiSosmedPage() {
                         aria-label="Filter tipe karya sosmed"
                         value={evidenceType}
                         onChange={(e) => setEvidenceType(e.target.value)}
-                        className="h-11 sm:h-10 px-3 rounded-xl border border-slate-200 bg-white text-[16px] sm:text-sm text-slate-700"
+                        className="h-11 sm:h-10 px-3 py-0 leading-normal rounded-xl border border-slate-200 bg-white text-[16px] sm:text-sm text-slate-700"
                     >
                         {TYPE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                     </select>
@@ -313,7 +313,7 @@ export default function PublikasiSosmedPage() {
                                 <button
                                     type="button"
                                     onClick={() => setPreviewItem(item)}
-                                    className="aspect-video sm:aspect-auto sm:w-52 shrink-0 bg-slate-100 relative overflow-hidden flex items-center justify-center group cursor-pointer"
+                                    className="aspect-video sm:w-64 sm:self-center sm:ml-4 sm:rounded-xl shrink-0 bg-slate-100 relative overflow-hidden flex items-center justify-center group cursor-pointer"
                                 >
                                     {thumbSrc ? (
                                         // eslint-disable-next-line @next/next/no-img-element

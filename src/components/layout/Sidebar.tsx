@@ -90,7 +90,7 @@ export function Sidebar() {
                                         key={item.id}
                                         href={item.href}
                                         prefetch={true}
-                                        data-tour={item.id === 'tasks' ? 'nav-tasks' : item.id === 'kalender' ? 'nav-kalender' : undefined}
+                                        data-tour={item.id === 'tasks' ? 'nav-tasks' : item.id === 'kalender-agenda' ? 'nav-kalender' : undefined}
                                         aria-label={!isOpen ? item.label : undefined}
                                         aria-current={isActive ? 'page' : undefined}
                                         className={cn(

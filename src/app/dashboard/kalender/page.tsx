@@ -8,33 +8,66 @@ import {
 } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
 import {
-    ArrowUpRight, Calendar as CalendarIcon, ChevronLeft, ChevronRight,
-    Clock, Download, Moon, PlayCircle, Share2
+    AlertCircle, ArrowUpRight, Bell, Calendar as CalendarIcon, CalendarPlus,
+    CheckCircle2, ChevronLeft, ChevronRight, Clock, Download, MapPin, Moon,
+    Pencil, PlayCircle, Plus, Share2, Trash2, Users
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
+import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { Select } from '@/components/ui/Select'
 import { Modal } from '@/components/ui/Modal'
-import type { ApiListResponse, IzinApi, KaryaItemApi, TaskApi } from '@/types/api'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import type {
+    AgendaApi, AgendaCategory, ApiListResponse, DivisionSummary,
+    IzinApi, KaryaItemApi, TaskApi
+} from '@/types/api'
 
-type EventKind = 'task_start' | 'task_deadline' | 'sosmed' | 'izin'
+type EventKind = 'agenda' | 'task_start' | 'task_deadline' | 'sosmed' | 'izin'
 
 interface CalendarEvent {
     id: string
     kind: EventKind
     title: string
     date: Date
+    endDate?: Date | null
     subtitle: string
-    href: string
+    description?: string | null
+    location?: string | null
+    href?: string
     badgeLabel: string
     chipClass: string
     dotClass: string
+    rawAgenda?: AgendaApi
 }
 
 const DAY_HEADERS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 
+const AGENDA_CATEGORIES: { value: AgendaCategory; label: string }[] = [
+    { value: 'kegiatan', label: 'Kegiatan Pesantren' },
+    { value: 'rapat', label: 'Rapat Redaksi / Divisi' },
+    { value: 'liputan', label: 'Liputan & Dokumentasi' },
+    { value: 'workshop', label: 'Workshop & Pelatihan' },
+    { value: 'lainnya', label: 'Lainnya' },
+]
+
+const CATEGORY_LABEL: Record<AgendaCategory, string> = {
+    kegiatan: 'Kegiatan',
+    rapat: 'Rapat',
+    liputan: 'Liputan',
+    workshop: 'Workshop',
+    lainnya: 'Agenda',
+}
+
 const KIND_META: Record<EventKind, { label: string; chip: string; dot: string }> = {
+    agenda: {
+        label: 'Agenda Kegiatan',
+        chip: 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100',
+        dot: 'bg-amber-500',
+    },
     task_start: {
         label: 'Mulai Tugas',
         chip: 'bg-brand-50 text-brand-700 border-brand-200 hover:bg-brand-100',
@@ -65,6 +98,11 @@ function formatIcsUtc(date: Date): string {
     return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
 }
 
+function toDatetimeLocalValue(date: Date): string {
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 function downloadIcsFile(events: CalendarEvent[], monthLabel: string) {
     const lines = [
         'BEGIN:VCALENDAR',
@@ -75,7 +113,7 @@ function downloadIcsFile(events: CalendarEvent[], monthLabel: string) {
     const stamp = formatIcsUtc(new Date())
     for (const ev of events) {
         const start = formatIcsUtc(ev.date)
-        const end = formatIcsUtc(new Date(ev.date.getTime() + 60 * 60 * 1000))
+        const end = formatIcsUtc(ev.endDate && ev.endDate > ev.date ? ev.endDate : new Date(ev.date.getTime() + 60 * 60 * 1000))
         lines.push(
             'BEGIN:VEVENT',
             `UID:${ev.id}@santrimedia`,
@@ -83,9 +121,12 @@ function downloadIcsFile(events: CalendarEvent[], monthLabel: string) {
             `DTSTART:${start}`,
             `DTEND:${end}`,
             `SUMMARY:${escapeIcsText(`[${ev.badgeLabel}] ${ev.title}`)}`,
-            `DESCRIPTION:${escapeIcsText(ev.subtitle)}`,
-            'END:VEVENT'
+            `DESCRIPTION:${escapeIcsText(ev.description ? `${ev.subtitle}\n${ev.description}` : ev.subtitle)}`
         )
+        if (ev.location) {
+            lines.push(`LOCATION:${escapeIcsText(ev.location)}`)
+        }
+        lines.push('END:VEVENT')
     }
     lines.push('END:VCALENDAR')
 
@@ -100,6 +141,17 @@ function downloadIcsFile(events: CalendarEvent[], monthLabel: string) {
     URL.revokeObjectURL(url)
 }
 
+interface AgendaFormState {
+    judul: string
+    kategori: AgendaCategory
+    mulai_at: string
+    selesai_at: string
+    lokasi: string
+    divisi_id: string
+    deskripsi: string
+    notify_members: boolean
+}
+
 export default function KalenderAgendaPage() {
     const { user, hasPermission } = useAuthStore()
     const [currentMonth, setCurrentMonth] = useState(() => startOfMonth(new Date()))
@@ -107,14 +159,34 @@ export default function KalenderAgendaPage() {
     const [viewMode, setViewMode] = useState<'month' | 'agenda'>('month')
     const [activeEvent, setActiveEvent] = useState<CalendarEvent | null>(null)
     const [enabledKinds, setEnabledKinds] = useState<Record<EventKind, boolean>>({
+        agenda: true,
         task_start: true,
         task_deadline: true,
         sosmed: true,
         izin: true,
     })
 
+    const [isFormOpen, setIsFormOpen] = useState(false)
+    const [editingAgenda, setEditingAgenda] = useState<AgendaApi | null>(null)
+    const [deletingAgenda, setDeletingAgenda] = useState<AgendaApi | null>(null)
+    const [isSaving, setIsSaving] = useState(false)
+    const [isDeleting, setIsDeleting] = useState(false)
+    const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+    const [form, setForm] = useState<AgendaFormState>({
+        judul: '',
+        kategori: 'kegiatan',
+        mulai_at: '',
+        selesai_at: '',
+        lokasi: '',
+        divisi_id: '',
+        deskripsi: '',
+        notify_members: true,
+    })
+
     const gridStart = useMemo(() => startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 1 }), [currentMonth])
     const gridEnd = useMemo(() => endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 1 }), [currentMonth])
+    const rangeFromIso = useMemo(() => gridStart.toISOString(), [gridStart])
+    const rangeToIso = useMemo(() => addDays(gridEnd, 1).toISOString(), [gridEnd])
 
     const calendarDays = useMemo(() => {
         const days: Date[] = []
@@ -127,19 +199,152 @@ export default function KalenderAgendaPage() {
     }, [gridStart, gridEnd])
 
     const isAdmin = user?.baseRole === 'admin'
+    const isKetua = hasPermission('ketua_divisi')
+    const canManageAgenda = Boolean(isAdmin || isKetua)
     const canManageIzin = Boolean(isAdmin || hasPermission('staf_kantor'))
 
+    const agendasEndpoint = user
+        ? `/agendas?from=${encodeURIComponent(rangeFromIso)}&to=${encodeURIComponent(rangeToIso)}`
+        : ''
     const tasksEndpoint = user
-        ? `/tasks?limit=100&calendar_from=${encodeURIComponent(gridStart.toISOString())}&calendar_to=${encodeURIComponent(addDays(gridEnd, 1).toISOString())}`
+        ? `/tasks?limit=100&calendar_from=${encodeURIComponent(rangeFromIso)}&calendar_to=${encodeURIComponent(rangeToIso)}`
         : ''
     const izinEndpoint = user ? (canManageIzin ? '/izin?mode=management&limit=100' : '/izin?limit=100') : ''
 
+    const { data: agendasRes, isLoading: loadingAgendas, fetchData: refetchAgendas } = useApi<ApiListResponse<AgendaApi>>(agendasEndpoint, { immediate: Boolean(agendasEndpoint) })
     const { data: tasksRes, isLoading: loadingTasks } = useApi<ApiListResponse<TaskApi>>(tasksEndpoint, { immediate: Boolean(tasksEndpoint) })
     const { data: karyaRes, isLoading: loadingKarya } = useApi<ApiListResponse<KaryaItemApi>>('/tasks/karya?limit=100', { immediate: Boolean(user) })
     const { data: izinRes, isLoading: loadingIzin } = useApi<ApiListResponse<IzinApi>>(izinEndpoint, { immediate: Boolean(izinEndpoint) })
+    const { data: divisiRes } = useApi<ApiListResponse<DivisionSummary>>('/divisi', { immediate: Boolean(user && isAdmin) })
+
+    const divisions = divisiRes?.data || []
+
+    const showFeedback = (type: 'success' | 'error', message: string) => {
+        setFeedback({ type, message })
+        window.setTimeout(() => setFeedback(null), 4500)
+    }
+
+    const openCreateModal = (baseDate: Date) => {
+        const start = new Date(baseDate)
+        start.setHours(9, 0, 0, 0)
+        const end = new Date(baseDate)
+        end.setHours(10, 30, 0, 0)
+        setEditingAgenda(null)
+        setForm({
+            judul: '',
+            kategori: 'kegiatan',
+            mulai_at: toDatetimeLocalValue(start),
+            selesai_at: toDatetimeLocalValue(end),
+            lokasi: '',
+            divisi_id: isAdmin ? '' : (user?.divisiId || ''),
+            deskripsi: '',
+            notify_members: true,
+        })
+        setIsFormOpen(true)
+    }
+
+    const openEditModal = (agenda: AgendaApi) => {
+        setActiveEvent(null)
+        setEditingAgenda(agenda)
+        setForm({
+            judul: agenda.judul,
+            kategori: agenda.kategori || 'kegiatan',
+            mulai_at: toDatetimeLocalValue(new Date(agenda.mulai_at)),
+            selesai_at: agenda.selesai_at ? toDatetimeLocalValue(new Date(agenda.selesai_at)) : '',
+            lokasi: agenda.lokasi || '',
+            divisi_id: agenda.divisi_id || '',
+            deskripsi: agenda.deskripsi || '',
+            notify_members: false,
+        })
+        setIsFormOpen(true)
+    }
+
+    const canEditAgenda = (agenda?: AgendaApi) => {
+        if (!agenda || !canManageAgenda) return false
+        if (isAdmin) return true
+        return Boolean(agenda.divisi_id && agenda.divisi_id === user?.divisiId)
+    }
+
+    const handleSaveAgenda = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!form.judul.trim() || !form.mulai_at) return
+        setIsSaving(true)
+        try {
+            const payload = {
+                judul: form.judul.trim(),
+                kategori: form.kategori,
+                mulai_at: new Date(form.mulai_at).toISOString(),
+                selesai_at: form.selesai_at ? new Date(form.selesai_at).toISOString() : null,
+                lokasi: form.lokasi.trim() || null,
+                divisi_id: isAdmin ? (form.divisi_id || null) : (user?.divisiId || null),
+                deskripsi: form.deskripsi.trim() || null,
+                ...(editingAgenda ? {} : { notify_members: form.notify_members }),
+            }
+
+            if (editingAgenda) {
+                await apiFetch(`/agendas/${editingAgenda.id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify(payload),
+                })
+                showFeedback('success', 'Agenda berhasil diperbarui.')
+            } else {
+                await apiFetch('/agendas', {
+                    method: 'POST',
+                    body: JSON.stringify(payload),
+                })
+                showFeedback('success', form.notify_members ? 'Agenda ditambahkan dan notifikasi terkirim ke anggota.' : 'Agenda berhasil ditambahkan ke kalender.')
+            }
+
+            setIsFormOpen(false)
+            setEditingAgenda(null)
+            refetchAgendas()
+        } catch (err) {
+            showFeedback('error', getApiErrorMessage(err, 'Gagal menyimpan agenda.'))
+        } finally {
+            setIsSaving(false)
+        }
+    }
+
+    const handleDeleteAgenda = async () => {
+        if (!deletingAgenda) return
+        setIsDeleting(true)
+        try {
+            await apiFetch(`/agendas/${deletingAgenda.id}`, { method: 'DELETE' })
+            setDeletingAgenda(null)
+            setActiveEvent(null)
+            showFeedback('success', 'Agenda berhasil dihapus.')
+            refetchAgendas()
+        } catch (err) {
+            showFeedback('error', getApiErrorMessage(err, 'Gagal menghapus agenda.'))
+        } finally {
+            setIsDeleting(false)
+        }
+    }
 
     const allEvents = useMemo(() => {
         const list: CalendarEvent[] = []
+
+        for (const ag of agendasRes?.data || []) {
+            const d = new Date(ag.mulai_at)
+            if (Number.isNaN(d.getTime())) continue
+            const endD = ag.selesai_at ? new Date(ag.selesai_at) : null
+            const scopeLabel = ag.divisi?.nama ? `Divisi ${ag.divisi.nama}` : 'Semua Anggota'
+            const catLabel = CATEGORY_LABEL[ag.kategori] || 'Agenda'
+            list.push({
+                id: `agenda-${ag.id}`,
+                kind: 'agenda',
+                title: ag.judul,
+                date: d,
+                endDate: endD && !Number.isNaN(endD.getTime()) ? endD : null,
+                subtitle: `${catLabel} · ${scopeLabel}${ag.lokasi ? ` · ${ag.lokasi}` : ''}`,
+                description: ag.deskripsi,
+                location: ag.lokasi,
+                badgeLabel: catLabel,
+                chipClass: KIND_META.agenda.chip,
+                dotClass: KIND_META.agenda.dot,
+                rawAgenda: ag,
+            })
+        }
 
         for (const t of tasksRes?.data || []) {
             if (t.status === 'cancelled') continue
@@ -215,7 +420,7 @@ export default function KalenderAgendaPage() {
         return list
             .filter((ev) => enabledKinds[ev.kind])
             .sort((a, b) => a.date.getTime() - b.date.getTime())
-    }, [tasksRes, karyaRes, izinRes, enabledKinds, isAdmin, canManageIzin])
+    }, [agendasRes, tasksRes, karyaRes, izinRes, enabledKinds, isAdmin, canManageIzin])
 
     const monthEvents = useMemo(
         () => allEvents.filter((ev) => isSameMonth(ev.date, currentMonth)),
@@ -228,7 +433,7 @@ export default function KalenderAgendaPage() {
     )
 
     const monthTitle = format(currentMonth, 'MMMM yyyy', { locale: localeId })
-    const isLoading = loadingTasks || loadingKarya || loadingIzin
+    const isLoading = loadingAgendas || loadingTasks || loadingKarya || loadingIzin
 
     const toggleKind = (kind: EventKind) => {
         setEnabledKinds((prev) => ({ ...prev, [kind]: !prev[kind] }))
@@ -236,6 +441,19 @@ export default function KalenderAgendaPage() {
 
     return (
         <div className="space-y-5 animate-in fade-in duration-300">
+            {feedback && (
+                <div className={`p-3.5 rounded-xl border text-xs sm:text-sm font-semibold flex items-center gap-2 ${
+                    feedback.type === 'success'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-rose-50 border-rose-200 text-rose-700'
+                }`}>
+                    {feedback.type === 'success'
+                        ? <CheckCircle2 size={16} className="shrink-0" aria-hidden="true" />
+                        : <AlertCircle size={16} className="shrink-0" aria-hidden="true" />}
+                    <span>{feedback.message}</span>
+                </div>
+            )}
+
             {/* Header & Month Controls */}
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                 <div className="flex items-center gap-3.5 min-w-0">
@@ -247,12 +465,23 @@ export default function KalenderAgendaPage() {
                             Kalender Agenda
                         </h1>
                         <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                            Pantau jadwal tugas, deadline, tayang sosmed, dan izin malam sebulan penuh.
+                            Pantau kegiatan bulanan, jadwal tugas, tayang sosmed, dan izin malam sebulan penuh.
                         </p>
                     </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                    {canManageAgenda && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => openCreateModal(selectedDate)}
+                            className="h-11 rounded-xl gap-1.5 text-xs bg-brand-600 hover:bg-brand-700 text-white"
+                        >
+                            <CalendarPlus size={15} aria-hidden="true" /> Tambah Agenda
+                        </Button>
+                    )}
+
                     <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
                         <button
                             type="button"
@@ -361,7 +590,7 @@ export default function KalenderAgendaPage() {
                                 <div
                                     key={day.toISOString()}
                                     onClick={() => setSelectedDate(day)}
-                                    className={`min-h-[118px] p-2 transition-colors cursor-pointer ${
+                                    className={`group min-h-[118px] p-2 transition-colors cursor-pointer ${
                                         inMonth ? 'bg-white' : 'bg-slate-50/50 text-slate-400'
                                     } ${selected ? 'ring-2 ring-inset ring-brand-500/40 bg-brand-50/20' : 'hover:bg-slate-50/70'}`}
                                 >
@@ -377,9 +606,22 @@ export default function KalenderAgendaPage() {
                                         >
                                             {format(day, 'd')}
                                         </span>
-                                        {dayEvs.length > 0 && (
-                                            <span className="text-[10px] font-semibold text-slate-400">{dayEvs.length}</span>
-                                        )}
+                                        <div className="flex items-center gap-1">
+                                            {dayEvs.length > 0 && (
+                                                <span className="text-[11px] font-semibold text-slate-400">{dayEvs.length}</span>
+                                            )}
+                                            {canManageAgenda && (
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Tambah agenda pada ${format(day, 'dd MMMM yyyy', { locale: localeId })}`}
+                                                    title="Tambah agenda di tanggal ini"
+                                                    onClick={(e) => { e.stopPropagation(); setSelectedDate(day); openCreateModal(day) }}
+                                                    className={`h-6 w-6 rounded-md items-center justify-center text-slate-400 hover:bg-brand-100 hover:text-brand-700 transition-all ${selected ? 'inline-flex' : 'hidden group-hover:inline-flex'}`}
+                                                >
+                                                    <Plus size={13} aria-hidden="true" />
+                                                </button>
+                                            )}
+                                        </div>
                                     </div>
                                     <div className="space-y-1">
                                         {dayEvs.slice(0, 3).map((ev) => (
@@ -456,9 +698,20 @@ export default function KalenderAgendaPage() {
                 </div>
 
                 <div className="space-y-2.5">
-                    <h3 className="text-sm font-bold text-slate-800 px-1">
-                        Agenda {format(selectedDate, 'EEEE, dd MMMM yyyy', { locale: localeId })}
-                    </h3>
+                    <div className="flex items-center justify-between gap-2 px-1">
+                        <h3 className="text-sm font-bold text-slate-800">
+                            Agenda {format(selectedDate, 'EEEE, dd MMMM yyyy', { locale: localeId })}
+                        </h3>
+                        {canManageAgenda && (
+                            <button
+                                type="button"
+                                onClick={() => openCreateModal(selectedDate)}
+                                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-brand-700 bg-brand-50 hover:bg-brand-100 shrink-0"
+                            >
+                                <Plus size={14} aria-hidden="true" /> Tambah
+                            </button>
+                        )}
+                    </div>
                     {selectedDayEvents.length === 0 ? (
                         <div className="rounded-2xl border border-dashed border-slate-200 bg-white py-8 text-center text-xs text-slate-500">
                             Tidak ada agenda pada tanggal ini.
@@ -475,7 +728,10 @@ export default function KalenderAgendaPage() {
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-2">
                                         <Badge className={`text-[11px] border ${ev.chipClass}`}>{ev.badgeLabel}</Badge>
-                                        <span className="text-xs text-slate-400">{format(ev.date, 'HH:mm')}</span>
+                                        <span className="text-xs text-slate-400">
+                                            {format(ev.date, 'HH:mm')}
+                                            {ev.endDate ? ` - ${format(ev.endDate, 'HH:mm')}` : ''}
+                                        </span>
                                     </div>
                                     <p className="text-sm font-bold text-slate-900 mt-1">{ev.title}</p>
                                     <p className="text-xs text-slate-500 mt-0.5">{ev.subtitle}</p>
@@ -486,7 +742,7 @@ export default function KalenderAgendaPage() {
                 </div>
             </div>
 
-            {/* DESKTOP AGENDA LIST VIEW (when viewMode === 'agenda') */}
+            {/* DESKTOP AGENDA LIST VIEW */}
             {viewMode === 'agenda' && (
                 <div className="hidden md:block rounded-2xl border border-slate-200/90 bg-white divide-y divide-slate-100 shadow-xs overflow-hidden">
                     {monthEvents.length === 0 ? (
@@ -535,28 +791,192 @@ export default function KalenderAgendaPage() {
             >
                 {activeEvent && (
                     <div className="space-y-4">
-                        <div className="space-y-1.5">
+                        <div className="space-y-2">
                             <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-                                {activeEvent.kind === 'sosmed' ? <Share2 size={14} className="text-violet-600" aria-hidden="true" /> :
-                                    activeEvent.kind === 'izin' ? <Moon size={14} className="text-emerald-600" aria-hidden="true" /> :
-                                        activeEvent.kind === 'task_start' ? <PlayCircle size={14} className="text-brand-600" aria-hidden="true" /> :
-                                            <Clock size={14} className="text-rose-600" aria-hidden="true" />}
-                                <span>{format(activeEvent.date, 'EEEE, dd MMMM yyyy · HH:mm', { locale: localeId })}</span>
+                                {activeEvent.kind === 'agenda' ? <CalendarIcon size={14} className="text-amber-600" aria-hidden="true" /> :
+                                    activeEvent.kind === 'sosmed' ? <Share2 size={14} className="text-violet-600" aria-hidden="true" /> :
+                                        activeEvent.kind === 'izin' ? <Moon size={14} className="text-emerald-600" aria-hidden="true" /> :
+                                            activeEvent.kind === 'task_start' ? <PlayCircle size={14} className="text-brand-600" aria-hidden="true" /> :
+                                                <Clock size={14} className="text-rose-600" aria-hidden="true" />}
+                                <span>
+                                    {format(activeEvent.date, 'EEEE, dd MMMM yyyy · HH:mm', { locale: localeId })}
+                                    {activeEvent.endDate ? ` - ${format(activeEvent.endDate, 'HH:mm')}` : ''}
+                                </span>
                             </div>
                             <h3 className="text-base font-bold text-slate-900">{activeEvent.title}</h3>
                             <p className="text-sm text-slate-600">{activeEvent.subtitle}</p>
+                            {activeEvent.location && (
+                                <p className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                                    <MapPin size={14} className="text-slate-400 shrink-0" aria-hidden="true" />
+                                    {activeEvent.location}
+                                </p>
+                            )}
+                            {activeEvent.rawAgenda?.creator?.full_name && (
+                                <p className="flex items-center gap-1.5 text-xs text-slate-500">
+                                    <Users size={14} className="text-slate-400 shrink-0" aria-hidden="true" />
+                                    Dibuat oleh {activeEvent.rawAgenda.creator.full_name}
+                                </p>
+                            )}
+                            {activeEvent.description && (
+                                <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 text-xs sm:text-sm text-slate-700 whitespace-pre-line">
+                                    {activeEvent.description}
+                                </div>
+                            )}
                         </div>
-                        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                            <Button type="button" variant="outline" onClick={() => setActiveEvent(null)}>Tutup</Button>
-                            <Link href={activeEvent.href}>
-                                <Button type="button" className="bg-brand-600 hover:bg-brand-700 text-white rounded-xl gap-1.5">
-                                    Buka Halaman <ArrowUpRight size={14} aria-hidden="true" />
-                                </Button>
-                            </Link>
+                        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                            {activeEvent.rawAgenda && canEditAgenda(activeEvent.rawAgenda) && (
+                                <>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setDeletingAgenda(activeEvent.rawAgenda!)}
+                                        className="text-rose-600 border-rose-200 hover:bg-rose-50 gap-1"
+                                    >
+                                        <Trash2 size={14} aria-hidden="true" /> Hapus
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => openEditModal(activeEvent.rawAgenda!)}
+                                        className="gap-1"
+                                    >
+                                        <Pencil size={14} aria-hidden="true" /> Edit
+                                    </Button>
+                                </>
+                            )}
+                            <Button type="button" variant="outline" size="sm" onClick={() => setActiveEvent(null)}>Tutup</Button>
+                            {activeEvent.href && (
+                                <Link href={activeEvent.href}>
+                                    <Button type="button" size="sm" className="bg-brand-600 hover:bg-brand-700 text-white rounded-xl gap-1.5">
+                                        Buka Halaman <ArrowUpRight size={14} aria-hidden="true" />
+                                    </Button>
+                                </Link>
+                            )}
                         </div>
                     </div>
                 )}
             </Modal>
+
+            {/* Create / Edit Monthly Agenda Modal */}
+            <Modal
+                isOpen={isFormOpen}
+                onClose={() => setIsFormOpen(false)}
+                title={editingAgenda ? 'Edit Agenda Kegiatan' : 'Tambah Agenda Bulanan'}
+                description={isAdmin
+                    ? 'Agenda dapat ditujukan ke seluruh anggota atau divisi tertentu.'
+                    : `Agenda akan tampil di kalender seluruh anggota divisi ${user?.divisiNama || 'Anda'}.`}
+                size="md"
+            >
+                <form onSubmit={handleSaveAgenda} className="space-y-4">
+                    <Input
+                        label="Judul Agenda"
+                        placeholder="Contoh: Rapat Redaksi Bulanan / Liputan Pengajian Akbar"
+                        value={form.judul}
+                        onChange={(e) => setForm({ ...form, judul: e.target.value })}
+                        required
+                    />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Select
+                            label="Kategori"
+                            value={form.kategori}
+                            onChange={(e) => setForm({ ...form, kategori: e.target.value as AgendaCategory })}
+                            options={AGENDA_CATEGORIES}
+                        />
+                        {isAdmin ? (
+                            <Select
+                                label="Target Peserta"
+                                value={form.divisi_id}
+                                onChange={(e) => setForm({ ...form, divisi_id: e.target.value })}
+                                options={[
+                                    { value: '', label: 'Semua Anggota (Global)' },
+                                    ...divisions.map((d) => ({ value: d.id, label: `Divisi ${d.nama}` })),
+                                ]}
+                            />
+                        ) : (
+                            <Input
+                                label="Target Peserta"
+                                value={user?.divisiNama ? `Divisi ${user.divisiNama}` : 'Divisi Anda'}
+                                disabled
+                            />
+                        )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Input
+                            label="Mulai"
+                            type="datetime-local"
+                            value={form.mulai_at}
+                            onChange={(e) => setForm({ ...form, mulai_at: e.target.value })}
+                            required
+                        />
+                        <Input
+                            label="Selesai (opsional)"
+                            type="datetime-local"
+                            value={form.selesai_at}
+                            onChange={(e) => setForm({ ...form, selesai_at: e.target.value })}
+                        />
+                    </div>
+
+                    <Input
+                        label="Lokasi (opsional)"
+                        placeholder="Contoh: Kantor Multimedia / Aula Pesantren"
+                        value={form.lokasi}
+                        onChange={(e) => setForm({ ...form, lokasi: e.target.value })}
+                    />
+
+                    <div>
+                        <label htmlFor="agenda-desc" className="text-sm font-medium text-slate-700 block">
+                            Catatan / Detail (opsional)
+                        </label>
+                        <textarea
+                            id="agenda-desc"
+                            className="mt-1.5 w-full min-h-[84px] p-3 rounded-xl border border-slate-200 text-[16px] sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 resize-none"
+                            placeholder="Perlengkapan yang perlu dibawa, pembagian tim, atau catatan penting..."
+                            value={form.deskripsi}
+                            onChange={(e) => setForm({ ...form, deskripsi: e.target.value })}
+                        />
+                    </div>
+
+                    {!editingAgenda && (
+                        <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-3 cursor-pointer">
+                            <input
+                                type="checkbox"
+                                checked={form.notify_members}
+                                onChange={(e) => setForm({ ...form, notify_members: e.target.checked })}
+                                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                            />
+                            <span className="text-xs text-slate-700 leading-relaxed">
+                                <span className="font-bold flex items-center gap-1.5 text-slate-900">
+                                    <Bell size={13} className="text-brand-600" aria-hidden="true" />
+                                    Kirim notifikasi ke anggota target
+                                </span>
+                                Anggota terkait akan langsung menerima pemberitahuan jadwal agenda baru ini.
+                            </span>
+                        </label>
+                    )}
+
+                    <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                        <Button type="button" variant="outline" onClick={() => setIsFormOpen(false)}>Batal</Button>
+                        <Button type="submit" isLoading={isSaving} className="bg-brand-600 hover:bg-brand-700 text-white">
+                            {editingAgenda ? 'Simpan Perubahan' : 'Simpan Agenda'}
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
+
+            <ConfirmDialog
+                isOpen={!!deletingAgenda}
+                onClose={() => setDeletingAgenda(null)}
+                onConfirm={handleDeleteAgenda}
+                title="Hapus Agenda Kegiatan?"
+                description={deletingAgenda ? `Agenda "${deletingAgenda.judul}" akan dihapus permanen dari kalender semua anggota.` : ''}
+                confirmLabel="Hapus Agenda"
+                tone="danger"
+                isLoading={isDeleting}
+            />
         </div>
     )
 }

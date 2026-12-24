@@ -434,7 +434,7 @@ export default function TaskWorkspacePage() {
     }
 
     return (
-        <div className="flex flex-col gap-3 lg:h-[calc(100dvh-7.5rem)]">
+        <div className={`flex flex-col gap-3 ${mobilePane === 'chat' ? 'h-[calc(100dvh-5.75rem)]' : ''} lg:h-[calc(100dvh-7.5rem)]`}>
             {notice && (
                 <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border text-xs sm:text-sm font-bold ${
                     notice.type === 'success'
@@ -792,7 +792,7 @@ export default function TaskWorkspacePage() {
 
                 {/* RIGHT PANEL: Full-Height WhatsApp-Style Chat */}
                 <section
-                    className={`${mobilePane === 'chat' ? 'flex' : 'hidden'} lg:flex lg:col-span-5 flex-col rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden h-[calc(100dvh-14.5rem)] lg:h-full`}
+                    className={`${mobilePane === 'chat' ? 'flex' : 'hidden'} lg:flex lg:col-span-5 flex-col rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden h-full min-h-0`}
                 >
                     {/* WA-Style Chat Header */}
                     <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-100 bg-white shrink-0">

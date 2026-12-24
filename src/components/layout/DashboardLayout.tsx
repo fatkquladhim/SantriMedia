@@ -6,10 +6,13 @@ import { BottomNav } from './BottomNav'
 import { PwaSupport } from '@/components/pwa/PwaSupport'
 import { useAuthStore } from '@/stores/authStore'
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import { cn } from '@/lib/utils'
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
     const router = useRouter()
+    const pathname = usePathname()
+    const isTaskChatRoute = pathname.startsWith('/dashboard/tasks/') && pathname !== '/dashboard/tasks'
     const [hydrated, setHydrated] = useState(() => useAuthStore.persist.hasHydrated())
 
     useEffect(() => {
@@ -34,7 +37,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
             <div className="flex flex-col flex-1 min-w-0 bg-transparent">
                 <Header />
-                <main className="flex-1 overflow-y-auto px-4 pt-4 pb-24 lg:px-8 lg:py-6 custom-scrollbar">
+                <main className={cn(
+                    'flex-1 overflow-y-auto px-4 pt-4 lg:px-8 lg:py-6 custom-scrollbar',
+                    isTaskChatRoute ? 'pb-3' : 'pb-24'
+                )}>
                     <div className="mx-auto max-w-[1400px]">
                         <PwaSupport />
                         {children}

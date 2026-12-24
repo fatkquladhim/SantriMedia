@@ -155,3 +155,21 @@ export interface PublicPortfolioApi {
     }
     items: PublicPortfolioItemApi[]
 }
+
+export type AgendaCategory = 'rapat' | 'liputan' | 'kegiatan' | 'workshop' | 'lainnya'
+
+export interface AgendaApi {
+    id: string
+    judul: string
+    kategori: AgendaCategory
+    deskripsi: string | null
+    lokasi: string | null
+    mulai_at: string
+    selesai_at: string | null
+    divisi_id: string | null
+    created_by: string | null
+    created_at: string
+    updated_at: string
+    divisi?: DivisionSummary | null
+    creator?: { id: string; full_name: string | null; avatar_url?: string | null } | null
+}

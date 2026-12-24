@@ -357,13 +357,13 @@ export default function DashboardOverview() {
                             key={i}
                             href={stat.href}
                             prefetch={true}
-                            className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl flex items-center gap-3 sm:gap-4 border border-slate-200/80 shadow-xs hover:border-brand-300 hover:shadow-sm transition-all group min-w-0"
+                            className="bg-white dark:bg-slate-900 p-3.5 sm:p-5 rounded-2xl flex items-center gap-2.5 sm:gap-4 border border-slate-200/80 shadow-xs hover:border-brand-300 hover:shadow-sm transition-all group min-w-0"
                         >
-                            <div className={`p-2.5 sm:p-3.5 rounded-xl ${stat.bg} ${stat.color} shrink-0`}>
+                            <div className={`p-2 sm:p-3.5 rounded-xl ${stat.bg} ${stat.color} shrink-0`}>
                                 <Icon size={20} strokeWidth={2.25} aria-hidden="true" />
                             </div>
                             <div className="min-w-0 space-y-0.5">
-                                <p className="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider truncate">{stat.title}</p>
+                                <p className="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-normal sm:tracking-wider leading-tight">{stat.title}</p>
                                 <div className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight group-hover:text-brand-600 transition-colors">
                                     {isLoading ? <Skeleton className="h-7 w-14" /> : stat.value}
                                 </div>

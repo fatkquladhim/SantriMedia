@@ -52,6 +52,8 @@ export function BottomNav() {
     }, [isMenuOpen])
 
     if (!user) return null
+    // Sembunyikan kapsul navigasi bawah saat berada di ruang chat tugas agar kolom ketik tidak tertindih.
+    if (pathname.startsWith('/dashboard/tasks/') && pathname !== '/dashboard/tasks') return null
 
     const closeMenu = () => setOpenedPath(null)
 
