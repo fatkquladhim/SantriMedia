@@ -219,11 +219,14 @@ export default function ProfilePage() {
         }
     }
 
+    const effectiveRedirectUri =
+        driveStatus?.redirect_uri
+        || (typeof window !== 'undefined' ? `${window.location.origin}/api/v1/drive/callback` : 'https://santri-media.vercel.app/api/v1/drive/callback')
+
     const handleCopyRedirectUri = async () => {
-        const uri = driveStatus?.redirect_uri
-        if (!uri || typeof navigator === 'undefined') return
+        if (!effectiveRedirectUri || typeof navigator === 'undefined') return
         try {
-            await navigator.clipboard.writeText(uri)
+            await navigator.clipboard.writeText(effectiveRedirectUri)
             setCopiedRedirect(true)
             setTimeout(() => setCopiedRedirect(false), 2000)
         } catch {}
@@ -501,26 +504,24 @@ export default function ProfilePage() {
 
                     {showDriveSetup && (
                         <div className="pt-3 border-t border-slate-100 space-y-3.5">
-                            {driveStatus?.redirect_uri && (
-                                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1.5">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                                            Authorized Redirect URI (Tempel di Google Cloud)
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={handleCopyRedirectUri}
-                                            className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline cursor-pointer"
-                                        >
-                                            {copiedRedirect ? <Check size={12} className="text-emerald-600" aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-                                            {copiedRedirect ? 'Tersalin' : 'Salin URI'}
-                                        </button>
-                                    </div>
-                                    <code className="block text-[11px] font-mono text-slate-800 break-all bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
-                                        {driveStatus.redirect_uri}
-                                    </code>
+                            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                                        Authorized Redirect URI (Tempel di Google Cloud)
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={handleCopyRedirectUri}
+                                        className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline cursor-pointer"
+                                    >
+                                        {copiedRedirect ? <Check size={12} className="text-emerald-600" aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                                        {copiedRedirect ? 'Tersalin' : 'Salin URI'}
+                                    </button>
                                 </div>
-                            )}
+                                <code className="block text-[11px] font-mono text-slate-800 break-all bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 select-all">
+                                    {effectiveRedirectUri}
+                                </code>
+                            </div>
 
                             <div className="rounded-xl border border-brand-200/70 bg-brand-50/40 p-3 space-y-2">
                                 <button
