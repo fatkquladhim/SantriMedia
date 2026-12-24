@@ -106,9 +106,9 @@ export default function PublikasiSosmedPage() {
     const { data: karyaRes, isLoading, fetchData } = useApi<ApiListResponse<KaryaItemApi>>(endpoint, {
         immediate: canManageSosmed,
     })
-    const { data: countBelum } = useApi<ApiListResponse<KaryaItemApi>>('/tasks/karya?limit=1&social_media_status=belum_tayang', { immediate: canManageSosmed })
-    const { data: countTerjadwal } = useApi<ApiListResponse<KaryaItemApi>>('/tasks/karya?limit=1&social_media_status=terjadwal', { immediate: canManageSosmed })
-    const { data: countTayang } = useApi<ApiListResponse<KaryaItemApi>>('/tasks/karya?limit=1&social_media_status=sudah_tayang', { immediate: canManageSosmed })
+    const { data: countBelum, fetchData: fetchCountBelum } = useApi<ApiListResponse<KaryaItemApi>>('/tasks/karya?limit=1&social_media_status=belum_tayang', { immediate: canManageSosmed })
+    const { data: countTerjadwal, fetchData: fetchCountTerjadwal } = useApi<ApiListResponse<KaryaItemApi>>('/tasks/karya?limit=1&social_media_status=terjadwal', { immediate: canManageSosmed })
+    const { data: countTayang, fetchData: fetchCountTayang } = useApi<ApiListResponse<KaryaItemApi>>('/tasks/karya?limit=1&social_media_status=sudah_tayang', { immediate: canManageSosmed })
     const { data: divisiRes } = useApi<ApiListResponse<DivisionSummary>>('/divisi', { immediate: canManageSosmed })
 
     if (!user) {
@@ -191,7 +191,7 @@ export default function PublikasiSosmedPage() {
             })
             setEditItem(null)
             setFeedback({ type: 'success', message: 'Status & jadwal publikasi sosmed diperbarui.' })
-            fetchData()
+            void Promise.all([fetchData(), fetchCountBelum(), fetchCountTerjadwal(), fetchCountTayang()])
         } catch (err) {
             setFeedback({ type: 'error', message: getApiErrorMessage(err, 'Gagal memperbarui status sosmed.') })
         } finally {

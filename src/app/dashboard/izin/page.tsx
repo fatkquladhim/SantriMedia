@@ -8,6 +8,7 @@ import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
+import { UserAvatar } from '@/components/ui/UserAvatar'
 import { PageTipBanner } from '@/components/onboarding/QuickGuide'
 import { Plus, Calendar, Clock, MapPin, CheckCircle2, XCircle, AlertCircle, History } from 'lucide-react'
 import { format } from 'date-fns'
@@ -228,14 +229,27 @@ export default function IzinPage() {
                                     <p className="text-xs text-slate-600 line-clamp-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
                                         {izin.alasan}
                                     </p>
+                                    {izin.catatan_approval && (
+                                        <p className={`text-xs p-2.5 rounded-xl border ${
+                                            izin.status === 'rejected'
+                                                ? 'bg-rose-50/80 border-rose-200 text-rose-700'
+                                                : 'bg-brand-50/60 border-brand-100 text-brand-800'
+                                        }`}>
+                                            <strong>Catatan Staf:</strong> {izin.catatan_approval}
+                                        </p>
+                                    )}
                                 </div>
 
                                 <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-6 h-6 rounded-full bg-slate-200 border border-white flex items-center justify-center text-xs sm:text-[10px] font-bold text-slate-600">
-                                            {izin.user?.nama?.charAt(0) || 'U'}
-                                        </div>
-                                        <span className="text-xs sm:text-[10px] font-medium text-slate-500">Pemohon</span>
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <UserAvatar
+                                            src={izin.user?.avatar_url || user?.avatarUrl}
+                                            name={izin.user?.full_name || izin.user?.nama || user?.fullName || 'Pemohon'}
+                                            size="xs"
+                                        />
+                                        <span className="text-xs sm:text-[11px] font-medium text-slate-600 truncate">
+                                            {izin.user?.full_name || izin.user?.nama || user?.fullName || 'Pemohon'}
+                                        </span>
                                     </div>
                                     {izin.status === 'approved' ? (
                                         <CheckCircle2 size={16} className="text-brand-600" aria-hidden="true" />

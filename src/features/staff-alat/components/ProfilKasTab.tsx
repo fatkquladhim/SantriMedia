@@ -210,14 +210,18 @@ export default function ProfilKasTab() {
                     </div>
 
                     <div className="flex flex-col items-center text-center space-y-4">
-                        <div className="relative group w-24 h-24 rounded-full overflow-hidden border-2 border-slate-200 shadow-lg">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                                src={customLogo || profil?.logoUrl || 'https://images.unsplash.com/photo-1533750349088-cd871a92f311?w=400&auto=format&fit=crop&q=80'}
-                                alt="Staff Logo"
-                                className="w-full h-full object-cover"
-                                referrerPolicy="no-referrer"
-                            />
+                        <div className="relative group w-24 h-24 rounded-full overflow-hidden border-2 border-slate-200 shadow-lg bg-brand-50 flex items-center justify-center">
+                            {customLogo || profil?.logoUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                    src={customLogo || profil?.logoUrl || ''}
+                                    alt="Staff Logo"
+                                    className="w-full h-full object-cover"
+                                    referrerPolicy="no-referrer"
+                                />
+                            ) : (
+                                <User size={38} className="text-brand-600" aria-hidden="true" />
+                            )}
                             <button
                                 type="button"
                                 onClick={() => fileInputRef.current?.click()}

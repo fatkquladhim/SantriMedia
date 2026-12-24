@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 import { cn } from '@/lib/utils'
 
 export interface TabItem<T extends string = string> {
@@ -24,12 +24,17 @@ export function useUrlTab<T extends string>(
     defaultTab: T,
     paramName = 'tab'
 ): [T, (next: T) => void] {
-    const [tab, setTab] = useState<T>(() => {
-        if (typeof window === 'undefined') return defaultTab
+    const [tab, setTab] = useState<T>(defaultTab)
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return
         const param = new URLSearchParams(window.location.search).get(paramName)
-        if (param && (validTabs as readonly string[]).includes(param)) return param as T
-        return defaultTab
-    })
+        if (param && (validTabs as readonly string[]).includes(param) && param !== defaultTab) {
+            const next = param as T
+            const timer = window.setTimeout(() => setTab(next), 0)
+            return () => window.clearTimeout(timer)
+        }
+    }, [paramName, validTabs, defaultTab])
 
     const switchTab = useCallback((next: T) => {
         setTab(next)

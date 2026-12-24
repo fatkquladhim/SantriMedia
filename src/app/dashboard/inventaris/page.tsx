@@ -60,8 +60,11 @@ export default function InventarisPage() {
     for (const t of tarifData?.data?.tarif || []) {
         const harga = Number(t.harga) || 0
         if (harga <= 0) continue
-        if (t.alat_id) tarifByAlat.set(t.alat_id, harga)
-        else tarifByAlat.set(`nama:${t.nama_alat}`, harga)
+        const key = t.alat_id || `nama:${t.nama_alat}`
+        // Prioritaskan tarif kategori 'Umum' agar label "Tarif Sewa Umum" selalu akurat.
+        if (t.kategori === 'Umum' || !tarifByAlat.has(key)) {
+            tarifByAlat.set(key, harga)
+        }
     }
     const tarifUntuk = (alat: InventoryApi) =>
         tarifByAlat.get(alat.id) ?? tarifByAlat.get(`nama:${alat.nama}`) ?? null
