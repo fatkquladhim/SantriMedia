@@ -28,6 +28,7 @@ export type DivisionSummary = Pick<TableRow<'divisi'>, 'id' | 'nama'>
 
 export type UserApi = TableRow<'profiles'> & {
     last_seen_at?: string | null
+    has_seen_tour?: boolean | null
     // GET /users/embed -> [{permission}]; GET /auth/me -> string[].
     dynamic_permissions?: (Database['public']['Enums']['dynamic_permission'] | { permission: Database['public']['Enums']['dynamic_permission'] })[]
     divisi?: DivisionSummary | null

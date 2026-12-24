@@ -193,8 +193,8 @@ export function Header() {
 
     return (
         <header className={cn(
-            "sticky top-0 z-40 h-16 lg:h-[68px] flex items-center justify-between gap-3 px-4 lg:px-8 shrink-0 transition-all duration-200",
-            "bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80"
+            "sticky top-0 lg:top-4 z-40 h-16 lg:h-[68px] flex items-center justify-between gap-3 px-4 lg:px-6 lg:mx-6 lg:mt-4 shrink-0 transition-all duration-200",
+            "bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b lg:border border-slate-200/80 dark:border-slate-800/80 lg:rounded-2xl lg:shadow-xs"
         )}>
             <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 lg:hidden">
                 <BrandMark size={26} className="shrink-0" />
@@ -210,17 +210,17 @@ export function Header() {
                 </h2>
             </div>
 
-            <div className="flex items-center gap-1 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                 <button
                     type="button"
                     aria-label="Cari di aplikasi"
                     onClick={() => setIsSearchOpen(true)}
-                    className="hidden lg:flex h-11 w-11 sm:w-auto items-center justify-center sm:gap-2.5 sm:px-3.5 text-slate-500 hover:text-brand-600 bg-slate-50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-800 rounded-xl border border-slate-200/70 hover:border-brand-200 dark:hover:border-brand-900/30 transition-all group"
+                    className="hidden lg:flex h-10 items-center justify-center gap-2.5 px-3.5 text-slate-500 dark:text-slate-300 hover:text-brand-600 dark:hover:text-brand-400 bg-slate-50/90 dark:bg-slate-800/70 hover:bg-white dark:hover:bg-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-700/80 hover:border-brand-300 dark:hover:border-brand-700/60 transition-all group cursor-pointer"
                 >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="group-hover:scale-105 transition-transform"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-                    <span className="hidden text-xs font-bold uppercase tracking-wider sm:inline">Cari</span>
-                    <kbd className="hidden lg:inline-flex h-5 items-center gap-1 rounded border bg-white px-1.5 font-mono text-[10px] font-medium text-slate-500 opacity-100">
-                        <span className="text-xs">⌘</span>K
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="group-hover:scale-105 transition-transform"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+                    <span className="text-xs font-semibold">Cari cepat...</span>
+                    <kbd className="inline-flex h-5 items-center gap-0.5 rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 px-1.5 font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-300">
+                        <span className="text-[11px]">⌘</span>K
                     </kbd>
                 </button>
 
@@ -230,9 +230,10 @@ export function Header() {
                     aria-label="Tanya Kang Ahmad (Panduan)"
                     title="Tanya Kang Ahmad (Panduan)"
                     onClick={() => setIsGuideOpen(true)}
-                    className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full hover:ring-2 hover:ring-brand-400/60 transition-all cursor-pointer shrink-0"
+                    className="inline-flex h-10 items-center gap-2 px-2 sm:px-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/60 hover:bg-brand-50 dark:hover:bg-brand-950/40 hover:border-brand-300 dark:hover:border-brand-700 text-slate-700 dark:text-slate-200 transition-all cursor-pointer shrink-0"
                 >
-                    <KangAhmadMascot size="xs" waving={false} className="ring-brand-200 dark:ring-brand-700" />
+                    <KangAhmadMascot size="xs" waving={false} className="h-6 w-6 ring-1 ring-brand-200 dark:ring-brand-700 shadow-none" />
+                    <span className="hidden sm:inline text-xs font-semibold">Panduan</span>
                 </button>
 
                 <ThemeToggle variant="header" />
@@ -307,13 +308,15 @@ export function Header() {
                     )}
                 </div>
 
+                <span className="hidden sm:block h-6 w-px bg-slate-200 dark:bg-slate-800 mx-0.5 shrink-0" aria-hidden="true" />
+
                 <div className="relative" ref={profileRef}>
                     <button
                         type="button"
                         aria-label="Menu akun pengguna"
                         aria-expanded={isProfileOpen}
                         onClick={() => setIsProfileOpen(!isProfileOpen)}
-                        className="flex min-h-[44px] items-center gap-2 sm:gap-3 sm:pl-4 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/50 hover:opacity-80 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-lg group"
+                        className="flex min-h-[44px] items-center gap-2 sm:gap-2.5 px-1.5 py-1 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-xl group cursor-pointer"
                     >
                         <div className="h-9 w-9 sm:h-10 sm:w-10 aspect-square rounded-full bg-brand-100 dark:bg-brand-900/50 border border-brand-200 dark:border-brand-800/50 flex items-center justify-center text-brand-700 dark:text-brand-400 font-bold overflow-hidden shrink-0 shadow-sm group-hover:ring-2 ring-brand-500/20 transition-all">
                             {user?.avatarUrl ? (

@@ -7,12 +7,13 @@ interface Option {
 
 interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
     label?: string
+    optional?: boolean
     options: Option[]
     error?: string
     placeholder?: string
 }
 
-export function Select({ label, options, error, placeholder, className = '', id, ...props }: SelectProps) {
+export function Select({ label, optional, options, error, placeholder, className = '', id, ...props }: SelectProps) {
     const fallbackId = React.useId()
     const selectId = id || fallbackId
 
@@ -21,7 +22,10 @@ export function Select({ label, options, error, placeholder, className = '', id,
             {label && (
                 <label htmlFor={selectId} className="text-sm font-medium text-slate-700 dark:text-slate-200 block">
                     {label}
-                    {props.required && <span className="text-rose-500 ml-1">*</span>}
+                    {props.required && <span className="text-rose-500 ml-0.5" aria-hidden="true">*</span>}
+                    {optional && !props.required && (
+                        <span className="ml-1.5 text-xs font-normal text-slate-400 dark:text-slate-500">(Opsional)</span>
+                    )}
                 </label>
             )}
             <select

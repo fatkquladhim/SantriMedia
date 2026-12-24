@@ -5,7 +5,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import {
     Search, User, ClipboardList, Building2, Package,
-    Compass, Clock, X
+    Compass, Clock, X, ArrowRight, CornerDownLeft
 } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { useAuthStore } from '@/stores/authStore'
@@ -23,6 +23,7 @@ interface SearchResults {
 
 interface SearchItem {
     id: string
+    group: string
     label: string
     hint: string
     href: string
@@ -64,36 +65,31 @@ function scoreMatch(text: string, query: string): number {
     return 0
 }
 
-function SuggestionLabel({ label, query }: { label: string; query: string }) {
+function HighlightedLabel({ label, query }: { label: string; query: string }) {
     const trimmed = query.trim()
-    if (!trimmed) return <span className="font-semibold text-slate-900 dark:text-slate-100">{label}</span>
+    if (!trimmed) return <span className="font-medium text-slate-800 dark:text-slate-100">{label}</span>
 
     const lowerLabel = label.toLowerCase()
     const lowerQuery = trimmed.toLowerCase()
-
-    if (lowerLabel.startsWith(lowerQuery)) {
-        const prefix = label.slice(0, trimmed.length)
-        const suffix = label.slice(trimmed.length)
-        return (
-            <span>
-                <span className="text-slate-400 font-normal">{prefix}</span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100">{suffix}</span>
-            </span>
-        )
-    }
-
     const matchIdx = lowerLabel.indexOf(lowerQuery)
-    if (matchIdx > 0) {
-        return (
-            <span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100">{label.slice(0, matchIdx)}</span>
-                <span className="text-slate-400 font-normal">{label.slice(matchIdx, matchIdx + trimmed.length)}</span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100">{label.slice(matchIdx + trimmed.length)}</span>
-            </span>
-        )
+
+    if (matchIdx < 0) {
+        return <span className="font-medium text-slate-800 dark:text-slate-100">{label}</span>
     }
 
-    return <span className="font-semibold text-slate-900 dark:text-slate-100">{label}</span>
+    const before = label.slice(0, matchIdx)
+    const match = label.slice(matchIdx, matchIdx + trimmed.length)
+    const after = label.slice(matchIdx + trimmed.length)
+
+    return (
+        <span className="text-slate-700 dark:text-slate-300">
+            {before}
+            <mark className="bg-brand-100 dark:bg-brand-900/60 text-brand-800 dark:text-brand-200 font-bold rounded px-0.5">
+                {match}
+            </mark>
+            {after}
+        </span>
+    )
 }
 
 export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
@@ -102,9 +98,10 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
     const [query, setQuery] = useState('')
     const [results, setResults] = useState<SearchResults | null>(null)
     const [isLoading, setIsLoading] = useState(false)
-    const [activeIndex, setActiveIndex] = useState(-1)
-    const [recent, setRecent] = useState<{ label: string; href: string }[]>([])
+    const [activeIndex, setActiveIndex] = useState(0)
+    const [recent] = useState<{ label: string; href: string }[]>(() => loadRecentSearches())
     const inputRef = useRef<HTMLInputElement>(null)
+    const effectiveResults = query.trim().length >= 2 ? results : null
 
     const accessibleMenuItems = useMemo(() => {
         if (!user) return []
@@ -114,6 +111,18 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
         }).flatMap((group) => group.items)
     }, [user])
 
+    const quickAccessItems = useMemo<SearchItem[]>(() => {
+        return accessibleMenuItems.slice(0, 6).map((m) => ({
+            id: `quick-${m.id}`,
+            group: 'Akses Cepat',
+            label: m.label,
+            hint: 'Menu',
+            href: m.href,
+            icon: m.icon || Compass,
+            score: 10,
+        }))
+    }, [accessibleMenuItems])
+
     const suggestions = useMemo<SearchItem[]>(() => {
         const trimmed = query.trim()
         if (!trimmed) return []
@@ -121,37 +130,42 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
         const menuHits: SearchItem[] = accessibleMenuItems
             .map((m) => ({
                 id: `menu-${m.id}`,
+                group: 'Menu',
                 label: m.label,
-                hint: 'Menu',
+                hint: 'Halaman',
                 href: m.href,
                 icon: m.icon || Compass,
                 score: scoreMatch(m.label, trimmed),
             }))
             .filter((m) => m.score > 0)
+            .slice(0, 4)
 
-        const taskHits: SearchItem[] = (results?.tasks ?? []).map((t) => ({
+        const taskHits: SearchItem[] = (effectiveResults?.tasks ?? []).slice(0, 4).map((t) => ({
             id: `task-${t.id}`,
+            group: 'Tugas',
             label: t.judul,
-            hint: 'Tugas',
-            href: '/dashboard/tasks',
+            hint: 'Buka chat tugas',
+            href: `/dashboard/tasks/${t.id}`,
             icon: ClipboardList,
             score: scoreMatch(t.judul, trimmed) || 40,
         }))
 
-        const equipmentHits: SearchItem[] = (results?.equipment ?? []).map((e) => ({
+        const equipmentHits: SearchItem[] = (effectiveResults?.equipment ?? []).slice(0, 4).map((e) => ({
             id: `alat-${e.id}`,
+            group: 'Inventaris',
             label: e.nama,
-            hint: e.lokasi_penyimpanan ? `Alat · ${e.lokasi_penyimpanan}` : 'Alat',
+            hint: e.lokasi_penyimpanan ? e.lokasi_penyimpanan : 'Alat',
             href: user?.baseRole === 'admin' ? '/dashboard/admin/inventaris' : '/dashboard/inventaris',
             icon: Package,
             score: scoreMatch(`${e.nama} ${e.kategori || ''} ${e.lokasi_penyimpanan || ''}`, trimmed) || 40,
         }))
 
-        const userHits: SearchItem[] = (results?.users ?? []).map((u) => {
+        const userHits: SearchItem[] = (effectiveResults?.users ?? []).slice(0, 4).map((u) => {
             const name = u.full_name || 'Tanpa Nama'
             return {
                 id: `user-${u.id}`,
                 label: name,
+                group: 'Anggota',
                 hint: 'Santri',
                 href: '/dashboard/admin/access',
                 icon: User,
@@ -159,8 +173,9 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
             }
         })
 
-        const divisionHits: SearchItem[] = (results?.divisions ?? []).map((d) => ({
+        const divisionHits: SearchItem[] = (effectiveResults?.divisions ?? []).slice(0, 3).map((d) => ({
             id: `divisi-${d.id}`,
+            group: 'Divisi',
             label: d.nama,
             hint: 'Divisi',
             href: '/dashboard/admin/divisi',
@@ -169,9 +184,36 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
         }))
 
         return [...menuHits, ...taskHits, ...equipmentHits, ...userHits, ...divisionHits]
-            .sort((a, b) => b.score - a.score)
-            .slice(0, 8)
-    }, [query, accessibleMenuItems, results, user?.baseRole])
+    }, [query, accessibleMenuItems, effectiveResults, user?.baseRole])
+
+    const visibleItems = useMemo<SearchItem[]>(() => {
+        if (query.trim().length > 0) return suggestions
+        const recentItems: SearchItem[] = recent.map((r, idx) => ({
+            id: `recent-${idx}`,
+            group: 'Terakhir Dicari',
+            label: r.label,
+            hint: 'Riwayat',
+            href: r.href,
+            icon: Clock,
+            score: 0,
+        }))
+        return [...recentItems, ...quickAccessItems]
+    }, [query, suggestions, recent, quickAccessItems])
+
+    const groupedItems = useMemo(() => {
+        const groups: { name: string; items: (SearchItem & { flatIndex: number })[] }[] = []
+        const byName = new Map<string, (SearchItem & { flatIndex: number })[]>()
+        visibleItems.forEach((item, flatIndex) => {
+            let bucket = byName.get(item.group)
+            if (!bucket) {
+                bucket = []
+                byName.set(item.group, bucket)
+                groups.push({ name: item.group, items: bucket })
+            }
+            bucket.push({ ...item, flatIndex })
+        })
+        return groups
+    }, [visibleItems])
 
     const handleSelect = useCallback((label: string, href: string) => {
         saveRecentSearch({ label, href })
@@ -180,24 +222,14 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
     }, [router, onClose])
 
     useEffect(() => {
-        if (!isOpen) {
-            setQuery('')
-            setResults(null)
-            setActiveIndex(-1)
-        } else {
-            setRecent(loadRecentSearches())
-            const t = setTimeout(() => inputRef.current?.focus(), 60)
-            return () => clearTimeout(t)
-        }
+        if (!isOpen) return
+        const t = setTimeout(() => inputRef.current?.focus(), 40)
+        return () => clearTimeout(t)
     }, [isOpen])
 
     useEffect(() => {
         const trimmed = query.trim()
-        if (trimmed.length < 2) {
-            setResults(null)
-            setIsLoading(false)
-            return
-        }
+        if (trimmed.length < 2) return
         const controller = new AbortController()
         const timer = setTimeout(async () => {
             setIsLoading(true)
@@ -213,7 +245,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
             } finally {
                 setIsLoading(false)
             }
-        }, 180)
+        }, 200)
 
         return () => {
             clearTimeout(timer)
@@ -221,20 +253,16 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
         }
     }, [query])
 
-    const visibleItems = query.trim().length > 0
-        ? suggestions
-        : recent.map((r, idx) => ({ id: `recent-${idx}`, label: r.label, hint: 'Terakhir', href: r.href, icon: Clock, score: 0 }))
-
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') { onClose(); return }
             if (e.key === 'ArrowDown') {
                 e.preventDefault()
-                setActiveIndex((prev) => (visibleItems.length === 0 ? -1 : Math.min(prev + 1, visibleItems.length - 1)))
+                setActiveIndex((prev) => (visibleItems.length === 0 ? -1 : (prev + 1) % visibleItems.length))
             }
             if (e.key === 'ArrowUp') {
                 e.preventDefault()
-                setActiveIndex((prev) => Math.max(prev - 1, -1))
+                setActiveIndex((prev) => (visibleItems.length === 0 ? -1 : (prev - 1 + visibleItems.length) % visibleItems.length))
             }
             if (e.key === 'Enter' && activeIndex >= 0 && visibleItems[activeIndex]) {
                 e.preventDefault()
@@ -247,12 +275,10 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
 
     if (!isOpen) return null
 
-    const showDropdown = query.trim().length > 0 || recent.length > 0
-
     return createPortal(
-        <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[12vh] px-4">
+        <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[10vh] sm:pt-[12vh] px-3 sm:px-4">
             <div
-                className="absolute inset-0 bg-slate-900/35 backdrop-blur-xs animate-in fade-in duration-200"
+                className="absolute inset-0 bg-slate-950/55 backdrop-blur-xs animate-in fade-in duration-150"
                 onClick={onClose}
                 aria-hidden="true"
             />
@@ -261,81 +287,123 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                 role="dialog"
                 aria-modal="true"
                 aria-label="Pencarian cepat"
-                className="relative w-full max-w-xl animate-in fade-in slide-in-from-top-3 duration-200"
+                className="relative w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-[0_24px_64px_rgba(2,6,23,0.35)] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
             >
-                <div className="h-14 w-full rounded-full bg-white dark:bg-slate-900 shadow-[0_14px_40px_rgba(15,23,42,0.16)] border border-slate-200/80 dark:border-slate-700 px-5 flex items-center gap-3.5 focus-within:ring-2 focus-within:ring-brand-500/30">
-                    <Search className="text-slate-400 shrink-0" size={20} aria-hidden="true" />
+                <div className="flex items-center gap-3 px-4 sm:px-5 h-14 border-b border-slate-100 dark:border-slate-800">
+                    <Search className="text-brand-600 dark:text-brand-400 shrink-0" size={19} aria-hidden="true" />
                     <input
                         ref={inputRef}
                         type="text"
                         aria-label="Cari menu, tugas, santri, atau alat"
                         placeholder="Cari menu, tugas, santri, atau alat..."
-                        className="w-full bg-transparent border-none outline-none text-[16px] sm:text-[15px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                        className="w-full bg-transparent border-none outline-none text-[16px] sm:text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                         value={query}
-                        onChange={(e) => { setQuery(e.target.value); setActiveIndex(-1) }}
+                        onChange={(e) => { setQuery(e.target.value); setActiveIndex(0) }}
                     />
                     {query ? (
                         <button
                             type="button"
                             onClick={() => { setQuery(''); inputRef.current?.focus() }}
                             aria-label="Bersihkan kata kunci"
-                            className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         >
                             <X size={16} aria-hidden="true" />
                         </button>
                     ) : (
-                        <kbd className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            aria-label="Tutup pencarian"
+                            className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                        >
                             ESC
-                        </kbd>
+                        </button>
                     )}
                 </div>
 
-                {showDropdown && (
-                    <div className="mt-3.5 w-full rounded-3xl bg-white dark:bg-slate-900 shadow-[0_20px_50px_rgba(15,23,42,0.16)] border border-slate-200/75 dark:border-slate-700 py-2.5 overflow-hidden">
-                        {isLoading && suggestions.length === 0 ? (
-                            <div className="px-5 py-4 text-sm text-slate-500 flex items-center gap-2.5">
-                                <span className="w-4 h-4 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" aria-hidden="true" />
-                                Mencari...
-                            </div>
-                        ) : visibleItems.length === 0 ? (
-                            <div className="px-5 py-4 text-sm text-slate-500">
+                <div className="max-h-[58vh] overflow-y-auto p-2 custom-scrollbar">
+                    {isLoading && suggestions.length === 0 ? (
+                        <div className="px-4 py-8 text-sm text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2.5">
+                            <span className="w-4 h-4 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+                            Mencari data...
+                        </div>
+                    ) : visibleItems.length === 0 ? (
+                        <div className="px-4 py-8 text-center space-y-1">
+                            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                                 Tidak ada hasil untuk &ldquo;{query.trim()}&rdquo;
-                            </div>
-                        ) : (
-                            <div role="listbox" aria-label="Saran pencarian">
-                                {visibleItems.map((item, idx) => {
-                                    const Icon = item.icon
-                                    const isActive = idx === activeIndex
-                                    return (
-                                        <button
-                                            key={item.id}
-                                            type="button"
-                                            role="option"
-                                            aria-selected={isActive}
-                                            onClick={() => handleSelect(item.label, item.href)}
-                                            onMouseEnter={() => setActiveIndex(idx)}
-                                            className={`w-full flex items-center justify-between gap-3 px-5 py-3 text-left text-[15px] transition-colors cursor-pointer ${
-                                                isActive ? 'bg-slate-100/90 dark:bg-slate-800' : 'hover:bg-slate-50 dark:hover:bg-slate-800/70'
-                                            }`}
-                                        >
-                                            <div className="flex items-center gap-3.5 min-w-0">
-                                                <Icon size={17} className="text-slate-400 shrink-0" aria-hidden="true" />
-                                                <span className="truncate">
-                                                    {query.trim() ? (
-                                                        <SuggestionLabel label={item.label} query={query} />
-                                                    ) : (
-                                                        <span className="font-medium text-slate-700">{item.label}</span>
-                                                    )}
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                                Coba kata kunci lain seperti nama menu, judul tugas, atau nama alat.
+                            </p>
+                        </div>
+                    ) : (
+                        <div role="listbox" aria-label="Daftar hasil pencarian" className="space-y-3 py-1">
+                            {groupedItems.map((group) => (
+                                <div key={group.name} className="space-y-0.5">
+                                    <p className="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                        {group.name}
+                                    </p>
+                                    {group.items.map((item) => {
+                                        const Icon = item.icon
+                                        const isActive = item.flatIndex === activeIndex
+                                        return (
+                                            <button
+                                                key={item.id}
+                                                type="button"
+                                                role="option"
+                                                aria-selected={isActive}
+                                                onClick={() => handleSelect(item.label, item.href)}
+                                                onMouseEnter={() => setActiveIndex(item.flatIndex)}
+                                                className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left text-sm transition-colors cursor-pointer ${
+                                                    isActive
+                                                        ? 'bg-brand-50 dark:bg-brand-950/60 text-brand-900 dark:text-brand-100'
+                                                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70'
+                                                }`}
+                                            >
+                                                <div className="flex items-center gap-3 min-w-0">
+                                                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                                                        isActive
+                                                            ? 'bg-white dark:bg-brand-900/60 border-brand-200 dark:border-brand-700 text-brand-600 dark:text-brand-300'
+                                                            : 'bg-slate-50 dark:bg-slate-800 border-slate-200/70 dark:border-slate-700 text-slate-400 dark:text-slate-400'
+                                                    }`}>
+                                                        <Icon size={15} aria-hidden="true" />
+                                                    </span>
+                                                    <span className="truncate">
+                                                        {query.trim() ? (
+                                                            <HighlightedLabel label={item.label} query={query} />
+                                                        ) : (
+                                                            <span className="font-medium text-slate-800 dark:text-slate-100">{item.label}</span>
+                                                        )}
+                                                    </span>
+                                                </div>
+                                                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 dark:text-slate-400 shrink-0">
+                                                    <span className="hidden sm:inline">{item.hint}</span>
+                                                    {isActive && <ArrowRight size={13} className="text-brand-600 dark:text-brand-400" aria-hidden="true" />}
                                                 </span>
-                                            </div>
-                                            <span className="text-xs font-medium text-slate-400 shrink-0">{item.hint}</span>
-                                        </button>
-                                    )
-                                })}
-                            </div>
-                        )}
+                                            </button>
+                                        )
+                                    })}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                <div className="hidden sm:flex items-center justify-between gap-3 px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="flex items-center gap-3">
+                        <span className="inline-flex items-center gap-1">
+                            <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px]">↑↓</kbd>
+                            Pilih
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                            <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] inline-flex items-center">
+                                <CornerDownLeft size={10} aria-hidden="true" />
+                            </kbd>
+                            Buka
+                        </span>
                     </div>
-                )}
+                    <span>Esc untuk menutup</span>
+                </div>
             </div>
         </div>,
         document.body

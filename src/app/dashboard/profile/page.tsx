@@ -7,7 +7,7 @@ import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import {
     Star, CheckCircle2, ArrowUpRight,
     Camera, Save, Loader2, AlertCircle, Edit3,
-    FolderOpen, Link2, Copy, Check, Unplug, KeyRound, ChevronDown, ChevronUp, Trash2, ExternalLink
+    FolderOpen, Link2, Copy, Check, Unplug, KeyRound, ChevronDown, ChevronUp, Trash2, ExternalLink, PlayCircle
 } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -15,6 +15,8 @@ import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
+import { KangAhmadMascot } from '@/components/onboarding/KangAhmadMascot'
+import { GOOGLE_DRIVE_TUTORIAL_VIDEO_URL, getTutorialVideoEmbedUrl } from '@/config/tutorials'
 import { PortfolioGrid, PortfolioDetailModal } from '@/components/portfolio/PortfolioGallery'
 import type { ApiDataResponse, ApiListResponse, DivisionSummary, DriveStatusApi, TaskApi } from '@/types/api'
 import { getApiListData } from '@/types/api'
@@ -228,6 +230,7 @@ export default function ProfilePage() {
     }
 
     const publicPortfolioPath = `/portfolio/${user.nomorInduk || user.id}`
+    const driveTutorialEmbedUrl = getTutorialVideoEmbedUrl(GOOGLE_DRIVE_TUTORIAL_VIDEO_URL)
 
     const handleCopyPortfolioLink = async () => {
         if (typeof window === 'undefined') return
@@ -244,22 +247,68 @@ export default function ProfilePage() {
     return (
         <div className="space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24 sm:pb-20">
             {!user.isProfileComplete && user.baseRole !== 'admin' && (
-                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
-                    <div className="flex items-center gap-4 text-amber-800">
-                        <div className="w-12 h-12 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
-                            <AlertCircle size={24} aria-hidden="true" />
-                        </div>
-                        <div>
-                            <h3 className="font-bold text-base sm:text-lg">Profil Belum Lengkap</h3>
-                            <p className="text-xs font-medium text-amber-700 mt-0.5">Mohon lengkapi divisi dan kontak untuk akses penuh fitur ERP.</p>
+                <div className="rounded-2xl border border-brand-200/90 bg-gradient-to-br from-brand-50/90 via-sky-50/50 to-white p-5 sm:p-6 shadow-sm space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                        <KangAhmadMascot size="md" waving className="shrink-0" />
+                        <div className="space-y-1 flex-1 min-w-0">
+                            <Badge className="bg-brand-100 text-brand-700 border-brand-200 text-[11px] font-bold">
+                                Sambutan Kang Ahmad · Anggota Baru
+                            </Badge>
+                            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                                Assalamu&apos;alaikum, {user.fullName?.split(' ')[0] || 'Sobat'}! Yuk selesaikan 2 langkah awal.
+                            </h2>
+                            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                Lengkapi profil wajib terlebih dahulu agar semua menu Santri Media terbuka. Setelah itu Anda juga bisa menautkan Google Drive pribadi.
+                            </p>
                         </div>
                     </div>
-                    <Button 
-                        onClick={openEditModal}
-                        className="bg-amber-600 hover:bg-amber-700 text-white px-6 h-11 rounded-xl font-bold shrink-0"
-                    >
-                        Lengkapi Sekarang
-                    </Button>
+
+                    <div className="grid sm:grid-cols-2 gap-3">
+                        <div className="rounded-xl bg-white border border-amber-200/90 p-3.5 flex flex-col justify-between gap-3">
+                            <div className="space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-bold text-amber-800">Langkah 1 · Lengkapi Profil</span>
+                                    <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[10px]">Wajib</Badge>
+                                </div>
+                                <p className="text-xs text-slate-600 leading-relaxed">
+                                    Isi Nama Lengkap, pilih Divisi Multimedia, Alamat, dan Nomor HP aktif Anda.
+                                </p>
+                            </div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                onClick={openEditModal}
+                                className="w-full sm:w-fit rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold"
+                            >
+                                Lengkapi Profil Sekarang
+                            </Button>
+                        </div>
+
+                        <div className="rounded-xl bg-white border border-slate-200/90 p-3.5 flex flex-col justify-between gap-3">
+                            <div className="space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-bold text-slate-800">Langkah 2 · Tautkan Google Drive</span>
+                                    <Badge className="bg-slate-100 text-slate-600 border-slate-200 text-[10px]">Opsional</Badge>
+                                </div>
+                                <p className="text-xs text-slate-600 leading-relaxed">
+                                    Hubungkan Google Drive pribadi untuk setor file karya langsung (tersedia panduan &amp; video tutorial). Bisa juga dilakukan nanti.
+                                </p>
+                            </div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                    setShowDriveSetup(true)
+                                    setShowDriveGuide(true)
+                                    document.getElementById('google-drive')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                                }}
+                                className="w-full sm:w-fit rounded-xl gap-1.5"
+                            >
+                                <FolderOpen size={14} aria-hidden="true" /> Buka Panduan Google Drive
+                            </Button>
+                        </div>
+                    </div>
                 </div>
             )}
 
@@ -483,7 +532,25 @@ export default function ProfilePage() {
                                     {showDriveGuide ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
                                 </button>
                                 {showDriveGuide && (
-                                    <ol className="text-xs text-slate-700 space-y-1.5 list-decimal pl-4 leading-relaxed pt-1">
+                                    <div className="space-y-3 pt-1">
+                                        {driveTutorialEmbedUrl ? (
+                                            <div className="rounded-xl overflow-hidden border border-brand-200/80 bg-slate-900 aspect-video">
+                                                <iframe
+                                                    src={driveTutorialEmbedUrl}
+                                                    title="Video Tutorial Menautkan Google Drive"
+                                                    className="w-full h-full border-0"
+                                                    sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"
+                                                    referrerPolicy="no-referrer"
+                                                    allowFullScreen
+                                                />
+                                            </div>
+                                        ) : (
+                                            <div className="rounded-xl border border-dashed border-brand-200 bg-white/80 px-3 py-2.5 flex items-center gap-2.5 text-xs text-slate-600">
+                                                <PlayCircle size={16} className="text-brand-600 shrink-0" aria-hidden="true" />
+                                                <span>Video tutorial segera tersedia di sini. Sementara ini ikuti 5 langkah ringkas di bawah.</span>
+                                            </div>
+                                        )}
+                                        <ol className="text-xs text-slate-700 space-y-1.5 list-decimal pl-4 leading-relaxed">
                                         <li>
                                             Buka{' '}
                                             <a
@@ -509,6 +576,7 @@ export default function ProfilePage() {
                                             Salin <strong>Client ID</strong> (berakhiran <code className="font-mono">.apps.googleusercontent.com</code>) dan <strong>Client Secret</strong> ke form di bawah ini, lalu simpan &amp; klik <strong>Hubungkan Google Drive</strong>.
                                         </li>
                                     </ol>
+                                    </div>
                                 )}
                             </div>
 
@@ -690,7 +758,7 @@ export default function ProfilePage() {
                                 <input id="modal-avatar-upload" type="file" className="hidden" accept="image/*" onChange={handleFileChange} />
                             </label>
                         </div>
-                        <p className="text-xs font-medium text-slate-500">Format JPG, PNG, atau WEBP (maks. 2MB)</p>
+                        <p className="text-xs font-medium text-slate-500">Foto Profil <span className="text-slate-400 font-normal">(Opsional)</span> · JPG, PNG, atau WEBP (maks. 2MB)</p>
                     </div>
 
                     <div className="grid md:grid-cols-2 gap-4">
@@ -700,6 +768,7 @@ export default function ProfilePage() {
                                 label="Divisi Multimedia"
                                 value={formData.divisiId}
                                 disabled={isDivisiLocked}
+                                required={user.baseRole !== 'admin'}
                                 onChange={(e) => setFormData(p => ({ ...p, divisiId: e.target.value }))}
                                 options={[{ value: '', label: 'Pilih Divisi' }, ...divisiList.map((d) => ({ value: d.id, label: d.nama }))]}
                             />
@@ -712,12 +781,14 @@ export default function ProfilePage() {
                     </div>
 
                     <div className="grid md:grid-cols-2 gap-4">
-                        <Input label="Alamat" value={formData.alamat} onChange={(e) => setFormData(p => ({ ...p, alamat: e.target.value }))} />
-                        <Input label="Nomor HP" placeholder="08123456789" value={formData.noHp} onChange={(e) => setFormData(p => ({ ...p, noHp: e.target.value }))} />
+                        <Input label="Alamat" value={formData.alamat} onChange={(e) => setFormData(p => ({ ...p, alamat: e.target.value }))} required={user.baseRole !== 'admin'} optional={user.baseRole === 'admin'} />
+                        <Input label="Nomor HP" placeholder="08123456789" value={formData.noHp} onChange={(e) => setFormData(p => ({ ...p, noHp: e.target.value }))} required={user.baseRole !== 'admin'} optional={user.baseRole === 'admin'} />
                     </div>
 
                     <div className="space-y-1.5">
-                        <label htmlFor="profile-bio-input" className="text-sm font-medium text-slate-700 block">Bio Singkat</label>
+                        <label htmlFor="profile-bio-input" className="text-sm font-medium text-slate-700 block">
+                            Bio Singkat <span className="text-xs font-normal text-slate-400">(Opsional)</span>
+                        </label>
                         <textarea
                             id="profile-bio-input"
                             rows={2}

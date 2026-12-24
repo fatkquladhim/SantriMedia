@@ -268,7 +268,9 @@ export default function SettingsPage() {
                                         />
                                     </div>
                                     <div className="min-w-0 sm:col-span-2 space-y-1.5">
-                                        <label htmlFor="settings-bio" className="text-xs font-bold text-slate-600 uppercase tracking-wider ml-1 block">Biografi</label>
+                                        <label htmlFor="settings-bio" className="text-xs font-bold text-slate-600 uppercase tracking-wider ml-1 block">
+                                            Biografi <span className="normal-case font-normal text-slate-400">(Opsional)</span>
+                                        </label>
                                         <textarea
                                             id="settings-bio"
                                             rows={4}

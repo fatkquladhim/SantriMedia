@@ -5,10 +5,11 @@ export interface InputProps
     extends React.InputHTMLAttributes<HTMLInputElement> {
     error?: string
     label?: string
+    optional?: boolean
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-    ({ className, type, error, label, id, ...props }, ref) => {
+    ({ className, type, error, label, optional, id, ...props }, ref) => {
         const fallbackId = React.useId()
         const inputId = id || fallbackId
 
@@ -17,6 +18,10 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                 {label && (
                     <label htmlFor={inputId} className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
                         {label}
+                        {props.required && <span className="text-rose-500 ml-0.5" aria-hidden="true">*</span>}
+                        {optional && !props.required && (
+                            <span className="ml-1.5 text-xs font-normal text-slate-400 dark:text-slate-500">(Opsional)</span>
+                        )}
                     </label>
                 )}
                 <input

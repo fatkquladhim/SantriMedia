@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { KangAhmadMascot } from '@/components/onboarding/KangAhmadMascot'
 import { useAuthStore, type UserProfile } from '@/stores/authStore'
+import { apiFetch } from '@/lib/api'
 import { APP_VERSION } from '@/config/appVersion'
 import { cn } from '@/lib/utils'
 
@@ -225,7 +226,7 @@ function computeCardStyle(target: TargetMeasurement | null): React.CSSProperties
  * Tur Spotlight Maskot "Kang Ahmad" ala myIM3 (Tahap 1: 4 langkah ringkas di Beranda).
  */
 export function MascotTour() {
-    const { user } = useAuthStore()
+    const { user, setUser } = useAuthStore()
     const pathname = usePathname()
     const [isOpen, setIsOpen] = useState(false)
     const [stepIndex, setStepIndex] = useState(0)
@@ -233,13 +234,26 @@ export function MascotTour() {
 
     const steps = useMemo(() => (user ? buildTourSteps(user) : []), [user])
     const activeStep = steps[stepIndex] || null
+    const userId = user?.id
+    const userHasSeenTour = Boolean(user?.hasSeenTour)
+
+    const persistTourSeen = useCallback((targetUser: UserProfile) => {
+        markTourSeen(targetUser.id)
+        if (!targetUser.hasSeenTour) {
+            setUser({ ...targetUser, hasSeenTour: true })
+            void apiFetch('/users/me', {
+                method: 'PATCH',
+                body: JSON.stringify({ has_seen_tour: true }),
+            }).catch(() => {})
+        }
+    }, [setUser])
 
     const closeTour = useCallback(() => {
-        if (user) markTourSeen(user.id)
+        if (user) persistTourSeen(user)
         setIsOpen(false)
         setStepIndex(0)
         setTarget(null)
-    }, [user])
+    }, [user, persistTourSeen])
 
     const startTour = useCallback(() => {
         if (!user) return
@@ -254,7 +268,7 @@ export function MascotTour() {
     }, [startTour])
 
     useEffect(() => {
-        if (!user || pathname !== '/dashboard') return
+        if (!userId || pathname !== '/dashboard') return
 
         let pendingReplay = false
         try {
@@ -262,15 +276,17 @@ export function MascotTour() {
             if (pendingReplay) sessionStorage.removeItem(REPLAY_PENDING_KEY)
         } catch {}
 
-        if (!pendingReplay && hasSeenTour(user.id)) return
+        if (!pendingReplay && (userHasSeenTour || hasSeenTour(userId))) return
 
         const timer = window.setTimeout(() => {
+            const latestUser = useAuthStore.getState().user
+            if (latestUser) persistTourSeen(latestUser)
             setStepIndex(0)
             setIsOpen(true)
         }, pendingReplay ? 320 : 700)
 
         return () => window.clearTimeout(timer)
-    }, [user, pathname])
+    }, [userId, userHasSeenTour, pathname, persistTourSeen])
 
     useEffect(() => {
         if (!isOpen || !activeStep) return
@@ -364,6 +380,8 @@ export function MascotTour() {
                     height="100%"
                     fill="rgba(15, 23, 42, 0.64)"
                     mask="url(#sm-spotlight-mask)"
+                    onClick={closeTour}
+                    className="cursor-pointer"
                 />
             </svg>
 

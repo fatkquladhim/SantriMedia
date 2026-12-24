@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { useAuthStore } from '@/stores/authStore'
-import { UserCheck, UserX, RotateCcw, Search, MailCheck, MailWarning, AlertCircle, CheckCircle2, Trash2 } from 'lucide-react'
+import { UserCheck, UserX, RotateCcw, Search, MailCheck, MailWarning, AlertCircle, CheckCircle2, Trash2, Copy, Check } from 'lucide-react'
 
 type Status = 'pending' | 'active' | 'rejected'
 
@@ -44,7 +44,8 @@ export default function RegistrationsPage() {
     const [rows, setRows] = useState<Registration[]>([])
     const [loading, setLoading] = useState(true)
     const [busyId, setBusyId] = useState<string | null>(null)
-    const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+    const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string; waMessage?: string } | null>(null)
+    const [copiedWa, setCopiedWa] = useState(false)
     const [rejectTarget, setRejectTarget] = useState<Registration | null>(null)
     const [deleteTarget, setDeleteTarget] = useState<Registration | null>(null)
 
@@ -77,6 +78,8 @@ export default function RegistrationsPage() {
     const approve = async (id: string) => {
         setBusyId(id)
         setNotice(null)
+        setCopiedWa(false)
+        const targetRow = rows.find((r) => r.id === id)
         try {
             const res = await apiFetch<ApiDataResponse<{
                 email: string
@@ -84,11 +87,21 @@ export default function RegistrationsPage() {
                 nomor_induk: string
             }>>(`/admin/registrations/${id}/approve`, { method: 'POST' })
             const d = res.data || {}
+            const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://santri-media.vercel.app/login'
+            const nama = targetRow?.full_name || d.email
+            const waMessage = [
+                `Assalamu'alaikum ${nama},`,
+                `Akun Santri Media Anda sudah disetujui dan aktif.`,
+                `NIS: ${d.nomor_induk}`,
+                `Email: ${d.email}`,
+                `Silakan masuk langsung dengan email & kata sandi (atau akun Google) di: ${loginUrl}`,
+            ].join('\n')
             setNotice({
                 type: 'ok',
                 text: d.email_sent
-                    ? `${d.email} disetujui. NIS: ${d.nomor_induk}`
-                    : `${d.email} disetujui (NIS ${d.nomor_induk}), tetapi email tidak terkirim. Anggota tetap bisa login dengan kata sandi.`,
+                    ? `${d.email} disetujui (NIS: ${d.nomor_induk}) dan email pemberitahuan terkirim.`
+                    : `${d.email} disetujui dan aktif (NIS: ${d.nomor_induk}). Anggota sudah bisa langsung login dengan email & kata sandi (atau Google).`,
+                waMessage,
             })
             load()
         } catch (err: unknown) {
@@ -96,6 +109,15 @@ export default function RegistrationsPage() {
         } finally {
             setBusyId(null)
         }
+    }
+
+    const handleCopyWaMessage = async () => {
+        if (!notice?.waMessage || typeof navigator === 'undefined') return
+        try {
+            await navigator.clipboard.writeText(notice.waMessage)
+            setCopiedWa(true)
+            setTimeout(() => setCopiedWa(false), 2500)
+        } catch {}
     }
 
     const reject = async (id: string, reason?: string) => {
@@ -158,21 +180,37 @@ export default function RegistrationsPage() {
 
             {notice && (
                 <div
-                    className={`p-3 rounded-xl text-sm flex items-start gap-2 border ${
+                    className={`p-3.5 rounded-xl text-sm flex flex-col sm:flex-row sm:items-center gap-2.5 border ${
                         notice.type === 'ok'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                             : 'bg-red-50 text-red-600 border-red-200'
                     }`}
                 >
-                    {notice.type === 'ok' ? (
-                        <CheckCircle2 size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
-                    ) : (
-                        <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
-                    )}
-                    <p className="flex-1">{notice.text}</p>
-                    <button type="button" onClick={() => setNotice(null)} className="text-xs underline">
-                        tutup
-                    </button>
+                    <div className="flex items-start gap-2 flex-1 min-w-0">
+                        {notice.type === 'ok' ? (
+                            <CheckCircle2 size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+                        ) : (
+                            <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+                        )}
+                        <p className="flex-1">{notice.text}</p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                        {notice.waMessage && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={handleCopyWaMessage}
+                                className="rounded-lg bg-white border-emerald-300 text-emerald-800 hover:bg-emerald-100 gap-1.5 text-xs h-9"
+                            >
+                                {copiedWa ? <Check size={13} className="text-emerald-600" aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                                {copiedWa ? 'Pesan WA Tersalin' : 'Salin Pesan WA'}
+                            </Button>
+                        )}
+                        <button type="button" onClick={() => setNotice(null)} className="text-xs font-semibold underline px-1 cursor-pointer">
+                            tutup
+                        </button>
+                    </div>
                 </div>
             )}
 

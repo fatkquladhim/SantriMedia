@@ -34,6 +34,7 @@ export interface UserProfile {
     divisiId: string | null
     divisiNama: string | null
     isProfileComplete: boolean
+    hasSeenTour: boolean
     bio: string | null
     totalPoin: number
 }
@@ -98,6 +99,7 @@ export const useAuthStore = create<AuthState>()(
                             divisiId: profile.divisi_id || null,
                             divisiNama: profile.divisi?.nama || null,
                             isProfileComplete: !!profile.is_profile_complete,
+                            hasSeenTour: !!profile.has_seen_tour,
                             bio: profile.bio || null,
                             totalPoin: profile.total_poin || 0,
                         }

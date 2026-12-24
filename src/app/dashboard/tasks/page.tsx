@@ -697,13 +697,15 @@ function HistoriView() {
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <Input
-                                label="Tanggal Mulai Jadwal (Opsional)"
+                                label="Tanggal Mulai Jadwal"
+                                optional
                                 type="date"
                                 value={createForm.scheduled_at}
                                 onChange={(e) => setCreateForm((prev) => ({ ...prev, scheduled_at: e.target.value }))}
                             />
                             <Input
                                 label="Batas Waktu / Deadline"
+                                optional
                                 type="date"
                                 min={createForm.scheduled_at || undefined}
                                 value={createForm.deadline}
