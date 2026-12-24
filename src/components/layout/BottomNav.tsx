@@ -160,6 +160,7 @@ export function BottomNav() {
                                     key={id}
                                     href={href}
                                     onClick={closeMenu}
+                                    data-tour={id === 'tasks' ? 'nav-tasks' : undefined}
                                     aria-label={label}
                                     title={label}
                                     aria-current={active ? 'page' : undefined}
@@ -177,6 +178,7 @@ export function BottomNav() {
 
                         <button
                             type="button"
+                            data-tour="nav-more"
                             onClick={() => setOpenedPath(isMenuOpen ? null : pathname)}
                             aria-label={isMenuOpen ? 'Tutup menu' : 'Menu lainnya'}
                             title={isMenuOpen ? 'Tutup menu' : 'Menu lainnya'}

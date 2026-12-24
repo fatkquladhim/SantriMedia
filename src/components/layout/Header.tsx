@@ -11,7 +11,7 @@ import {
 import { useAuthStore } from '@/stores/authStore'
 import { BrandMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
-import { QuickGuideModal } from '@/components/onboarding/QuickGuide'
+import { MascotTour, QuickGuideModal } from '@/components/onboarding/QuickGuide'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -196,8 +196,9 @@ export function Header() {
 
                 <button
                     type="button"
+                    data-tour="guide-trigger"
                     aria-label="Panduan penggunaan"
-                    title="Panduan penggunaan"
+                    title="Panduan Kang Medi"
                     onClick={() => setIsGuideOpen(true)}
                     className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center text-slate-500 hover:text-brand-600 hover:bg-slate-100/80 dark:hover:bg-slate-800 rounded-xl transition-all cursor-pointer"
                 >
@@ -343,6 +344,7 @@ export function Header() {
             )}
 
             <QuickGuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
+            <MascotTour />
         </header>
     )
 }

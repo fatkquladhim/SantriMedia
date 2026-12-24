@@ -1,205 +1,511 @@
 'use client'
 
-import { useState, useSyncExternalStore } from 'react'
-import Link from 'next/link'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { usePathname, useRouter } from 'next/navigation'
 import {
-    BookOpen, CalendarDays, CheckCircle2, ChevronRight, ClipboardList,
-    MessageSquare, Moon, Share2, Smartphone, Sparkles, X
+    ArrowLeft, ArrowRight, CalendarDays, ClipboardList,
+    MessageSquare, Moon, Play, Smartphone, Sparkles, X
 } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
+import { KangMediMascot, type MascotPose } from '@/components/onboarding/KangMediMascot'
 import { useAuthStore, type UserProfile } from '@/stores/authStore'
 import { APP_VERSION } from '@/config/appVersion'
 import { cn } from '@/lib/utils'
 
-const ONBOARDING_EVENT = 'sm-onboarding-visibility-change'
+const START_TOUR_EVENT = 'sm-start-mascot-tour'
+const REPLAY_PENDING_KEY = 'sm_mascot_tour_replay_pending'
 
-function getStorageKey(userId: string) {
-    return `sm_onboarding_dismissed_${userId}`
+function getTourSeenKey(userId: string) {
+    return `sm_mascot_tour_v1_${userId}`
 }
 
-function subscribeOnboarding(callback: () => void) {
-    if (typeof window === 'undefined') return () => {}
-    window.addEventListener(ONBOARDING_EVENT, callback)
-    window.addEventListener('storage', callback)
-    return () => {
-        window.removeEventListener(ONBOARDING_EVENT, callback)
-        window.removeEventListener('storage', callback)
+function hasSeenTour(userId: string): boolean {
+    if (typeof window === 'undefined') return true
+    try {
+        return localStorage.getItem(getTourSeenKey(userId)) === '1'
+    } catch {
+        return false
     }
 }
 
-function setOnboardingDismissed(userId: string, dismissed: boolean) {
+function markTourSeen(userId: string) {
     if (typeof window === 'undefined') return
     try {
-        if (dismissed) {
-            localStorage.setItem(getStorageKey(userId), '1')
-        } else {
-            localStorage.removeItem(getStorageKey(userId))
-        }
-        window.dispatchEvent(new Event(ONBOARDING_EVENT))
+        localStorage.setItem(getTourSeenKey(userId), '1')
     } catch {}
 }
 
-function useOnboardingDismissed(userId: string | undefined): boolean {
-    return useSyncExternalStore(
-        subscribeOnboarding,
-        () => {
-            if (!userId || typeof window === 'undefined') return true
-            try {
-                return localStorage.getItem(getStorageKey(userId)) === '1'
-            } catch {
-                return false
-            }
-        },
-        () => true
-    )
+export function triggerMascotTour() {
+    if (typeof window === 'undefined') return
+    window.dispatchEvent(new Event(START_TOUR_EVENT))
 }
 
-interface GuideStep {
+interface TourStep {
+    id: string
+    pose: MascotPose
+    badge: string
     title: string
-    description: string
-    href: string
-    done?: boolean
+    body: string
+    mobileBody?: string
+    targets?: string[]
 }
 
-function buildRoleSteps(user: UserProfile): { roleLabel: string; steps: GuideStep[] } {
+function getRoleLabel(user: UserProfile): string {
+    const perms = user.dynamicPermissions || []
+    if (user.baseRole === 'admin') return 'Admin'
+    if (perms.includes('ketua_divisi')) return 'Ketua Divisi'
+    if (perms.includes('staf_sosmed')) return 'Staf Sosmed'
+    if (perms.includes('staf_kantor')) return 'Staf Kantor'
+    if (perms.includes('staf_alat')) return 'Staf Alat'
+    if (perms.includes('sdm')) return 'SDM'
+    return 'Anggota'
+}
+
+function buildTourSteps(user: UserProfile): TourStep[] {
+    const firstName = user.fullName?.trim().split(' ')[0] || 'Sobat'
     const perms = user.dynamicPermissions || []
     const isAdmin = user.baseRole === 'admin'
     const isKetua = perms.includes('ketua_divisi')
-    const isSosmed = perms.includes('staf_sosmed')
-    const isKantor = perms.includes('staf_kantor')
-    const isAlat = perms.includes('staf_alat')
-    const isSdm = perms.includes('sdm')
+    const roleLabel = getRoleLabel(user)
 
-    if (isAdmin) {
-        return {
-            roleLabel: 'Admin',
-            steps: [
-                {
-                    title: 'Verifikasi & Akses Anggota',
-                    description: 'Setujui pendaftar baru, tentukan divisi, dan kelola status aktif atau nonaktif anggota.',
-                    href: '/dashboard/admin/access',
-                },
-                {
-                    title: 'Pantau Tugas & Diskusi',
-                    description: 'Klik tugas mana saja untuk membuka ruang chat penuh, review karya, atau buka jadwal lebih awal.',
-                    href: '/dashboard/tasks',
-                },
-                {
-                    title: 'Cek Kalender & Izin Global',
-                    description: 'Lihat agenda 1 bulan sekaligus pantau pengajuan izin malam santri.',
-                    href: '/dashboard/kalender',
-                },
-                {
-                    title: 'Publikasi Sosmed & Alat',
-                    description: 'Jadwalkan unggahan karya yang sudah ACC di menu Sosmed serta awasi stok alat.',
-                    href: '/dashboard/sosmed',
-                },
-            ],
-        }
-    }
+    const statsBody = isAdmin || isKetua
+        ? 'Kartu ringkasan ini menampilkan kondisi tim hari ini secara cepat. Ketuk salah satu kartu untuk langsung masuk ke detailnya.'
+        : 'Di sini tampil ringkasan Poin, Tugas Aktif, dan Status Akun kamu. Ketuk kartu mana saja untuk langsung menuju halamannya.'
 
-    if (isKetua) {
-        return {
-            roleLabel: 'Ketua Divisi',
-            steps: [
-                {
-                    title: 'Buat & Jadwalkan Tugas',
-                    description: 'Buat tugas baru untuk divisi dan atur tanggal mulai agar dikerjakan sesuai jadwal.',
-                    href: '/dashboard/tasks',
-                },
-                {
-                    title: 'Review, Chat & ACC Karya',
-                    description: 'Buka halaman diskusi tugas, tempel screenshot revisi (Ctrl+V), lalu ACC jika sudah cocok.',
-                    href: '/dashboard/tasks',
-                },
-                {
-                    title: 'Pantau Kalender Bulanan',
-                    description: 'Lihat seluruh jadwal mulai tugas, deadline, dan izin malam anggota dalam 1 kalender.',
-                    href: '/dashboard/kalender',
-                },
-                {
-                    title: 'Input Penilaian Anggota',
-                    description: 'Berikan evaluasi berkala kepada anggota divisi melalui menu Penilaian.',
-                    href: '/dashboard/grading',
-                },
-            ],
-        }
-    }
+    const tasksBody = isKetua
+        ? 'Di Papan Tugas, kamu bisa buat dan jadwalkan tugas divisi, review karya di ruang chat penuh (bisa tempel screenshot Ctrl+V), lalu ACC langsung.'
+        : isAdmin
+            ? 'Pantau seluruh tugas dan ruang diskusi revisi ala WhatsApp dari Papan Tugas. Tugas terjadwal masa depan otomatis terkunci sampai waktunya tiba.'
+            : 'Semua tugas ada di Papan Tugas. Klik tugas untuk masuk ruang chat penuh ala WhatsApp, setor karya Google Drive, dan raih 100% poin kalau tepat waktu!'
 
-    const profileDone = Boolean(user.isProfileComplete && user.avatarUrl)
+    return [
+        {
+            id: 'welcome',
+            pose: 'wave',
+            badge: `Peran: ${roleLabel}`,
+            title: `Assalamu'alaikum, ${firstName}!`,
+            body: 'Kenalkan, aku Kang Medi, pemandu Santri Media. Yuk keliling sebentar dalam 30 detik supaya langsung lancar pakai semua fiturnya!',
+        },
+        {
+            id: 'stats',
+            pose: 'point',
+            badge: 'Ringkasan Cepat',
+            title: 'Pantau Kondisi Hari Ini',
+            body: statsBody,
+            targets: ['stats-grid'],
+        },
+        {
+            id: 'tasks',
+            pose: 'point',
+            badge: 'Papan Tugas & Chat',
+            title: 'Kerjakan & Diskusi ala WA',
+            body: tasksBody,
+            targets: ['nav-tasks'],
+        },
+        {
+            id: 'calendar-more',
+            pose: 'point',
+            badge: 'Kalender & Menu',
+            title: 'Agenda 1 Bulan & Menu Lengkap',
+            body: 'Buka Kalender Agenda untuk melihat jadwal Mulai Tugas, Deadline, Tayang Sosmed, dan Izin Malam dalam 1 bulan, lengkap dengan ekspor .ics ke Google Calendar.',
+            mobileBody: 'Ketuk Menu Lainnya di sini untuk membuka Kalender Agenda 1 bulan, Galeri Karya, Inventaris Alat, hingga Profil dan Pengaturan akun.',
+            targets: ['nav-kalender', 'nav-more'],
+        },
+        {
+            id: 'guide-finish',
+            pose: 'celebrate',
+            badge: 'Siap Berkarya!',
+            title: 'Panggil Kang Medi Kapan Saja',
+            body: 'Sip, kamu sudah siap! Kalau sewaktu-waktu lupa cara setor revisi, aturan poin, atau cara pasang aplikasi di HP, ketuk ikon ? di pojok atas ini ya.',
+            targets: ['guide-trigger'],
+        },
+    ]
+}
 
-    if (isSosmed || isKantor || isAlat || isSdm) {
-        const specialStep: GuideStep = isSosmed
-            ? {
-                title: 'Kelola Antrean Sosmed',
-                description: 'Pilih platform, atur jadwal tayang ke kalender, dan salin template caption karya ACC.',
-                href: '/dashboard/sosmed',
-            }
-            : isKantor
-                ? {
-                    title: 'Persetujuan Izin Malam',
-                    description: 'Tinjau dan setujui pengajuan lembur malam sebelum waktu izin berakhir.',
-                    href: '/dashboard/approval/izin',
+interface TargetMeasurement {
+    targetId: string
+    top: number
+    left: number
+    width: number
+    height: number
+    vw: number
+    vh: number
+}
+
+function measureVisibleTarget(targets?: string[]): TargetMeasurement | null {
+    if (typeof window === 'undefined' || !targets || targets.length === 0) return null
+    for (const targetId of targets) {
+        const nodes = document.querySelectorAll<HTMLElement>(`[data-tour="${targetId}"]`)
+        for (const el of Array.from(nodes)) {
+            const rect = el.getBoundingClientRect()
+            if (rect.width > 0 && rect.height > 0) {
+                return {
+                    targetId,
+                    top: rect.top,
+                    left: rect.left,
+                    width: rect.width,
+                    height: rect.height,
+                    vw: window.innerWidth,
+                    vh: window.innerHeight,
                 }
-                : isAlat
-                    ? {
-                        title: 'Kelola Stok Inventaris',
-                        description: 'Proses peminjaman dan pengembalian alat multimedia dengan stok tercatat otomatis.',
-                        href: '/dashboard/admin/inventaris',
-                    }
-                    : {
-                        title: 'Pantau Data SDM',
-                        description: 'Lihat keaktifan anggota, sebaran divisi, dan perkembangan penilaian berkala.',
-                        href: '/dashboard/sdm',
-                    }
+            }
+        }
+    }
+    return null
+}
 
+function computeCardStyle(target: TargetMeasurement | null): React.CSSProperties {
+    if (!target) {
         return {
-            roleLabel: 'Staf Operasional',
-            steps: [
-                {
-                    title: 'Lengkapi Profil & Foto',
-                    description: 'Pasang foto profil agar tampil rapi di tabel tim dan riwayat aktivitas.',
-                    href: '/dashboard/profile',
-                    done: profileDone,
-                },
-                specialStep,
-                {
-                    title: 'Cek Papan Tugas & Kalender',
-                    description: 'Ikuti jadwal tugas divisi dan agenda 1 bulan ke depan dari satu tempat.',
-                    href: '/dashboard/kalender',
-                },
-            ],
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+        }
+    }
+
+    const { top, left, width, height, vw, vh } = target
+    const isMobile = vw < 768
+
+    if (isMobile) {
+        const centerY = top + height / 2
+        if (centerY > vh * 0.52) {
+            const bottomOffset = Math.min(vh - 280, Math.max(92, vh - top + 20))
+            return {
+                left: 16,
+                right: 16,
+                bottom: bottomOffset,
+            }
+        }
+        if (top < 96) {
+            return {
+                left: 16,
+                right: 16,
+                top: Math.min(vh - 260, top + height + 36),
+            }
+        }
+        return {
+            left: 16,
+            right: 16,
+            bottom: 24,
+        }
+    }
+
+    const cardWidth = 390
+    const approxCardHeight = 270
+    const gap = 22
+    const topClearance = 38
+
+    // Elemen sidebar di sisi kiri: tampilkan balon dialog tepat di kanan sidebar.
+    if (left < 280 && width < 280 && left + width + gap + cardWidth <= vw - 16) {
+        const clampedTop = Math.max(44, Math.min(top - 12, vh - approxCardHeight - 20))
+        return {
+            left: left + width + gap,
+            top: clampedTop,
+            width: cardWidth,
+        }
+    }
+
+    // Elemen pojok kanan atas (seperti ikon ? di Header): tampilkan tepat di bawah & rata kanan.
+    if (top < 110 && left + width > vw * 0.55) {
+        const rightOffset = Math.max(20, vw - (left + width))
+        return {
+            right: Math.min(rightOffset, vw - cardWidth - 20),
+            top: top + height + topClearance,
+            width: cardWidth,
+        }
+    }
+
+    // Elemen konten tengah (seperti kartu statistik): tampilkan di bawah atau di atas jika sempit.
+    const centeredLeft = Math.max(20, Math.min(left + width / 2 - cardWidth / 2, vw - cardWidth - 20))
+    const spaceBelow = vh - (top + height)
+    if (spaceBelow >= approxCardHeight + topClearance) {
+        return {
+            left: centeredLeft,
+            top: top + height + topClearance,
+            width: cardWidth,
         }
     }
 
     return {
-        roleLabel: 'Anggota',
-        steps: [
-            {
-                title: 'Lengkapi Profil & Foto',
-                description: 'Isi biodata dan unggah foto profil agar akunmu tampil rapi di tabel serta portofolio.',
-                href: '/dashboard/profile',
-                done: profileDone,
-            },
-            {
-                title: 'Ambil & Kerjakan Tugas',
-                description: 'Buka Papan Tugas, ambil tugas yang sudah terbuka jadwalnya, lalu setor tautan Google Drive.',
-                href: '/dashboard/tasks',
-            },
-            {
-                title: 'Chat Revisi & Kumpulkan Poin',
-                description: 'Klik tugas untuk diskusi langsung ala WA. Karya ACC tepat waktu mendapat 100% poin.',
-                href: '/dashboard/tasks',
-            },
-            {
-                title: 'Cek Kalender & Izin Malam',
-                description: 'Pantau agenda 1 bulan di Kalender dan ajukan izin malam bila perlu lembur di kantor.',
-                href: '/dashboard/kalender',
-            },
-        ],
+        left: centeredLeft,
+        top: Math.max(44, top - approxCardHeight - gap),
+        width: cardWidth,
     }
+}
+
+/**
+ * Tur Spotlight Maskot "Kang Medi" ala myIM3.
+ * Berjalan otomatis 1 kali saat pengguna baru mendarat di Beranda dan bisa diulang kapan saja dari tombol ?.
+ */
+export function MascotTour() {
+    const { user } = useAuthStore()
+    const pathname = usePathname()
+    const [isOpen, setIsOpen] = useState(false)
+    const [stepIndex, setStepIndex] = useState(0)
+    const [target, setTarget] = useState<TargetMeasurement | null>(null)
+
+    const steps = useMemo(() => (user ? buildTourSteps(user) : []), [user])
+    const activeStep = steps[stepIndex] || null
+
+    const closeTour = useCallback(() => {
+        if (user) markTourSeen(user.id)
+        setIsOpen(false)
+        setStepIndex(0)
+        setTarget(null)
+    }, [user])
+
+    const startTour = useCallback(() => {
+        if (!user) return
+        setStepIndex(0)
+        setIsOpen(true)
+    }, [user])
+
+    // Dengarkan event pemicu manual ("Ulangi Tur Kang Medi") dari tombol ?.
+    useEffect(() => {
+        const handleManualStart = () => startTour()
+        window.addEventListener(START_TOUR_EVENT, handleManualStart)
+        return () => window.removeEventListener(START_TOUR_EVENT, handleManualStart)
+    }, [startTour])
+
+    // Jalankan otomatis 1 kali di Beranda bagi pengguna baru, atau jika baru pindah dari halaman lain untuk replay.
+    useEffect(() => {
+        if (!user || pathname !== '/dashboard') return
+
+        let pendingReplay = false
+        try {
+            pendingReplay = sessionStorage.getItem(REPLAY_PENDING_KEY) === '1'
+            if (pendingReplay) sessionStorage.removeItem(REPLAY_PENDING_KEY)
+        } catch {}
+
+        if (!pendingReplay && hasSeenTour(user.id)) return
+
+        const timer = window.setTimeout(() => {
+            setStepIndex(0)
+            setIsOpen(true)
+        }, pendingReplay ? 320 : 700)
+
+        return () => window.clearTimeout(timer)
+    }, [user, pathname])
+
+    // Ukur posisi elemen target saat langkah berubah atau layar di-resize/scroll.
+    useEffect(() => {
+        if (!isOpen || !activeStep) return
+
+        const updateMeasurement = () => {
+            const measured = measureVisibleTarget(activeStep.targets)
+            setTarget(measured)
+        }
+
+        const rafId = window.requestAnimationFrame(() => {
+            if (activeStep.targets && activeStep.targets.length > 0) {
+                for (const targetId of activeStep.targets) {
+                    const el = Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${targetId}"]`)).find((node) => {
+                        const r = node.getBoundingClientRect()
+                        return r.width > 0 && r.height > 0
+                    })
+                    if (el) {
+                        const r = el.getBoundingClientRect()
+                        const isOutOfView = r.top < 72 || r.bottom > window.innerHeight - 88
+                        if (isOutOfView && targetId === 'stats-grid') {
+                            el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                        }
+                        break
+                    }
+                }
+            }
+            updateMeasurement()
+        })
+
+        const settleTimer = window.setTimeout(updateMeasurement, 320)
+        window.addEventListener('resize', updateMeasurement)
+        window.addEventListener('scroll', updateMeasurement, true)
+
+        return () => {
+            window.cancelAnimationFrame(rafId)
+            window.clearTimeout(settleTimer)
+            window.removeEventListener('resize', updateMeasurement)
+            window.removeEventListener('scroll', updateMeasurement, true)
+        }
+    }, [isOpen, activeStep])
+
+    // Navigasi keyboard: Esc lewati, panah kanan/kiri pindah langkah.
+    useEffect(() => {
+        if (!isOpen) return
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                closeTour()
+            } else if (e.key === 'ArrowRight') {
+                if (stepIndex < steps.length - 1) setStepIndex((i) => i + 1)
+                else closeTour()
+            } else if (e.key === 'ArrowLeft' && stepIndex > 0) {
+                setStepIndex((i) => i - 1)
+            }
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+    }, [isOpen, stepIndex, steps.length, closeTour])
+
+    if (!isOpen || !activeStep || typeof document === 'undefined') return null
+
+    const pad = 8
+    const isFirst = stepIndex === 0
+    const isLast = stepIndex === steps.length - 1
+    const bodyText = target?.targetId === 'nav-more' && activeStep.mobileBody
+        ? activeStep.mobileBody
+        : activeStep.body
+    const cardStyle = computeCardStyle(target)
+
+    return createPortal(
+        <div
+            className="fixed inset-0 z-[70]"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="kang-medi-tour-title"
+        >
+            {/* Lapisan gelap dengan potongan spotlight lembut di sekitar target */}
+            <svg
+                className="fixed inset-0 h-full w-full"
+                aria-hidden="true"
+            >
+                <defs>
+                    <mask id="sm-spotlight-mask">
+                        <rect width="100%" height="100%" fill="white" />
+                        {target && (
+                            <rect
+                                x={Math.max(0, target.left - pad)}
+                                y={Math.max(0, target.top - pad)}
+                                width={target.width + pad * 2}
+                                height={target.height + pad * 2}
+                                rx={16}
+                                fill="black"
+                            />
+                        )}
+                    </mask>
+                </defs>
+                <rect
+                    width="100%"
+                    height="100%"
+                    fill="rgba(15, 23, 42, 0.64)"
+                    mask="url(#sm-spotlight-mask)"
+                />
+            </svg>
+
+            {/* Cincin sorotan bercahaya pada elemen target */}
+            {target && (
+                <div
+                    aria-hidden="true"
+                    className="fixed pointer-events-none rounded-2xl border-2 border-sky-400 shadow-[0_0_0_5px_rgba(14,165,233,0.28)] transition-all duration-300 ease-out"
+                    style={{
+                        top: Math.max(0, target.top - pad),
+                        left: Math.max(0, target.left - pad),
+                        width: target.width + pad * 2,
+                        height: target.height + pad * 2,
+                    }}
+                />
+            )}
+
+            {/* Balon Dialog Maskot Kang Medi */}
+            <div
+                key={activeStep.id}
+                style={cardStyle}
+                className="fixed z-[71] mx-auto w-[calc(100vw-2rem)] max-w-[390px] animate-in fade-in zoom-in-95 duration-200"
+            >
+                <div className="relative rounded-2xl border border-brand-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-[0_24px_60px_rgba(15,23,42,0.32)] p-4 sm:p-5 pt-5">
+                    <div className="flex items-start gap-3.5">
+                        <KangMediMascot pose={activeStep.pose} size="md" className="-mt-9 sm:-mt-10" />
+
+                        <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                                <Badge variant="outline" className="text-[11px] font-bold border-brand-200 bg-brand-50/70 text-brand-700 dark:border-brand-800 dark:bg-brand-950/40 dark:text-brand-300">
+                                    {activeStep.badge}
+                                </Badge>
+                                <button
+                                    type="button"
+                                    onClick={closeTour}
+                                    aria-label="Lewati tur panduan"
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer -mr-1.5 -mt-1"
+                                >
+                                    <X size={16} aria-hidden="true" />
+                                </button>
+                            </div>
+                            <h3
+                                id="kang-medi-tour-title"
+                                className="mt-1.5 text-base font-bold text-slate-900 dark:text-slate-100 leading-snug"
+                            >
+                                {activeStep.title}
+                            </h3>
+                        </div>
+                    </div>
+
+                    <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                        {bodyText}
+                    </p>
+
+                    {/* Indikator langkah & tombol navigasi */}
+                    <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5" aria-label={`Langkah ${stepIndex + 1} dari ${steps.length}`}>
+                            {steps.map((s, idx) => (
+                                <span
+                                    key={s.id}
+                                    className={cn(
+                                        'h-2 rounded-full transition-all duration-200',
+                                        idx === stepIndex
+                                            ? 'w-5 bg-brand-600 dark:bg-brand-400'
+                                            : idx < stepIndex
+                                                ? 'w-2 bg-brand-300 dark:bg-brand-700'
+                                                : 'w-2 bg-slate-200 dark:bg-slate-700'
+                                    )}
+                                />
+                            ))}
+                            <span className="ml-1 text-xs font-semibold text-slate-400 tabular-nums">
+                                {stepIndex + 1}/{steps.length}
+                            </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                            {isFirst ? (
+                                <Button type="button" variant="ghost" size="sm" onClick={closeTour}>
+                                    Nanti Saja
+                                </Button>
+                            ) : (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
+                                    className="gap-1"
+                                >
+                                    <ArrowLeft size={14} aria-hidden="true" />
+                                    Kembali
+                                </Button>
+                            )}
+
+                            {isLast ? (
+                                <Button type="button" size="sm" onClick={closeTour} className="gap-1.5">
+                                    <Sparkles size={14} aria-hidden="true" />
+                                    Mulai Berkarya
+                                </Button>
+                            ) : (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => setStepIndex((i) => Math.min(steps.length - 1, i + 1))}
+                                    className="gap-1"
+                                >
+                                    {isFirst ? 'Mulai Tur' : 'Lanjut'}
+                                    <ArrowRight size={14} aria-hidden="true" />
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>,
+        document.body
+    )
 }
 
 type GuideTopicId = 'tugas' | 'chat' | 'kalender' | 'izin' | 'pwa'
@@ -305,7 +611,7 @@ const GUIDE_TOPICS: GuideTopic[] = [
         items: [
             {
                 heading: 'Android (Google Chrome)',
-                detail: 'Buka Santri Media di Chrome, klik banner Pasang Aplikasi atau ketuk ikon titik tiga di kanan atas, lalu pilih "Install app" / "Tambahkan ke layar utama".',
+                detail: 'Buka Santri Media di Chrome, klik banner Pasang Aplikasi atau ketuk ikon titik tiga di kanan atas, lalu pilih "Install app" atau "Tambahkan ke layar utama".',
             },
             {
                 heading: 'iPhone & iPad (Safari)',
@@ -325,19 +631,31 @@ interface QuickGuideModalProps {
 }
 
 export function QuickGuideModal({ isOpen, onClose }: QuickGuideModalProps) {
-    const { user } = useAuthStore()
+    const pathname = usePathname()
+    const router = useRouter()
     const [activeTopic, setActiveTopic] = useState<GuideTopicId>('tugas')
-    const isDismissed = useOnboardingDismissed(user?.id)
 
     const currentTopic = GUIDE_TOPICS.find((t) => t.id === activeTopic) || GUIDE_TOPICS[0]
     const TopicIcon = currentTopic.icon
+
+    const handleReplayTour = () => {
+        onClose()
+        if (pathname === '/dashboard') {
+            window.setTimeout(() => triggerMascotTour(), 160)
+            return
+        }
+        try {
+            sessionStorage.setItem(REPLAY_PENDING_KEY, '1')
+        } catch {}
+        router.push('/dashboard')
+    }
 
     return (
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Panduan Penggunaan Santri Media"
-            description="Ringkasan alur kerja harian agar anggota dan pengurus baru langsung paham."
+            title="Panduan Kang Medi"
+            description="Ringkasan alur kerja harian Santri Media, kapan pun dibutuhkan."
             size="lg"
             footer={
                 <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -345,19 +663,16 @@ export function QuickGuideModal({ isOpen, onClose }: QuickGuideModalProps) {
                         Santri Media v{APP_VERSION}
                     </span>
                     <div className="flex items-center gap-2">
-                        {user && isDismissed && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                    setOnboardingDismissed(user.id, false)
-                                    onClose()
-                                }}
-                            >
-                                Tampilkan Checklist di Beranda
-                            </Button>
-                        )}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleReplayTour}
+                            className="gap-1.5"
+                        >
+                            <Play size={14} aria-hidden="true" />
+                            Ulangi Tur Maskot
+                        </Button>
                         <Button type="button" size="sm" onClick={onClose}>
                             Mengerti
                         </Button>
@@ -366,6 +681,18 @@ export function QuickGuideModal({ isOpen, onClose }: QuickGuideModalProps) {
             }
         >
             <div className="space-y-4">
+                <div className="flex items-center gap-3.5 rounded-2xl border border-brand-200/70 bg-gradient-to-r from-brand-50/80 via-sky-50/50 to-emerald-50/40 p-3.5 dark:border-brand-900/40 dark:from-brand-950/40 dark:via-slate-900 dark:to-slate-900">
+                    <KangMediMascot pose="wave" size="sm" className="ring-2" />
+                    <div className="min-w-0 flex-1">
+                        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
+                            Halo! Aku Kang Medi, siap bantu kapan saja.
+                        </p>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                            Pilih topik di bawah atau klik <strong>Ulangi Tur Maskot</strong> untuk dipandu langsung di layar.
+                        </p>
+                    </div>
+                </div>
+
                 <div
                     role="tablist"
                     aria-label="Topik panduan"
@@ -419,108 +746,5 @@ export function QuickGuideModal({ isOpen, onClose }: QuickGuideModalProps) {
                 </div>
             </div>
         </Modal>
-    )
-}
-
-export function OnboardingChecklistCard() {
-    const { user } = useAuthStore()
-    const isDismissed = useOnboardingDismissed(user?.id)
-    const [isGuideOpen, setIsGuideOpen] = useState(false)
-
-    if (!user || isDismissed) return null
-
-    const { roleLabel, steps } = buildRoleSteps(user)
-
-    return (
-        <>
-            <section
-                aria-label="Panduan mulai cepat"
-                className="rounded-2xl border border-brand-200/80 bg-gradient-to-br from-brand-50/70 via-white to-white p-4 sm:p-5 shadow-xs dark:border-brand-900/50 dark:from-brand-950/30 dark:via-slate-900 dark:to-slate-900"
-            >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-brand-600 text-white shrink-0">
-                                <Sparkles size={15} aria-hidden="true" />
-                            </span>
-                            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-                                Panduan Mulai Cepat
-                            </h2>
-                            <Badge variant="outline" className="text-[11px] border-brand-200 bg-white/80 text-brand-700 dark:border-brand-800 dark:bg-slate-800 dark:text-brand-300">
-                                {roleLabel}
-                            </Badge>
-                        </div>
-                        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                            Langkah singkat untuk mulai memakai Santri Media. Panduan lengkap tetap bisa dibuka kapan saja lewat ikon <strong>?</strong> di pojok atas.
-                        </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setIsGuideOpen(true)}
-                            className="gap-1.5"
-                        >
-                            <BookOpen size={15} aria-hidden="true" />
-                            Buka Panduan
-                        </Button>
-                        <button
-                            type="button"
-                            onClick={() => setOnboardingDismissed(user.id, true)}
-                            aria-label="Sembunyikan panduan mulai cepat"
-                            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                        >
-                            <X size={15} aria-hidden="true" />
-                            <span className="hidden sm:inline">Sembunyikan</span>
-                        </button>
-                    </div>
-                </div>
-
-                <div className={cn(
-                    'mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2',
-                    steps.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
-                )}>
-                    {steps.map((step, index) => (
-                        <Link
-                            key={step.title}
-                            href={step.href}
-                            prefetch={true}
-                            className="group flex items-start gap-3 rounded-xl border border-slate-200/80 bg-white/90 p-3.5 transition-all hover:border-brand-300 hover:shadow-xs dark:border-slate-800 dark:bg-slate-900/80 dark:hover:border-brand-700"
-                        >
-                            <div className={cn(
-                                'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold',
-                                step.done
-                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                                    : 'bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300'
-                            )}>
-                                {step.done ? <CheckCircle2 size={14} aria-hidden="true" /> : index + 1}
-                            </div>
-                            <div className="min-w-0 flex-1 space-y-0.5">
-                                <div className="flex items-center justify-between gap-1">
-                                    <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-brand-700 dark:group-hover:text-brand-400 transition-colors">
-                                        {step.title}
-                                    </p>
-                                    <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-slate-400 group-hover:translate-x-0.5 group-hover:text-brand-600 transition-transform" />
-                                </div>
-                                <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                                    {step.description}
-                                </p>
-                            </div>
-                        </Link>
-                    ))}
-                </div>
-
-                {user.dynamicPermissions.includes('staf_sosmed') && user.baseRole !== 'admin' && (
-                    <div className="mt-3 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                        <Share2 size={14} className="text-brand-600 shrink-0" aria-hidden="true" />
-                        <span>Akses Staf Sosmed aktif: karya yang sudah ACC siap dijadwalkan di menu <strong>Publikasi Sosmed</strong>.</span>
-                    </div>
-                )}
-            </section>
-
-            <QuickGuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
-        </>
     )
 }

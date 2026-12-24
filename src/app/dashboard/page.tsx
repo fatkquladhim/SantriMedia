@@ -18,7 +18,6 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { UserAvatar } from '@/components/ui/UserAvatar'
-import { OnboardingChecklistCard } from '@/components/onboarding/QuickGuide'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
 import { format, isPast } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
@@ -350,9 +349,7 @@ export default function DashboardOverview() {
                 )}
             </div>
 
-            <OnboardingChecklistCard />
-
-            <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+            <div data-tour="stats-grid" className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
                 {getStats().map((stat, i) => {
                     const Icon = stat.icon
                     return (
