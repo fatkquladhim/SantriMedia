@@ -529,21 +529,37 @@ export default function ProfilePage() {
                                     onClick={() => setShowDriveGuide((v) => !v)}
                                     className="w-full flex items-center justify-between text-xs font-bold text-brand-900 cursor-pointer"
                                 >
-                                    <span>Panduan 5 Langkah di Google Cloud Console (Gratis, 3 Menit)</span>
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <PlayCircle size={15} className="text-brand-600 shrink-0" aria-hidden="true" />
+                                        Video Tutorial &amp; Panduan 5 Langkah Google Cloud (3 Menit)
+                                    </span>
                                     {showDriveGuide ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
                                 </button>
                                 {showDriveGuide && (
                                     <div className="space-y-3 pt-1">
                                         {driveTutorialEmbedUrl ? (
-                                            <div className="rounded-xl overflow-hidden border border-brand-200/80 bg-slate-900 aspect-video">
-                                                <iframe
-                                                    src={driveTutorialEmbedUrl}
-                                                    title="Video Tutorial Menautkan Google Drive"
-                                                    className="w-full h-full border-0"
-                                                    sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"
-                                                    referrerPolicy="no-referrer"
-                                                    allowFullScreen
-                                                />
+                                            <div className="space-y-1.5">
+                                                <div className="rounded-xl overflow-hidden border border-brand-200/80 bg-slate-900 aspect-video">
+                                                    <iframe
+                                                        src={driveTutorialEmbedUrl}
+                                                        title="Video Tutorial Menautkan Google Drive"
+                                                        className="w-full h-full border-0"
+                                                        sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"
+                                                        referrerPolicy="no-referrer"
+                                                        allow="autoplay; fullscreen"
+                                                        allowFullScreen
+                                                    />
+                                                </div>
+                                                <div className="flex justify-end">
+                                                    <a
+                                                        href={GOOGLE_DRIVE_TUTORIAL_VIDEO_URL}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:underline"
+                                                    >
+                                                        Buka video di tab baru <ExternalLink size={11} aria-hidden="true" />
+                                                    </a>
+                                                </div>
                                             </div>
                                         ) : (
                                             <div className="rounded-xl border border-dashed border-brand-200 bg-white/80 px-3 py-2.5 flex items-center gap-2.5 text-xs text-slate-600">
