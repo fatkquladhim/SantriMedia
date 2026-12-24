@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
+import { PageTipBanner } from '@/components/onboarding/QuickGuide'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { UserAvatar } from '@/components/ui/UserAvatar'
@@ -94,6 +96,7 @@ function HistoriView() {
 
     const [activeTab, switchActiveTab] = useUrlTab<MonitorTab>(VALID_MONITOR_TABS, 'active')
     const [search, setSearch] = useState('')
+    const debouncedSearch = useDebouncedValue(search, 300)
     const [filterDivisi, setFilterDivisi] = useState('')
     const [page, setPage] = useState(1)
 
@@ -109,7 +112,7 @@ function HistoriView() {
     const endpoint = `/tasks?page=${page}&limit=50`
         + tabQuery
         + (isAdmin && filterDivisi ? `&divisi_id=${filterDivisi}` : '')
-        + (search ? `&search=${encodeURIComponent(search)}` : '')
+        + (debouncedSearch.trim() ? `&search=${encodeURIComponent(debouncedSearch.trim())}` : '')
 
     const { data, isLoading, fetchData } = useApi<ApiListResponse<TaskApi>>(endpoint, { immediate: true })
     const { data: activeCountData, fetchData: fetchActiveCount } = useApi<ApiListResponse<TaskApi>>('/tasks?status=todo,in_progress,review&limit=1', { immediate: true })
@@ -315,6 +318,12 @@ function HistoriView() {
                     <Plus size={16} aria-hidden="true" /> Buat Tugas Baru
                 </Button>
             </div>
+
+            <PageTipBanner
+                pageKey="tasks_leader"
+                title="Pantau & ACC Tugas Lebih Cepat"
+                message="Klik baris tugas atau tombol Chat untuk membuka ruang diskusi penuh, kirim screenshot revisi (Ctrl+V), dan ACC agar poin anggota otomatis cair. Tugas terjadwal bisa dibuka lebih awal lewat tombol Buka."
+            />
 
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200/80 shadow-sm">
                 <TabNav
@@ -765,10 +774,11 @@ function KanbanView() {
     const router = useRouter()
     const { user } = useAuthStore()
     const [searchQuery, setSearchQuery] = useState('')
+    const debouncedSearchQuery = useDebouncedValue(searchQuery, 300)
     const [viewMode, switchViewMode] = useUrlTab<KanbanTab>(VALID_KANBAN_TABS, 'all')
     const [page, setPage] = useState(1)
     const scope = (viewMode === 'mine' && user?.id ? `&assigned_to=${user.id}` : '')
-        + (searchQuery ? `&search=${encodeURIComponent(searchQuery)}` : '')
+        + (debouncedSearchQuery.trim() ? `&search=${encodeURIComponent(debouncedSearchQuery.trim())}` : '')
     const endpoint = `/tasks?page=${page}&limit=100${scope}`
     const { data, fetchData } = useApi<ApiListResponse<TaskApi>>(endpoint, { immediate: false })
     const { data: doneData } = useApi<ApiListResponse<TaskApi>>(`/tasks?status=done&limit=1${scope}`, { immediate: true })
@@ -982,6 +992,12 @@ function KanbanView() {
                 </div>
             </div>
 
+            <PageTipBanner
+                pageKey="tasks_member"
+                title="Cara Ambil & Setor Karya"
+                message="Klik kartu tugas untuk membuka ruang chat penuh bersama Ketua Divisi. Tugas bertanda Terjadwal baru bisa dimulai saat tanggal mulai tiba. Saat setor karya, gunakan Google Drive agar poin 100% langsung masuk saat ACC tepat waktu."
+            />
+
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
                 <TabNav
                     tabs={kanbanTabs}
@@ -1075,6 +1091,8 @@ function KanbanView() {
                                     src={previewEmbed}
                                     title="Pratinjau Google Drive"
                                     className="w-full h-full border-0"
+                                    sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                                    referrerPolicy="no-referrer"
                                     allow="autoplay"
                                 />
                             </div>

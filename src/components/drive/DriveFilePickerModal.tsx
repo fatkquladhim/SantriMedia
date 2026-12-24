@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { FolderOpen, Film, FileText, Image as ImageIcon, File, Search, CheckCircle2, AlertCircle } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
@@ -67,25 +68,32 @@ export function DriveFilePickerModal({ isOpen, onClose, onSelect }: DriveFilePic
     useEffect(() => {
         if (!isOpen) return
         let cancelled = false
-        setIsLoading(true)
-        setError(null)
 
-        apiFetch<ApiDataResponse<DriveStatusApi>>('/drive/status')
-            .then((res) => {
+        const init = async () => {
+            setIsLoading(true)
+            setError(null)
+            try {
+                const res = await apiFetch<ApiDataResponse<DriveStatusApi>>('/drive/status')
                 if (cancelled) return
                 setStatus(res.data)
                 if (res.data.connected) {
-                    return loadFiles('', 'all')
+                    await loadFiles('', 'all')
+                    return
                 }
                 setIsLoading(false)
-            })
-            .catch((err) => {
-                if (cancelled) return
-                setError(getApiErrorMessage(err, 'Gagal memeriksa status Google Drive.'))
-                setIsLoading(false)
-            })
+            } catch (err) {
+                if (!cancelled) {
+                    setError(getApiErrorMessage(err, 'Gagal memeriksa status Google Drive.'))
+                    setIsLoading(false)
+                }
+            }
+        }
 
-        return () => { cancelled = true }
+        const timer = window.setTimeout(() => { void init() }, 0)
+        return () => {
+            cancelled = true
+            window.clearTimeout(timer)
+        }
     }, [isOpen])
 
     const handleConnectDrive = async () => {
@@ -134,9 +142,18 @@ export function DriveFilePickerModal({ isOpen, onClose, onSelect }: DriveFilePic
                             Hubungkan Google Drive
                         </Button>
                         {!status.configured && (
-                            <p className="text-[11px] text-amber-700">
-                                Integrasi OAuth Google Drive belum diaktifkan di server. Anda tetap dapat menempelkan link Google Drive secara manual.
-                            </p>
+                            <div className="space-y-2 pt-1">
+                                <p className="text-[11px] text-amber-700 max-w-md mx-auto">
+                                    Kredensial Google Cloud Console pribadi Anda belum diatur. Siapkan sekali di halaman Profil (tersedia panduan langkah demi langkah), atau langsung tempel link Google Drive di formulir tugas.
+                                </p>
+                                <Link
+                                    href="/dashboard/profile#google-drive"
+                                    onClick={onClose}
+                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 hover:underline"
+                                >
+                                    Buka Pengaturan Drive di Profil
+                                </Link>
+                            </div>
                         )}
                     </div>
                 ) : (

@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Modal } from '@/components/ui/Modal'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { PageTipBanner } from '@/components/onboarding/QuickGuide'
 import type {
     AgendaApi, AgendaCategory, ApiListResponse, DivisionSummary,
     IzinApi, KaryaItemApi, TaskApi
@@ -549,6 +550,12 @@ export default function KalenderAgendaPage() {
                     </Button>
                 </div>
             </div>
+
+            <PageTipBanner
+                pageKey="kalender"
+                title="Satu Kalender untuk Semua Jadwal"
+                message="Filter warna di bawah memudahkan Anda memisahkan Agenda Kegiatan, Mulai Tugas, Deadline, Tayang Sosmed, dan Izin Malam. Klik Ekspor .ics untuk menyimpan jadwal bulan ini ke Google Calendar HP."
+            />
 
             {/* Month Label + Color Filter Chips */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

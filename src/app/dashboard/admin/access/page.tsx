@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { apiFetch } from '@/lib/api'
 import { useApi } from '@/hooks/useApi'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useAuthStore } from '@/stores/authStore'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Select'
@@ -13,6 +14,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { UserAvatar } from '@/components/ui/UserAvatar'
+import { PresenceBadge } from '@/components/presence/PresenceBadge'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
 import { Shield, ShieldAlert, User, Check, Search, Loader2, RefreshCw, AlertCircle, Info, ChevronRight, Key, CheckCircle2, Plus, Trash2, LayoutGrid, Ban, PauseCircle, RotateCcw } from 'lucide-react'
 import { format } from 'date-fns'
@@ -37,6 +39,7 @@ type AdminUser = {
     divisi?: { nama: string } | null
     nomor_induk?: string | null
     avatar_url?: string | null
+    last_seen_at?: string | null
     created_at: string
 }
 type UserDetail = Omit<AdminUser, 'dynamic_permissions'> & {
@@ -268,6 +271,12 @@ function RBACTab() {
                                     <div className="min-w-0 flex-1">
                                         <p className="font-semibold truncate leading-tight">{u.full_name}</p>
                                         <p className={`text-xs sm:text-[10px] truncate ${selectedUserId === u.id ? 'text-brand-100' : 'text-slate-500'}`}>{u.email}</p>
+                                        <PresenceBadge
+                                            userId={u.id}
+                                            lastSeenAt={u.last_seen_at}
+                                            compact
+                                            className={selectedUserId === u.id ? 'text-brand-100 mt-0.5' : 'mt-0.5'}
+                                        />
                                     </div>
                                     <div className="flex items-center gap-1.5">
                                         {(u.dynamic_permissions?.length ?? 0) > 0 && (
@@ -491,8 +500,9 @@ function RBACTab() {
 
 function UsersTab() {
     const [search, setSearch] = useState('')
+    const debouncedSearch = useDebouncedValue(search, 300)
     const [statusFilter, setStatusFilter] = useState<'active' | 'inactive' | 'banned' | 'active,inactive,banned'>('active')
-    const listEndpoint = `/users?status=${statusFilter}${search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ''}`
+    const listEndpoint = `/users?status=${statusFilter}${debouncedSearch.trim() ? `&search=${encodeURIComponent(debouncedSearch.trim())}` : ''}`
     const { data: usersData, isLoading, fetchData } = useApi<ApiEnvelope<AdminUser[]>>(listEndpoint, { immediate: true })
     // Akun pending/rejected dikelola di halaman Registrasi.
     const userList = (usersData?.data || []).filter((u) => {
@@ -719,6 +729,7 @@ function UsersTab() {
                                         <div className="min-w-0">
                                             <p className="font-bold text-slate-900 text-sm truncate leading-tight">{u.full_name || '(Tanpa nama)'}</p>
                                             <p className="text-xs text-slate-500 truncate">{u.email}</p>
+                                            <PresenceBadge userId={u.id} lastSeenAt={u.last_seen_at} compact className="mt-0.5" />
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-1 shrink-0">
@@ -822,6 +833,7 @@ function UsersTab() {
                                                     <div>
                                                         <div className="font-bold text-slate-800 text-sm leading-tight">{u.full_name}</div>
                                                         <div className="text-xs text-slate-500 font-medium mt-0.5">{u.divisi?.nama || 'Tanpa Divisi'}</div>
+                                                        <PresenceBadge userId={u.id} lastSeenAt={u.last_seen_at} compact className="mt-0.5" />
                                                         {u.status_reason && u.status !== 'active' && (
                                                             <div className="text-[11px] text-rose-600 mt-0.5 max-w-[220px] truncate" title={u.status_reason}>
                                                                 {u.status_reason}

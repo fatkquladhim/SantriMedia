@@ -6,7 +6,9 @@ import { format } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
 import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
+import { safeExternalUrl } from '@/lib/safeUrl'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -75,6 +77,7 @@ export default function PublikasiSosmedPage() {
     const { user, hasPermission } = useAuthStore()
     const [tab, setTab] = useState<SosmedTab>('belum_tayang')
     const [search, setSearch] = useState('')
+    const debouncedSearch = useDebouncedValue(search, 300)
     const [divisiId, setDivisiId] = useState('')
     const [evidenceType, setEvidenceType] = useState('')
     const [brokenThumbs, setBrokenThumbs] = useState<Record<string, boolean>>({})
@@ -98,7 +101,7 @@ export default function PublikasiSosmedPage() {
         + (tab !== 'all' ? `&social_media_status=${tab}` : '')
         + (divisiId ? `&divisi_id=${divisiId}` : '')
         + (evidenceType ? `&evidence_type=${evidenceType}` : '')
-        + (search.trim() ? `&search=${encodeURIComponent(search.trim())}` : '')
+        + (debouncedSearch.trim() ? `&search=${encodeURIComponent(debouncedSearch.trim())}` : '')
 
     const { data: karyaRes, isLoading, fetchData } = useApi<ApiListResponse<KaryaItemApi>>(endpoint, {
         immediate: canManageSosmed,
@@ -348,11 +351,11 @@ export default function PublikasiSosmedPage() {
                                             </div>
                                             <h2 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">{item.judul}</h2>
                                         </div>
-                                        {item.social_media_url && (
+                                        {safeExternalUrl(item.social_media_url) && (
                                             <a
-                                                href={item.social_media_url}
+                                                href={safeExternalUrl(item.social_media_url)!}
                                                 target="_blank"
-                                                rel="noreferrer"
+                                                rel="noopener noreferrer"
                                                 className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline shrink-0"
                                             >
                                                 Lihat Postingan <ExternalLink size={12} aria-hidden="true" />

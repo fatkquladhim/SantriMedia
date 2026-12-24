@@ -113,27 +113,14 @@ export default function SewaTab() {
     const isLoading = isLoadingSewa || isLoadingAlat || isLoadingHarga
 
     useEffect(() => {
-        fetchSewa()
-        fetchAlat()
-        fetchHarga()
-        // Status "Terlambat" normalnya dipasang cron 07:00; kalau server baru hidup
-        // setelah jam itu, tab ini yang memicunya. Notifikasi sudah dedup 24 jam.
-        // shortcut: dipanggil tiap tab dibuka, <100 transaksi aktif.
-        apiFetch('/staff-alat/scan-deadlines', { method: 'POST' })
-            .then(() => {
-                invalidateCache('/staff-alat/sewa?limit=100')
-                return fetchSewa()
-            })
-            .catch(() => {})
+        void Promise.all([fetchSewa(), fetchAlat(), fetchHarga()])
     }, [fetchSewa, fetchAlat, fetchHarga])
 
     const handleRefresh = async () => {
         invalidateCache('/staff-alat/sewa?limit=100')
         invalidateCache('/inventaris?limit=100')
         invalidateCache('/staff-alat/harga-sewa?limit=100')
-        await fetchSewa()
-        await fetchAlat()
-        await fetchHarga()
+        await Promise.all([fetchSewa(), fetchAlat(), fetchHarga()])
     }
 
     const handleSort = (field: SortField) => {

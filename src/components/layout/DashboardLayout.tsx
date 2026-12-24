@@ -4,6 +4,7 @@ import { Sidebar } from './Sidebar'
 import { Header } from './Header'
 import { BottomNav } from './BottomNav'
 import { PwaSupport } from '@/components/pwa/PwaSupport'
+import { PresenceTracker } from '@/components/presence/PresenceTracker'
 import { useAuthStore } from '@/stores/authStore'
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
@@ -42,6 +43,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                     isTaskChatRoute ? 'pb-3' : 'pb-24'
                 )}>
                     <div className="mx-auto max-w-[1400px]">
+                        <PresenceTracker />
                         <PwaSupport />
                         {children}
                     </div>

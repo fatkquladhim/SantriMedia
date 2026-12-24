@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { useApi } from '@/hooks/useApi'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { safeExternalUrl } from '@/lib/safeUrl'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { UserAvatar } from '@/components/ui/UserAvatar'
@@ -28,6 +30,7 @@ const TYPE_OPTIONS = [
 
 export default function GaleriKaryaPage() {
     const [search, setSearch] = useState('')
+    const debouncedSearch = useDebouncedValue(search, 300)
     const [divisiId, setDivisiId] = useState('')
     const [evidenceType, setEvidenceType] = useState('')
     const [page, setPage] = useState(1)
@@ -37,7 +40,7 @@ export default function GaleriKaryaPage() {
     const endpoint = `/tasks/karya?page=${page}&limit=24`
         + (divisiId ? `&divisi_id=${divisiId}` : '')
         + (evidenceType ? `&evidence_type=${evidenceType}` : '')
-        + (search.trim() ? `&search=${encodeURIComponent(search.trim())}` : '')
+        + (debouncedSearch.trim() ? `&search=${encodeURIComponent(debouncedSearch.trim())}` : '')
 
     const { data: karyaRes, isLoading } = useApi<ApiListResponse<KaryaItemApi>>(endpoint, { immediate: true })
     const { data: divisiRes } = useApi<ApiListResponse<DivisionSummary>>('/divisi', { immediate: true })
@@ -174,11 +177,11 @@ export default function GaleriKaryaPage() {
                                                 })}
                                             </p>
                                         </div>
-                                        {item.social_media_status === 'sudah_tayang' && item.social_media_url && (
+                                        {item.social_media_status === 'sudah_tayang' && safeExternalUrl(item.social_media_url) && (
                                             <a
-                                                href={item.social_media_url}
+                                                href={safeExternalUrl(item.social_media_url)!}
                                                 target="_blank"
-                                                rel="noreferrer"
+                                                rel="noopener noreferrer"
                                                 className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg shrink-0"
                                             >
                                                 Tayang <ExternalLink size={10} aria-hidden="true" />

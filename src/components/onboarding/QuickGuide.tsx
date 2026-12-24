@@ -1,25 +1,26 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-    ArrowLeft, ArrowRight, CalendarDays, ClipboardList,
+    ArrowLeft, ArrowRight, CalendarDays, Check, ClipboardList,
     MessageSquare, Moon, Play, Smartphone, Sparkles, X
 } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
-import { KangMediMascot, type MascotPose } from '@/components/onboarding/KangMediMascot'
+import { KangAhmadMascot } from '@/components/onboarding/KangAhmadMascot'
 import { useAuthStore, type UserProfile } from '@/stores/authStore'
 import { APP_VERSION } from '@/config/appVersion'
 import { cn } from '@/lib/utils'
 
 const START_TOUR_EVENT = 'sm-start-mascot-tour'
 const REPLAY_PENDING_KEY = 'sm_mascot_tour_replay_pending'
+const PAGE_TIP_EVENT = 'sm-page-tip-change'
 
 function getTourSeenKey(userId: string) {
-    return `sm_mascot_tour_v1_${userId}`
+    return `sm_kang_ahmad_tour_v2_${userId}`
 }
 
 function hasSeenTour(userId: string): boolean {
@@ -45,7 +46,6 @@ export function triggerMascotTour() {
 
 interface TourStep {
     id: string
-    pose: MascotPose
     badge: string
     title: string
     body: string
@@ -75,51 +75,39 @@ function buildTourSteps(user: UserProfile): TourStep[] {
         ? 'Kartu ringkasan ini menampilkan kondisi tim hari ini secara cepat. Ketuk salah satu kartu untuk langsung masuk ke detailnya.'
         : 'Di sini tampil ringkasan Poin, Tugas Aktif, dan Status Akun kamu. Ketuk kartu mana saja untuk langsung menuju halamannya.'
 
-    const tasksBody = isKetua
-        ? 'Di Papan Tugas, kamu bisa buat dan jadwalkan tugas divisi, review karya di ruang chat penuh (bisa tempel screenshot Ctrl+V), lalu ACC langsung.'
+    const navBody = isKetua
+        ? 'Buka Papan Tugas untuk menjadwalkan & ACC karya di ruang chat ala WA, lalu pantau jadwal sebulan penuh di Kalender Agenda.'
         : isAdmin
-            ? 'Pantau seluruh tugas dan ruang diskusi revisi ala WhatsApp dari Papan Tugas. Tugas terjadwal masa depan otomatis terkunci sampai waktunya tiba.'
-            : 'Semua tugas ada di Papan Tugas. Klik tugas untuk masuk ruang chat penuh ala WhatsApp, setor karya Google Drive, dan raih 100% poin kalau tepat waktu!'
+            ? 'Kelola tugas & diskusi revisi dari Papan Tugas, serta buat agenda kegiatan bulanan untuk seluruh anggota di Kalender Agenda.'
+            : 'Mulai berkarya lewat Papan Tugas (chat revisi ala WA & setor karya Drive), lalu pantau jadwal bulanan di Kalender Agenda.'
 
     return [
         {
             id: 'welcome',
-            pose: 'wave',
             badge: `Peran: ${roleLabel}`,
             title: `Assalamu'alaikum, ${firstName}!`,
-            body: 'Kenalkan, aku Kang Medi, pemandu Santri Media. Yuk keliling sebentar dalam 30 detik supaya langsung lancar pakai semua fiturnya!',
+            body: 'Kenalkan, aku Kang Ahmad, pemandu Santri Media. Yuk kenalan singkat dalam 20 detik supaya langsung lancar pakai semua fiturnya!',
         },
         {
             id: 'stats',
-            pose: 'point',
-            badge: 'Ringkasan Cepat',
-            title: 'Pantau Kondisi Hari Ini',
+            badge: 'Ringkasan Beranda',
+            title: 'Pantau Aktivitas Hari Ini',
             body: statsBody,
             targets: ['stats-grid'],
         },
         {
-            id: 'tasks',
-            pose: 'point',
-            badge: 'Papan Tugas & Chat',
-            title: 'Kerjakan & Diskusi ala WA',
-            body: tasksBody,
+            id: 'work-nav',
+            badge: 'Tugas & Kalender',
+            title: 'Papan Tugas & Agenda Bulanan',
+            body: navBody,
+            mobileBody: 'Gunakan menu bawah ini untuk masuk ke Papan Tugas, Izin Malam, dan ketuk Menu Lainnya untuk Kalender Agenda, Galeri Karya, serta Profil.',
             targets: ['nav-tasks'],
         },
         {
-            id: 'calendar-more',
-            pose: 'point',
-            badge: 'Kalender & Menu',
-            title: 'Agenda 1 Bulan & Menu Lengkap',
-            body: 'Buka Kalender Agenda untuk melihat jadwal Mulai Tugas, Deadline, Tayang Sosmed, dan Izin Malam dalam 1 bulan, lengkap dengan ekspor .ics ke Google Calendar.',
-            mobileBody: 'Ketuk Menu Lainnya di sini untuk membuka Kalender Agenda 1 bulan, Galeri Karya, Inventaris Alat, hingga Profil dan Pengaturan akun.',
-            targets: ['nav-kalender', 'nav-more'],
-        },
-        {
             id: 'guide-finish',
-            pose: 'celebrate',
             badge: 'Siap Berkarya!',
-            title: 'Panggil Kang Medi Kapan Saja',
-            body: 'Sip, kamu sudah siap! Kalau sewaktu-waktu lupa cara setor revisi, aturan poin, atau cara pasang aplikasi di HP, ketuk ikon ? di pojok atas ini ya.',
+            title: 'Panggil Kang Ahmad Kapan Saja',
+            body: 'Sip, kamu sudah siap! Kalau sewaktu-waktu butuh panduan Google Drive, aturan poin, atau mau ulangi tur ini, ketuk foto Kang Ahmad di pojok atas ya.',
             targets: ['guide-trigger'],
         },
     ]
@@ -198,7 +186,6 @@ function computeCardStyle(target: TargetMeasurement | null): React.CSSProperties
     const gap = 22
     const topClearance = 38
 
-    // Elemen sidebar di sisi kiri: tampilkan balon dialog tepat di kanan sidebar.
     if (left < 280 && width < 280 && left + width + gap + cardWidth <= vw - 16) {
         const clampedTop = Math.max(44, Math.min(top - 12, vh - approxCardHeight - 20))
         return {
@@ -208,7 +195,6 @@ function computeCardStyle(target: TargetMeasurement | null): React.CSSProperties
         }
     }
 
-    // Elemen pojok kanan atas (seperti ikon ? di Header): tampilkan tepat di bawah & rata kanan.
     if (top < 110 && left + width > vw * 0.55) {
         const rightOffset = Math.max(20, vw - (left + width))
         return {
@@ -218,7 +204,6 @@ function computeCardStyle(target: TargetMeasurement | null): React.CSSProperties
         }
     }
 
-    // Elemen konten tengah (seperti kartu statistik): tampilkan di bawah atau di atas jika sempit.
     const centeredLeft = Math.max(20, Math.min(left + width / 2 - cardWidth / 2, vw - cardWidth - 20))
     const spaceBelow = vh - (top + height)
     if (spaceBelow >= approxCardHeight + topClearance) {
@@ -237,8 +222,7 @@ function computeCardStyle(target: TargetMeasurement | null): React.CSSProperties
 }
 
 /**
- * Tur Spotlight Maskot "Kang Medi" ala myIM3.
- * Berjalan otomatis 1 kali saat pengguna baru mendarat di Beranda dan bisa diulang kapan saja dari tombol ?.
+ * Tur Spotlight Maskot "Kang Ahmad" ala myIM3 (Tahap 1: 4 langkah ringkas di Beranda).
  */
 export function MascotTour() {
     const { user } = useAuthStore()
@@ -263,14 +247,12 @@ export function MascotTour() {
         setIsOpen(true)
     }, [user])
 
-    // Dengarkan event pemicu manual ("Ulangi Tur Kang Medi") dari tombol ?.
     useEffect(() => {
         const handleManualStart = () => startTour()
         window.addEventListener(START_TOUR_EVENT, handleManualStart)
         return () => window.removeEventListener(START_TOUR_EVENT, handleManualStart)
     }, [startTour])
 
-    // Jalankan otomatis 1 kali di Beranda bagi pengguna baru, atau jika baru pindah dari halaman lain untuk replay.
     useEffect(() => {
         if (!user || pathname !== '/dashboard') return
 
@@ -290,13 +272,11 @@ export function MascotTour() {
         return () => window.clearTimeout(timer)
     }, [user, pathname])
 
-    // Ukur posisi elemen target saat langkah berubah atau layar di-resize/scroll.
     useEffect(() => {
         if (!isOpen || !activeStep) return
 
         const updateMeasurement = () => {
-            const measured = measureVisibleTarget(activeStep.targets)
-            setTarget(measured)
+            setTarget(measureVisibleTarget(activeStep.targets))
         }
 
         const rafId = window.requestAnimationFrame(() => {
@@ -331,7 +311,6 @@ export function MascotTour() {
         }
     }, [isOpen, activeStep])
 
-    // Navigasi keyboard: Esc lewati, panah kanan/kiri pindah langkah.
     useEffect(() => {
         if (!isOpen) return
         const onKeyDown = (e: KeyboardEvent) => {
@@ -353,9 +332,8 @@ export function MascotTour() {
     const pad = 8
     const isFirst = stepIndex === 0
     const isLast = stepIndex === steps.length - 1
-    const bodyText = target?.targetId === 'nav-more' && activeStep.mobileBody
-        ? activeStep.mobileBody
-        : activeStep.body
+    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768
+    const bodyText = isMobileViewport && activeStep.mobileBody ? activeStep.mobileBody : activeStep.body
     const cardStyle = computeCardStyle(target)
 
     return createPortal(
@@ -363,13 +341,9 @@ export function MascotTour() {
             className="fixed inset-0 z-[70]"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="kang-medi-tour-title"
+            aria-labelledby="kang-ahmad-tour-title"
         >
-            {/* Lapisan gelap dengan potongan spotlight lembut di sekitar target */}
-            <svg
-                className="fixed inset-0 h-full w-full"
-                aria-hidden="true"
-            >
+            <svg className="fixed inset-0 h-full w-full" aria-hidden="true">
                 <defs>
                     <mask id="sm-spotlight-mask">
                         <rect width="100%" height="100%" fill="white" />
@@ -393,7 +367,6 @@ export function MascotTour() {
                 />
             </svg>
 
-            {/* Cincin sorotan bercahaya pada elemen target */}
             {target && (
                 <div
                     aria-hidden="true"
@@ -407,7 +380,6 @@ export function MascotTour() {
                 />
             )}
 
-            {/* Balon Dialog Maskot Kang Medi */}
             <div
                 key={activeStep.id}
                 style={cardStyle}
@@ -415,7 +387,7 @@ export function MascotTour() {
             >
                 <div className="relative rounded-2xl border border-brand-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-[0_24px_60px_rgba(15,23,42,0.32)] p-4 sm:p-5 pt-5">
                     <div className="flex items-start gap-3.5">
-                        <KangMediMascot pose={activeStep.pose} size="md" className="-mt-9 sm:-mt-10" />
+                        <KangAhmadMascot size="md" waving className="-mt-9 sm:-mt-10" />
 
                         <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
@@ -432,7 +404,7 @@ export function MascotTour() {
                                 </button>
                             </div>
                             <h3
-                                id="kang-medi-tour-title"
+                                id="kang-ahmad-tour-title"
                                 className="mt-1.5 text-base font-bold text-slate-900 dark:text-slate-100 leading-snug"
                             >
                                 {activeStep.title}
@@ -444,7 +416,6 @@ export function MascotTour() {
                         {bodyText}
                     </p>
 
-                    {/* Indikator langkah & tombol navigasi */}
                     <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5" aria-label={`Langkah ${stepIndex + 1} dari ${steps.length}`}>
                             {steps.map((s, idx) => (
@@ -508,6 +479,82 @@ export function MascotTour() {
     )
 }
 
+function subscribePageTip(cb: () => void) {
+    if (typeof window === 'undefined') return () => {}
+    window.addEventListener(PAGE_TIP_EVENT, cb)
+    window.addEventListener('storage', cb)
+    return () => {
+        window.removeEventListener(PAGE_TIP_EVENT, cb)
+        window.removeEventListener('storage', cb)
+    }
+}
+
+/**
+ * Tahap 2 Tour Kontekstual (Opsi 3A): Mini-tip 1 kali dari Kang Ahmad saat pertama membuka halaman kunci.
+ */
+export function PageTipBanner({
+    pageKey,
+    title,
+    message,
+}: {
+    pageKey: string
+    title: string
+    message: string
+}) {
+    const userId = useAuthStore((s) => s.user?.id)
+    const storageKey = userId ? `sm_tip_${pageKey}_${userId}` : ''
+
+    const dismissed = useSyncExternalStore(
+        subscribePageTip,
+        () => {
+            if (!storageKey || typeof window === 'undefined') return true
+            try {
+                return localStorage.getItem(storageKey) === '1'
+            } catch {
+                return true
+            }
+        },
+        () => true
+    )
+
+    if (!userId || dismissed) return null
+
+    const handleDismiss = () => {
+        try {
+            localStorage.setItem(storageKey, '1')
+            window.dispatchEvent(new Event(PAGE_TIP_EVENT))
+        } catch {}
+    }
+
+    return (
+        <aside
+            aria-label={`Tips Kang Ahmad untuk ${title}`}
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-brand-200/80 bg-gradient-to-r from-brand-50/80 via-sky-50/40 to-white dark:border-brand-900/50 dark:from-brand-950/35 dark:via-slate-900 dark:to-slate-900 px-4 py-3 shadow-xs animate-in fade-in duration-200"
+        >
+            <div className="flex items-center gap-3 min-w-0">
+                <KangAhmadMascot size="sm" waving className="ring-2 shrink-0" />
+                <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
+                        Tips Kang Ahmad: {title}
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                        {message}
+                    </p>
+                </div>
+            </div>
+            <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleDismiss}
+                className="shrink-0 self-end sm:self-center rounded-xl gap-1 text-xs bg-white dark:bg-slate-800"
+            >
+                <Check size={14} aria-hidden="true" /> Paham
+            </Button>
+        </aside>
+    )
+}
+
 type GuideTopicId = 'tugas' | 'chat' | 'kalender' | 'izin' | 'pwa'
 
 interface GuideTopic {
@@ -531,7 +578,7 @@ const GUIDE_TOPICS: GuideTopic[] = [
             },
             {
                 heading: '2. Kirim Hasil Lewat Google Drive',
-                detail: 'Unggah file karya ke Google Drive lalu setor tautannya dari halaman detail tugas. Status otomatis berpindah ke Menunggu ACC.',
+                detail: 'Tautkan Google Drive pribadi Anda di halaman Profil (pakai kredensial Google Cloud Console sendiri) atau langsung tempel link Google Drive karya di halaman detail tugas.',
             },
             {
                 heading: '3. Rumus Poin Transparan',
@@ -547,19 +594,19 @@ const GUIDE_TOPICS: GuideTopic[] = [
         id: 'chat',
         label: 'Chat & Revisi',
         icon: MessageSquare,
-        summary: 'Komunikasi revisi satu halaman penuh layaknya WhatsApp.',
+        summary: 'Komunikasi revisi satu halaman penuh layaknya WhatsApp dengan status Online.',
         items: [
             {
                 heading: 'Buka Ruang Diskusi Penuh',
-                detail: 'Klik judul tugas atau tombol Chat di Papan Tugas untuk membuka halaman diskusi penuh. Di HP tersedia 2 tab: Chat dan Karya & Review.',
+                detail: 'Klik judul tugas atau tombol Chat di Papan Tugas untuk membuka halaman diskusi penuh. Di atas chat terlihat status lawan bicara (Online atau Aktif X menit yang lalu).',
             },
             {
-                heading: 'Tempel Screenshot Langsung (Ctrl+V)',
-                detail: 'Perevisi maupun anggota dapat menempel gambar screenshot langsung dari clipboard atau unggah file. Gambar dikompresi otomatis ke WebP agar hemat kuota.',
+                heading: 'Kirim Screenshot Revisi',
+                detail: 'Perevisi maupun anggota dapat melampirkan screenshot (atau tekan Ctrl+V di laptop). Gambar dikompresi otomatis ke WebP agar hemat kuota.',
             },
             {
                 heading: 'Balas Pesan & Pembersihan Otomatis',
-                detail: 'Gunakan ikon balas pada pesan tertentu agar konteks revisi jelas. Screenshot revisi dibersihkan otomatis 14 hari setelah tugas ACC agar ruang penyimpanan tetap lega.',
+                detail: 'Gunakan ikon balas pada pesan tertentu agar konteks revisi jelas. Screenshot revisi dibersihkan otomatis setelah tugas ACC agar ruang penyimpanan tetap lega.',
             },
         ],
     },
@@ -567,11 +614,11 @@ const GUIDE_TOPICS: GuideTopic[] = [
         id: 'kalender',
         label: 'Kalender & Sosmed',
         icon: CalendarDays,
-        summary: 'Pantau seluruh agenda 1 bulan ke depan dan jadwal publikasi media sosial.',
+        summary: 'Pantau seluruh agenda bulanan, kegiatan pesantren, dan jadwal publikasi media sosial.',
         items: [
             {
-                heading: 'Kalender 1 Bulan dengan 4 Lapisan Warna',
-                detail: 'Menu Kalender Agenda merangkum tanggal Mulai Tugas, Deadline, Jadwal Tayang Sosmed, dan Izin Malam. Klik tombol filter warna untuk menyaring yang dibutuhkan.',
+                heading: 'Kalender 1 Bulan dengan 5 Lapisan Warna',
+                detail: 'Menu Kalender Agenda merangkum Agenda Kegiatan, Mulai Tugas, Deadline, Jadwal Tayang Sosmed, dan Izin Malam. Admin & Ketua Divisi bisa menambah agenda langsung dari tombol Tambah Agenda atau klik + di tanggal.',
             },
             {
                 heading: 'Ekspor ke Google Calendar (.ics)',
@@ -654,7 +701,7 @@ export function QuickGuideModal({ isOpen, onClose }: QuickGuideModalProps) {
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Panduan Kang Medi"
+            title="Panduan Kang Ahmad"
             description="Ringkasan alur kerja harian Santri Media, kapan pun dibutuhkan."
             size="lg"
             footer={
@@ -671,7 +718,7 @@ export function QuickGuideModal({ isOpen, onClose }: QuickGuideModalProps) {
                             className="gap-1.5"
                         >
                             <Play size={14} aria-hidden="true" />
-                            Ulangi Tur Maskot
+                            Ulangi Tur Kang Ahmad
                         </Button>
                         <Button type="button" size="sm" onClick={onClose}>
                             Mengerti
@@ -682,13 +729,13 @@ export function QuickGuideModal({ isOpen, onClose }: QuickGuideModalProps) {
         >
             <div className="space-y-4">
                 <div className="flex items-center gap-3.5 rounded-2xl border border-brand-200/70 bg-gradient-to-r from-brand-50/80 via-sky-50/50 to-emerald-50/40 p-3.5 dark:border-brand-900/40 dark:from-brand-950/40 dark:via-slate-900 dark:to-slate-900">
-                    <KangMediMascot pose="wave" size="sm" className="ring-2" />
+                    <KangAhmadMascot size="sm" waving className="ring-2" />
                     <div className="min-w-0 flex-1">
                         <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
-                            Halo! Aku Kang Medi, siap bantu kapan saja.
+                            Assalamu&apos;alaikum! Aku Kang Ahmad, siap bantu kapan saja.
                         </p>
                         <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                            Pilih topik di bawah atau klik <strong>Ulangi Tur Maskot</strong> untuk dipandu langsung di layar.
+                            Pilih topik di bawah atau klik <strong>Ulangi Tur Kang Ahmad</strong> untuk dipandu langsung di layar.
                         </p>
                     </div>
                 </div>

@@ -27,6 +27,7 @@ export function getApiListData<T>(
 export type DivisionSummary = Pick<TableRow<'divisi'>, 'id' | 'nama'>
 
 export type UserApi = TableRow<'profiles'> & {
+    last_seen_at?: string | null
     // GET /users/embed -> [{permission}]; GET /auth/me -> string[].
     dynamic_permissions?: (Database['public']['Enums']['dynamic_permission'] | { permission: Database['public']['Enums']['dynamic_permission'] })[]
     divisi?: DivisionSummary | null
@@ -38,8 +39,8 @@ export function getUserPermissionNames(user: Pick<UserApi, 'dynamic_permissions'
 
 export type TaskApi = TableRow<'tasks'> & {
     divisi?: DivisionSummary | null
-    assigned_user?: Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'avatar_url'> | null
-    creator?: Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'avatar_url'> | null
+    assigned_user?: (Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'avatar_url'> & { last_seen_at?: string | null }) | null
+    creator?: (Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'avatar_url'> & { last_seen_at?: string | null }) | null
 }
 
 export type TaskCommentApi = TableRow<'task_comments'> & {
@@ -79,7 +80,7 @@ export type IzinApi = TableRow<'izin_malam'> & {
 
 export type InventoryApi = TableRow<'inventaris_alat'>
 
-/** Tarif sewa per alat — dibaca member lewat GET /inventaris/tarif. */
+/** Tarif sewa per alat, dibaca member lewat GET /inventaris/tarif. */
 export type TarifSewaApi = TableRow<'harga_sewa_alat'>
 
 /** Kamus kategori yang dikelola staff alat. */
@@ -119,6 +120,10 @@ export interface DriveFileApi {
 
 export interface DriveStatusApi {
     configured: boolean
+    has_server_config?: boolean
+    has_custom_config?: boolean
+    custom_client_id_masked?: string | null
+    redirect_uri?: string | null
     connected: boolean
     google_email: string | null
     connected_at: string | null

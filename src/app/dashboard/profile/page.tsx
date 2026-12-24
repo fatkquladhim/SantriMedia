@@ -7,7 +7,7 @@ import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import {
     Star, CheckCircle2, ArrowUpRight,
     Camera, Save, Loader2, AlertCircle, Edit3,
-    FolderOpen, Link2, Copy, Check, Unplug
+    FolderOpen, Link2, Copy, Check, Unplug, KeyRound, ChevronDown, ChevronUp, Trash2, ExternalLink
 } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -42,6 +42,12 @@ export default function ProfilePage() {
         return null
     })
     const [isConnectingDrive, setIsConnectingDrive] = useState(false)
+    const [showDriveSetup, setShowDriveSetup] = useState(false)
+    const [showDriveGuide, setShowDriveGuide] = useState(false)
+    const [driveClientId, setDriveClientId] = useState('')
+    const [driveClientSecret, setDriveClientSecret] = useState('')
+    const [isSavingDriveCfg, setIsSavingDriveCfg] = useState(false)
+    const [copiedRedirect, setCopiedRedirect] = useState(false)
 
     const { data: driveStatusRes, fetchData: fetchDriveStatus } = useApi<ApiDataResponse<DriveStatusApi>>(
         '/drive/status',
@@ -108,22 +114,27 @@ export default function ProfilePage() {
         }
     }
 
+    const isDivisiLocked = Boolean(user.isProfileComplete && user.baseRole !== 'admin')
+
     const handleUpdateProfile = async (e: React.FormEvent) => {
         e.preventDefault()
         setIsSubmitting(true)
         setSubmitError(null)
 
         try {
+            const payload: Record<string, string | null> = {
+                full_name: formData.fullName,
+                bio: formData.bio,
+                alamat: formData.alamat || null,
+                no_hp: formData.noHp || null,
+                avatar_url: formData.avatarUrl || null,
+            }
+            if (!isDivisiLocked) {
+                payload.divisi_id = formData.divisiId || null
+            }
             await apiFetch('/users/me', {
                 method: 'PATCH',
-                body: JSON.stringify({
-                    full_name: formData.fullName,
-                    bio: formData.bio,
-                    divisi_id: formData.divisiId || null,
-                    alamat: formData.alamat || null,
-                    no_hp: formData.noHp || null,
-                    avatar_url: formData.avatarUrl || null,
-                })
+                body: JSON.stringify(payload)
             })
             // Refresh session agar klaim JWT is_profile_complete langsung terbarui.
             const { createClient } = await import('@/lib/supabase/client')
@@ -155,13 +166,65 @@ export default function ProfilePage() {
         setIsConnectingDrive(true)
         try {
             await apiFetch('/drive/disconnect', { method: 'DELETE' })
-            setDriveNotice({ type: 'success', message: 'Koneksi Google Drive diputuskan.' })
+            setDriveNotice({ type: 'success', message: 'Koneksi Google Drive diputuskan. Kredensial OAuth pribadi tetap tersimpan.' })
             fetchDriveStatus()
         } catch (err) {
             setDriveNotice({ type: 'error', message: getApiErrorMessage(err, 'Gagal memutuskan Google Drive.') })
         } finally {
             setIsConnectingDrive(false)
         }
+    }
+
+    const handleSaveDriveConfig = async (e: React.FormEvent) => {
+        e.preventDefault()
+        setIsSavingDriveCfg(true)
+        setDriveNotice(null)
+        try {
+            await apiFetch('/drive/config', {
+                method: 'PUT',
+                body: JSON.stringify({
+                    client_id: driveClientId.trim(),
+                    client_secret: driveClientSecret.trim(),
+                }),
+            })
+            setDriveClientId('')
+            setDriveClientSecret('')
+            setShowDriveSetup(false)
+            setDriveNotice({
+                type: 'success',
+                message: 'Kredensial Google Cloud OAuth Anda tersimpan terenkripsi. Klik "Hubungkan Google Drive" untuk menautkan akun.',
+            })
+            fetchDriveStatus()
+        } catch (err) {
+            setDriveNotice({ type: 'error', message: getApiErrorMessage(err, 'Gagal menyimpan konfigurasi Google Drive.') })
+        } finally {
+            setIsSavingDriveCfg(false)
+        }
+    }
+
+    const handleClearDriveConfig = async () => {
+        setIsSavingDriveCfg(true)
+        setDriveNotice(null)
+        try {
+            await apiFetch('/drive/config', { method: 'DELETE' })
+            setShowDriveSetup(false)
+            setDriveNotice({ type: 'success', message: 'Kredensial Google Cloud pribadi telah dihapus.' })
+            fetchDriveStatus()
+        } catch (err) {
+            setDriveNotice({ type: 'error', message: getApiErrorMessage(err, 'Gagal menghapus konfigurasi Google Drive.') })
+        } finally {
+            setIsSavingDriveCfg(false)
+        }
+    }
+
+    const handleCopyRedirectUri = async () => {
+        const uri = driveStatus?.redirect_uri
+        if (!uri || typeof navigator === 'undefined') return
+        try {
+            await navigator.clipboard.writeText(uri)
+            setCopiedRedirect(true)
+            setTimeout(() => setCopiedRedirect(false), 2000)
+        } catch {}
     }
 
     const publicPortfolioPath = `/portfolio/${user.nomorInduk || user.id}`
@@ -316,21 +379,34 @@ export default function ProfilePage() {
                 </div>
             )}
 
-            <div className="grid md:grid-cols-2 gap-4">
-                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between gap-3">
+            <div className="grid md:grid-cols-2 gap-4 items-start">
+                <div id="google-drive" className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between gap-3.5">
                     <div className="flex items-start gap-3">
                         <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
                             <FolderOpen size={18} aria-hidden="true" />
                         </div>
-                        <div className="min-w-0">
-                            <h3 className="text-sm sm:text-base font-bold text-slate-900">Google Drive Pribadi</h3>
-                            <p className="text-xs text-slate-500 mt-0.5">
+                        <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-sm sm:text-base font-bold text-slate-900">Google Drive Pribadi</h3>
+                                {driveStatus?.connected ? (
+                                    <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">Terhubung</Badge>
+                                ) : driveStatus?.has_custom_config ? (
+                                    <Badge className="bg-sky-50 text-sky-700 border-sky-200 text-[10px]">OAuth Pribadi Siap</Badge>
+                                ) : null}
+                            </div>
+                            <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                                 {driveStatus?.connected
                                     ? `Terhubung sebagai ${driveStatus.google_email}. Hanya file tugas terpilih yang dibuka akses lihatnya.`
-                                    : 'Hubungkan akun Google Drive untuk memilih file karya langsung saat setor tugas atau revisi.'}
+                                    : 'Tautkan Google Drive milik Anda menggunakan kredensial Google Cloud Console pribadi agar file karya langsung bisa dipilih saat setor tugas.'}
                             </p>
+                            {driveStatus?.custom_client_id_masked && (
+                                <p className="text-[11px] font-mono text-slate-500 mt-1">
+                                    Client ID tersimpan: {driveStatus.custom_client_id_masked}
+                                </p>
+                            )}
                         </div>
                     </div>
+
                     <div className="flex flex-wrap gap-2">
                         {driveStatus?.connected ? (
                             <Button
@@ -355,10 +431,131 @@ export default function ProfilePage() {
                                 <FolderOpen size={14} aria-hidden="true" /> Hubungkan Google Drive
                             </Button>
                         )}
-                        {driveStatus !== undefined && !driveStatus.configured && (
-                            <span className="text-[11px] text-amber-700 self-center">OAuth server belum diisi; gunakan tempel link Drive.</span>
-                        )}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowDriveSetup((v) => !v)}
+                            className="rounded-xl gap-1.5"
+                        >
+                            <KeyRound size={14} aria-hidden="true" />
+                            {driveStatus?.has_custom_config ? 'Ubah Kredensial' : 'Atur Google Cloud Console'}
+                            {showDriveSetup ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+                        </Button>
                     </div>
+
+                    {!driveStatus?.configured && !showDriveSetup && (
+                        <p className="text-[11px] text-amber-700 bg-amber-50/80 border border-amber-200/80 rounded-xl px-3 py-2 leading-relaxed">
+                            Belum diatur. Klik <strong>Atur Google Cloud Console</strong> di atas untuk menautkan Drive Anda sendiri, atau tetap bisa setor tugas dengan cara tempel link Google Drive manual.
+                        </p>
+                    )}
+
+                    {showDriveSetup && (
+                        <div className="pt-3 border-t border-slate-100 space-y-3.5">
+                            {driveStatus?.redirect_uri && (
+                                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1.5">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                                            Authorized Redirect URI (Tempel di Google Cloud)
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={handleCopyRedirectUri}
+                                            className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline cursor-pointer"
+                                        >
+                                            {copiedRedirect ? <Check size={12} className="text-emerald-600" aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                                            {copiedRedirect ? 'Tersalin' : 'Salin URI'}
+                                        </button>
+                                    </div>
+                                    <code className="block text-[11px] font-mono text-slate-800 break-all bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                                        {driveStatus.redirect_uri}
+                                    </code>
+                                </div>
+                            )}
+
+                            <div className="rounded-xl border border-brand-200/70 bg-brand-50/40 p-3 space-y-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowDriveGuide((v) => !v)}
+                                    className="w-full flex items-center justify-between text-xs font-bold text-brand-900 cursor-pointer"
+                                >
+                                    <span>Panduan 5 Langkah di Google Cloud Console (Gratis, 3 Menit)</span>
+                                    {showDriveGuide ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
+                                </button>
+                                {showDriveGuide && (
+                                    <ol className="text-xs text-slate-700 space-y-1.5 list-decimal pl-4 leading-relaxed pt-1">
+                                        <li>
+                                            Buka{' '}
+                                            <a
+                                                href="https://console.cloud.google.com/apis/dashboard"
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="font-semibold text-brand-700 underline inline-flex items-center gap-0.5"
+                                            >
+                                                Google Cloud Console <ExternalLink size={11} aria-hidden="true" />
+                                            </a>
+                                            {' '}dengan akun Gmail Anda, lalu buat Project baru (misal: <em>Santri Media Drive</em>).
+                                        </li>
+                                        <li>
+                                            Buka menu <strong>APIs &amp; Services &gt; Library</strong>, cari <strong>Google Drive API</strong>, lalu klik <strong>Enable</strong>.
+                                        </li>
+                                        <li>
+                                            Buka <strong>Google Auth Platform / OAuth consent screen</strong>, pilih <strong>External</strong>, isi nama aplikasi, lalu di bagian <strong>Audience / Test users</strong> tambahkan email Gmail Anda sendiri.
+                                        </li>
+                                        <li>
+                                            Buka <strong>Clients / Credentials &gt; Create OAuth client ID</strong>, pilih tipe <strong>Web application</strong>, lalu tempel <strong>Authorized Redirect URI</strong> di atas pada kolom <em>Authorized redirect URIs</em>.
+                                        </li>
+                                        <li>
+                                            Salin <strong>Client ID</strong> (berakhiran <code className="font-mono">.apps.googleusercontent.com</code>) dan <strong>Client Secret</strong> ke form di bawah ini, lalu simpan &amp; klik <strong>Hubungkan Google Drive</strong>.
+                                        </li>
+                                    </ol>
+                                )}
+                            </div>
+
+                            <form onSubmit={handleSaveDriveConfig} className="space-y-3">
+                                <Input
+                                    label="Google Client ID"
+                                    placeholder="1234567890-xxxx.apps.googleusercontent.com"
+                                    value={driveClientId}
+                                    onChange={(e) => setDriveClientId(e.target.value)}
+                                    required
+                                />
+                                <Input
+                                    label="Google Client Secret"
+                                    type="password"
+                                    placeholder="GOCSPX-..."
+                                    value={driveClientSecret}
+                                    onChange={(e) => setDriveClientSecret(e.target.value)}
+                                    required
+                                />
+                                <p className="text-[11px] text-slate-500">
+                                    Client Secret dienkripsi AES-256-GCM sebelum disimpan dan hanya dipakai untuk akun Anda sendiri.
+                                </p>
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                    {driveStatus?.has_custom_config ? (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={isSavingDriveCfg}
+                                            onClick={handleClearDriveConfig}
+                                            className="rounded-xl text-rose-600 border-rose-200 hover:bg-rose-50 gap-1.5"
+                                        >
+                                            <Trash2 size={13} aria-hidden="true" /> Hapus Kredensial
+                                        </Button>
+                                    ) : <span />}
+                                    <Button
+                                        type="submit"
+                                        size="sm"
+                                        isLoading={isSavingDriveCfg}
+                                        className="rounded-xl gap-1.5"
+                                    >
+                                        <Save size={14} aria-hidden="true" /> Simpan Kredensial
+                                    </Button>
+                                </div>
+                            </form>
+                        </div>
+                    )}
                 </div>
 
                 <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between gap-3">
@@ -498,12 +695,20 @@ export default function ProfilePage() {
 
                     <div className="grid md:grid-cols-2 gap-4">
                         <Input label="Nama Lengkap" value={formData.fullName} onChange={(e) => setFormData(p => ({ ...p, fullName: e.target.value }))} required />
-                        <Select
-                            label="Divisi Multimedia"
-                            value={formData.divisiId}
-                            onChange={(e) => setFormData(p => ({ ...p, divisiId: e.target.value }))}
-                            options={[{ value: '', label: 'Pilih Divisi' }, ...divisiList.map((d) => ({ value: d.id, label: d.nama }))]}
-                        />
+                        <div className="space-y-1">
+                            <Select
+                                label="Divisi Multimedia"
+                                value={formData.divisiId}
+                                disabled={isDivisiLocked}
+                                onChange={(e) => setFormData(p => ({ ...p, divisiId: e.target.value }))}
+                                options={[{ value: '', label: 'Pilih Divisi' }, ...divisiList.map((d) => ({ value: d.id, label: d.nama }))]}
+                            />
+                            {isDivisiLocked && (
+                                <p className="text-[11px] text-slate-500">
+                                    Divisi terkunci setelah profil lengkap. Hubungi Admin jika perlu pindah divisi.
+                                </p>
+                            )}
+                        </div>
                     </div>
 
                     <div className="grid md:grid-cols-2 gap-4">

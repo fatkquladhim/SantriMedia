@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { UserAvatar } from '@/components/ui/UserAvatar'
+import { PresenceBadge } from '@/components/presence/PresenceBadge'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
 import { format, isPast } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
@@ -55,6 +56,7 @@ interface TeamMember {
     full_name: string | null
     divisi_id: string | null
     avatar_url?: string | null
+    last_seen_at?: string | null
 }
 
 interface Division {
@@ -213,7 +215,7 @@ export default function DashboardOverview() {
     const { data: profilesData, isLoading: isProfilesLoading, fetchData: fetchProfiles } = useApi<ApiListResponse<UserApi>>('/users?limit=1', { immediate: false })
     const { data: invData, isLoading: isInvLoading, fetchData: fetchInv } = useApi<ApiListResponse<InventoryApi>>('/inventaris?is_available=false&limit=1', { immediate: false })
     const { data: izinData, isLoading: isIzinLoading, fetchData: fetchIzin } = useApi<ApiListResponse<IzinApi>>(
-        isKetua ? '/izin?status=approved&limit=1' : '/izin?status=approved',
+        (isAdmin || isStafKantor) ? '/izin?status=approved' : '/izin?status=approved&limit=1',
         { immediate: false }
     )
     const { data: myTasks } = useApi<ApiListResponse<DashboardTask>>(
@@ -393,7 +395,10 @@ export default function DashboardOverview() {
                                         <div key={m.id} className="p-3.5 space-y-2">
                                             <div className="flex items-center gap-2.5">
                                                 <UserAvatar src={m.avatar_url} name={m.full_name} size="sm" />
-                                                <span className="font-bold text-sm text-slate-900 truncate">{m.full_name}</span>
+                                                <div className="min-w-0">
+                                                    <span className="font-bold text-sm text-slate-900 truncate block">{m.full_name}</span>
+                                                    <PresenceBadge userId={m.id} lastSeenAt={m.last_seen_at} compact />
+                                                </div>
                                             </div>
                                             {memberTasks.length === 0 ? (
                                                 <p className="text-xs text-slate-500 italic pl-10">Tidak ada tugas aktif</p>
@@ -446,7 +451,10 @@ export default function DashboardOverview() {
                                                 <TableCell className="font-semibold text-slate-800">
                                                     <div className="flex items-center gap-2">
                                                         <UserAvatar src={m.avatar_url} name={m.full_name} size="xs" />
-                                                        {m.full_name}
+                                                        <div className="min-w-0">
+                                                            <div className="truncate">{m.full_name}</div>
+                                                            <PresenceBadge userId={m.id} lastSeenAt={m.last_seen_at} compact />
+                                                        </div>
                                                     </div>
                                                 </TableCell>
                                                 <TableCell colSpan={4} className="text-xs text-slate-500 italic">Tidak ada tugas aktif</TableCell>
@@ -460,7 +468,10 @@ export default function DashboardOverview() {
                                                         <TableCell rowSpan={memberTasks.length} className="font-semibold text-slate-800 align-top pt-4">
                                                             <div className="flex items-center gap-2">
                                                                 <UserAvatar src={m.avatar_url} name={m.full_name} size="xs" />
-                                                                {m.full_name}
+                                                                <div className="min-w-0">
+                                                                    <div className="truncate">{m.full_name}</div>
+                                                                    <PresenceBadge userId={m.id} lastSeenAt={m.last_seen_at} compact />
+                                                                </div>
                                                             </div>
                                                         </TableCell>
                                                     )}

@@ -88,8 +88,11 @@ export async function apiFetch<T = unknown>(endpoint: string, options: RequestIn
 
     if (response.status === 401) {
         _sessionCache = null;
-        const freshToken = await getCachedToken();
+        const supabase = createClient();
+        const { data: refreshed } = await supabase.auth.refreshSession().catch(() => ({ data: { session: null } }));
+        const freshToken = refreshed?.session?.access_token || null;
         if (freshToken) {
+            _sessionCache = { token: freshToken, expiresAt: Date.now() + 50_000 };
             headers.set('Authorization', `Bearer ${freshToken}`);
             const retryResponse = await fetch(url, { ...options, headers });
             const retryData = await retryResponse.json().catch(() => null);

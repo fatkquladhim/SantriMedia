@@ -11,6 +11,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { UserAvatar } from '@/components/ui/UserAvatar'
+import { PresenceBadge } from '@/components/presence/PresenceBadge'
 import type { ApiDataResponse, ApiListResponse, TableRow as DbTableRow, UserApi } from '@/types/api'
 import { Award, TrendingUp, UserCheck, AlertTriangle, CheckCircle2, History, AlertCircle } from 'lucide-react'
 import { format } from 'date-fns'
@@ -198,7 +199,10 @@ export default function KepegawaianPage() {
                                     <UserAvatar src={u.avatar_url} name={u.full_name || u.email} size="sm" />
                                     <div className="min-w-0">
                                         <p className="text-sm font-bold text-slate-900 truncate">{u.full_name || u.email}</p>
-                                        <p className="text-xs text-slate-500">{u.divisi?.nama || 'Tanpa Divisi'}</p>
+                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+                                            <span>{u.divisi?.nama || 'Tanpa Divisi'}</span>
+                                            <PresenceBadge userId={u.id} lastSeenAt={u.last_seen_at} compact />
+                                        </div>
                                     </div>
                                 </div>
                                 {latest?.grade ? (
@@ -262,7 +266,10 @@ export default function KepegawaianPage() {
                                         <TableCell className="font-medium">
                                             <div className="flex items-center gap-2.5">
                                                 <UserAvatar src={u.avatar_url} name={u.full_name || u.email} size="sm" />
-                                                <span>{u.full_name || u.email}</span>
+                                                <div className="min-w-0">
+                                                    <span className="block truncate">{u.full_name || u.email}</span>
+                                                    <PresenceBadge userId={u.id} lastSeenAt={u.last_seen_at} compact />
+                                                </div>
                                             </div>
                                         </TableCell>
                                         <TableCell>{u.divisi?.nama || '-'}</TableCell>

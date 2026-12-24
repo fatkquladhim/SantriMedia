@@ -5,15 +5,16 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { 
-    Bell, CheckCircle2, ChevronDown, HelpCircle,
+    Bell, CheckCircle2, ChevronDown,
     User as UserIcon, Settings, LogOut, Trash2
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { BrandMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
-import { MascotTour, QuickGuideModal } from '@/components/onboarding/QuickGuide'
+import { KangAhmadMascot } from '@/components/onboarding/KangAhmadMascot'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch } from '@/lib/api'
+import { safeExternalUrl, safeInternalPath } from '@/lib/safeUrl'
 import { cn } from '@/lib/utils'
 import { sidebarMenuConfig } from '@/config/sidebarMenu'
 import { createClient } from '@/lib/supabase/client'
@@ -21,6 +22,14 @@ import type { ApiListResponse, TableRow } from '@/types/api'
 
 const CommandPalette = dynamic(
     () => import('./CommandPalette').then((m) => m.CommandPalette),
+    { ssr: false }
+)
+const QuickGuideModal = dynamic(
+    () => import('@/components/onboarding/QuickGuide').then((m) => m.QuickGuideModal),
+    { ssr: false }
+)
+const MascotTour = dynamic(
+    () => import('@/components/onboarding/QuickGuide').then((m) => m.MascotTour),
     { ssr: false }
 )
 
@@ -65,34 +74,41 @@ export function Header() {
     const notifications = notifData?.data || []
     const unreadCount = notifications.length
 
+    const pingTimerRef = useRef<number | null>(null)
+    const userId = user?.id
+
     useEffect(() => {
-        if (!user) return;
+        if (!userId) return;
 
         const supabase = createClient();
 
         const channel = supabase
-            .channel(`notif-${user.id}`)
+            .channel(`notif-${userId}`)
             .on(
                 'postgres_changes',
                 {
                     event: 'INSERT',
                     schema: 'public',
                     table: 'notifications',
-                    filter: `user_id=eq.${user.id}`
+                    filter: `user_id=eq.${userId}`
                 },
                 () => {
                     fetchNotifs()
                     setIsPinging(true)
-                    const t = setTimeout(() => setIsPinging(false), 2000)
-                    return () => clearTimeout(t)
+                    if (pingTimerRef.current) window.clearTimeout(pingTimerRef.current)
+                    pingTimerRef.current = window.setTimeout(() => setIsPinging(false), 2000)
                 }
             )
             .subscribe();
 
         return () => {
+            if (pingTimerRef.current) {
+                window.clearTimeout(pingTimerRef.current)
+                pingTimerRef.current = null
+            }
             supabase.removeChannel(channel);
         };
-    }, [user, fetchNotifs]);
+    }, [userId, fetchNotifs]);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -132,10 +148,12 @@ export function Header() {
             await apiFetch(`/notifications/${id}/read`, { method: 'PATCH' })
             fetchNotifs()
             if (link) {
-                if (link.startsWith('/')) {
-                    router.push(link)
+                const internal = safeInternalPath(link)
+                if (internal) {
+                    router.push(internal)
                 } else {
-                    window.location.assign(link)
+                    const external = safeExternalUrl(link)
+                    if (external) window.location.assign(external)
                 }
             }
         } catch (err) {
@@ -209,12 +227,12 @@ export function Header() {
                 <button
                     type="button"
                     data-tour="guide-trigger"
-                    aria-label="Panduan penggunaan"
-                    title="Panduan Kang Medi"
+                    aria-label="Tanya Kang Ahmad (Panduan)"
+                    title="Tanya Kang Ahmad (Panduan)"
                     onClick={() => setIsGuideOpen(true)}
-                    className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center text-slate-500 hover:text-brand-600 hover:bg-slate-100/80 dark:hover:bg-slate-800 rounded-xl transition-all cursor-pointer"
+                    className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full hover:ring-2 hover:ring-brand-400/60 transition-all cursor-pointer shrink-0"
                 >
-                    <HelpCircle size={20} aria-hidden="true" />
+                    <KangAhmadMascot size="xs" waving={false} className="ring-brand-200 dark:ring-brand-700" />
                 </button>
 
                 <ThemeToggle variant="header" />
@@ -355,7 +373,9 @@ export function Header() {
                 <CommandPalette isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
             )}
 
-            <QuickGuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
+            {isGuideOpen && (
+                <QuickGuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
+            )}
             <MascotTour />
         </header>
     )

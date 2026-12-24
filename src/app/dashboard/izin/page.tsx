@@ -8,6 +8,7 @@ import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
+import { PageTipBanner } from '@/components/onboarding/QuickGuide'
 import { Plus, Calendar, Clock, MapPin, CheckCircle2, XCircle, AlertCircle, History } from 'lucide-react'
 import { format } from 'date-fns'
 import { id } from 'date-fns/locale'
@@ -98,6 +99,12 @@ export default function IzinPage() {
                     <Plus size={18} aria-hidden="true" /> Pengajuan Baru
                 </Button>
             </div>
+
+            <PageTipBanner
+                pageKey="izin"
+                title="Ajukan Izin Malam Sebelum Beraktivitas"
+                message="Isi keperluan, tujuan, jam mulai, dan estimasi selesai lewat tombol Pengajuan Baru. Pengajuan yang belum diproses dan sudah melewati estimasi kembali otomatis ditandai Kedaluwarsa."
+            />
 
             <Modal
                 isOpen={isModalOpen}

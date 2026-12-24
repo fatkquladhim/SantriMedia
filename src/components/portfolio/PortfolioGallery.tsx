@@ -12,6 +12,7 @@ import {
     isDirectImageUrl,
     isGoogleDriveUrl,
 } from '@/lib/googleDrive'
+import { safeExternalUrl } from '@/lib/safeUrl'
 
 export interface PortfolioWorkItem {
     id: string
@@ -170,11 +171,11 @@ export function PortfolioGrid<T extends PortfolioWorkItem>({
                                 >
                                     <Eye size={12} aria-hidden="true" /> Detail
                                 </button>
-                                {item.evidence_url && (
+                                {safeExternalUrl(item.evidence_url) && (
                                     <a
-                                        href={item.evidence_url}
+                                        href={safeExternalUrl(item.evidence_url)!}
                                         target="_blank"
-                                        rel="noreferrer"
+                                        rel="noopener noreferrer"
                                         aria-label={`Buka ${item.judul} di tab baru`}
                                         className="inline-flex min-h-[32px] min-w-[28px] items-center justify-center text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-900/30 rounded-lg"
                                     >
@@ -218,6 +219,8 @@ export function PortfolioDetailModal({ item, onClose, allowDownload = false }: P
                                 src={previewEmbedUrl}
                                 title={item.judul}
                                 className="w-full h-full border-0"
+                                sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                                referrerPolicy="no-referrer"
                                 allow="autoplay"
                             />
                         </div>
@@ -307,11 +310,11 @@ export function PortfolioDetailModal({ item, onClose, allowDownload = false }: P
                                 Unduh File
                             </a>
                         )}
-                        {item.evidence_url && (
+                        {safeExternalUrl(item.evidence_url) && (
                             <a
-                                href={item.evidence_url}
+                                href={safeExternalUrl(item.evidence_url)!}
                                 target="_blank"
-                                rel="noreferrer"
+                                rel="noopener noreferrer"
                                 className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 text-white text-xs sm:text-sm font-bold hover:bg-brand-700 transition-colors"
                             >
                                 {isDrive ? 'Buka di Google Drive' : 'Buka Tautan'}

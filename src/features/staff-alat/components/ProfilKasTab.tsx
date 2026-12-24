@@ -44,40 +44,55 @@ export default function ProfilKasTab() {
     const [isSavingKas, setIsSavingKas] = useState(false)
     const [isRecomputeOpen, setIsRecomputeOpen] = useState(false)
     const [isRecomputing, setIsRecomputing] = useState(false)
+    const [isExportingBackup, setIsExportingBackup] = useState(false)
 
     const { data: profilRes, isLoading: isLoadingProfil, fetchData: fetchProfil } = useApi<ApiDataResponse<Parameters<typeof mapProfilFromApi>[0]>>('/staff-alat/profil', { immediate: false })
-    const { data: alatRes, fetchData: fetchAlat } = useApi<ApiListResponse<Parameters<typeof mapAlatFromApi>[0]>>('/inventaris?limit=100', { immediate: false })
-    const { data: sewaRes, fetchData: fetchSewa } = useApi<ApiListResponse<Parameters<typeof mapSewaFromApi>[0]>>('/staff-alat/sewa?limit=100', { immediate: false })
-    const { data: hargaRes, fetchData: fetchHarga } = useApi<ApiListResponse<Parameters<typeof mapHargaFromApi>[0]>>('/staff-alat/harga-sewa?limit=100', { immediate: false })
     const { data: kasRes, fetchData: fetchKas } = useApi<ApiDataResponse<KasRespon>>('/staff-alat/kas?limit=50', { immediate: false })
 
     const profil: StaffAlatProfil | null = useMemo(() => (profilRes?.data ? mapProfilFromApi(profilRes.data) : null), [profilRes])
-    const alat: Alat[] = useMemo(() => (alatRes?.data || []).map(mapAlatFromApi), [alatRes])
-    const sewa: Sewa[] = useMemo(() => (sewaRes?.data || []).map(mapSewaFromApi), [sewaRes])
-    const hargaSewaList: HargaSewaItem[] = useMemo(() => (hargaRes?.data || []).map(mapHargaFromApi), [hargaRes])
     const kasEntries: KasEntri[] = useMemo(() => (kasRes?.data?.items || []).map(mapKasFromApi), [kasRes])
     // Ledger adalah sumber saldo; uang_alat di profil hanya cache hasil rekonsiliasi.
     const saldoKas = kasRes?.data?.saldo ?? profil?.uangAlat ?? 0
 
     useEffect(() => {
-        fetchProfil()
-        fetchAlat()
-        fetchSewa()
-        fetchHarga()
-        fetchKas()
-    }, [fetchProfil, fetchAlat, fetchSewa, fetchHarga, fetchKas])
+        void Promise.all([fetchProfil(), fetchKas()])
+    }, [fetchProfil, fetchKas])
 
     const handleRefresh = async () => {
         invalidateCache('/staff-alat/profil')
-        invalidateCache('/inventaris?limit=100')
-        invalidateCache('/staff-alat/sewa?limit=100')
-        invalidateCache('/staff-alat/harga-sewa?limit=100')
         invalidateCache('/staff-alat/kas?limit=50')
-        await fetchProfil()
-        await fetchAlat()
-        await fetchSewa()
-        await fetchHarga()
-        await fetchKas()
+        await Promise.all([fetchProfil(), fetchKas()])
+    }
+
+    const handleExportBackup = async () => {
+        setIsExportingBackup(true)
+        try {
+            const [alatData, sewaData, hargaData, { downloadExcelBackup }] = await Promise.all([
+                apiFetch<ApiListResponse<Parameters<typeof mapAlatFromApi>[0]>>('/inventaris?limit=100'),
+                apiFetch<ApiListResponse<Parameters<typeof mapSewaFromApi>[0]>>('/staff-alat/sewa?limit=100'),
+                apiFetch<ApiListResponse<Parameters<typeof mapHargaFromApi>[0]>>('/staff-alat/harga-sewa?limit=100'),
+                import('@/features/staff-alat/lib/excelService'),
+            ])
+            const alat: Alat[] = (alatData?.data || []).map(mapAlatFromApi)
+            const sewa: Sewa[] = (sewaData?.data || []).map(mapSewaFromApi)
+            const hargaSewaList: HargaSewaItem[] = (hargaData?.data || []).map(mapHargaFromApi)
+            await downloadExcelBackup({
+                alat,
+                sewa,
+                hargaSewaList,
+                profil: profil || {
+                    id: '',
+                    namaStaff: 'Pengurus Mediatech',
+                    sejak: 'Januari 2025',
+                    uangAlat: saldoKas,
+                    logoUrl: null,
+                },
+            })
+        } catch (err: unknown) {
+            alert(getErrorMessage(err, 'Gagal mengunduh backup Excel'))
+        } finally {
+            setIsExportingBackup(false)
+        }
     }
 
     const startEditing = () => {
@@ -393,21 +408,8 @@ export default function ProfilKasTab() {
                                 </div>
                                 <Button
                                     className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl"
-                                    onClick={async () => {
-                                        const { downloadExcelBackup } = await import('@/features/staff-alat/lib/excelService')
-                                        await downloadExcelBackup({
-                                            alat,
-                                            sewa,
-                                            hargaSewaList,
-                                            profil: profil || {
-                                                id: '',
-                                                namaStaff: 'Pengurus Mediatech',
-                                                sejak: 'Januari 2025',
-                                                uangAlat: saldoKas,
-                                                logoUrl: null,
-                                            },
-                                        })
-                                    }}
+                                    isLoading={isExportingBackup}
+                                    onClick={handleExportBackup}
                                 >
                                     <FileOutput size={16} /> Unduh File Excel (.xlsx)
                                 </Button>

@@ -26,7 +26,9 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { UserAvatar } from '@/components/ui/UserAvatar'
+import { PresenceBadge } from '@/components/presence/PresenceBadge'
 import { DriveFilePickerModal } from '@/components/drive/DriveFilePickerModal'
+import { safeExternalUrl } from '@/lib/safeUrl'
 import type { ApiDataResponse, DriveFileApi, TaskApi, TaskCommentApi } from '@/types/api'
 
 const STATUS_STYLE: Record<string, string> = {
@@ -230,6 +232,8 @@ export default function TaskWorkspacePage() {
         ? task.awarded_points
         : task.poin
 
+    const chatPartnerId = isMyTask ? task.creator?.id : task.assigned_user?.id
+    const chatPartnerLastSeen = isMyTask ? task.creator?.last_seen_at : task.assigned_user?.last_seen_at
     const chatPartnerName = isMyTask
         ? (task.creator?.full_name || 'Ketua Divisi / Reviewer')
         : (assigneeDisplay || 'Belum Diambil')
@@ -237,6 +241,7 @@ export default function TaskWorkspacePage() {
         ? task.creator?.avatar_url
         : task.assigned_user?.avatar_url
     const chatPartnerRole = isMyTask ? 'Perevisi / Pemberi Tugas' : 'Pelaksana Tugas'
+    const safeEvidenceHref = safeExternalUrl(task.evidence_url)
 
     const uploadScreenshotFile = async (rawFile: File, target: 'revision' | 'chat') => {
         if (!rawFile.type.startsWith('image/')) {
@@ -726,15 +731,24 @@ export default function TaskWorkspacePage() {
                                             <Download size={13} aria-hidden="true" /> Unduh
                                         </a>
                                     )}
-                                    <a href={task.evidence_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:underline">
-                                        <ExternalLink size={13} aria-hidden="true" /> {isDrive ? 'Buka Drive' : 'Buka Tautan'}
-                                    </a>
+                                    {safeEvidenceHref && (
+                                        <a href={safeEvidenceHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:underline">
+                                            <ExternalLink size={13} aria-hidden="true" /> {isDrive ? 'Buka Drive' : 'Buka Tautan'}
+                                        </a>
+                                    )}
                                 </div>
                             </div>
 
                             {driveEmbedUrl ? (
                                 <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-video min-h-[260px]">
-                                    <iframe src={driveEmbedUrl} title={`Pratinjau ${task.judul}`} className="w-full h-full border-0" allow="autoplay" />
+                                    <iframe
+                                        src={driveEmbedUrl}
+                                        title={`Pratinjau ${task.judul}`}
+                                        className="w-full h-full border-0"
+                                        sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                                        referrerPolicy="no-referrer"
+                                        allow="autoplay"
+                                    />
                                 </div>
                             ) : isDirectImg ? (
                                 <button
@@ -800,9 +814,14 @@ export default function TaskWorkspacePage() {
                             <UserAvatar src={chatPartnerAvatar} name={chatPartnerName} size="md" />
                             <div className="min-w-0">
                                 <p className="text-sm font-bold text-slate-900 truncate leading-tight">{chatPartnerName}</p>
-                                <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5">
-                                    <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
-                                    <span className="truncate">{chatPartnerRole} · Live</span>
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mt-0.5">
+                                    <span className="truncate">{chatPartnerRole}</span>
+                                    {chatPartnerId && (
+                                        <>
+                                            <span aria-hidden="true" className="text-slate-300">·</span>
+                                            <PresenceBadge userId={chatPartnerId} lastSeenAt={chatPartnerLastSeen} compact />
+                                        </>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -926,17 +945,17 @@ export default function TaskWorkspacePage() {
                                                                 className="max-h-52 w-full object-contain"
                                                             />
                                                         </button>
-                                                    ) : (
+                                                    ) : safeExternalUrl(c.attachment_url) ? (
                                                         <a
-                                                            href={c.attachment_url}
+                                                            href={safeExternalUrl(c.attachment_url)!}
                                                             target="_blank"
-                                                            rel="noreferrer"
+                                                            rel="noopener noreferrer"
                                                             className={`inline-flex items-center gap-1 text-xs font-semibold hover:underline ${isMine && !badge ? 'text-white underline' : 'text-brand-600'}`}
                                                         >
                                                             <ExternalLink size={12} aria-hidden="true" />
                                                             Lihat lampiran{c.attachment_name ? `: ${c.attachment_name}` : ''}
                                                         </a>
-                                                    )
+                                                    ) : null
                                                 ) : null}
 
                                                 <div className={`flex items-center justify-end gap-1 text-[10px] ${isMine && !badge ? 'text-brand-100' : 'text-slate-400'}`}>

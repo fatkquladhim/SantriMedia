@@ -126,6 +126,20 @@
   }
 }
 
+@keyframes kang-ahmad-wave {
+  0%, 100% {
+    transform: rotate(-11deg);
+  }
+
+  50% {
+    transform: rotate(11deg);
+  }
+}
+
+.animate-kang-ahmad-wave {
+  animation: kang-ahmad-wave 1.5s ease-in-out infinite;
+}
+
 .animate-float {
   animation: float 6s ease-in-out infinite;
 }

@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { TabNav, useUrlTab, type TabItem } from '@/components/ui/TabNav'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { InstallAppCard } from '@/components/pwa/PwaSupport'
+import { safeExternalUrl, safeInternalPath } from '@/lib/safeUrl'
 import { cn } from '@/lib/utils'
 import type { ApiListResponse, TableRow } from '@/types/api'
 
@@ -157,8 +158,13 @@ export default function SettingsPage() {
             fetchNotifs()
         }
         if (notif.link) {
-            if (notif.link.startsWith('/')) router.push(notif.link)
-            else window.location.assign(notif.link)
+            const internal = safeInternalPath(notif.link)
+            if (internal) {
+                router.push(internal)
+            } else {
+                const external = safeExternalUrl(notif.link)
+                if (external) window.open(external, '_blank', 'noopener,noreferrer')
+            }
         }
     }
 

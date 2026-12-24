@@ -1,14 +1,23 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useAuthStore } from '@/stores/authStore'
 import { TabNav, useUrlTab, type TabItem } from '@/components/ui/TabNav'
-import DashboardTab from '@/features/staff-alat/components/DashboardTab'
-import DataAlatTab from '@/features/staff-alat/components/DataAlatTab'
-import SewaTab from '@/features/staff-alat/components/SewaTab'
-import TarifTab from '@/features/staff-alat/components/TarifTab'
-import ProfilKasTab from '@/features/staff-alat/components/ProfilKasTab'
 import { LayoutDashboard, Boxes, ClipboardList, Tag, User, X } from 'lucide-react'
+
+const TabSkeleton = () => (
+    <div className="space-y-4" aria-busy="true">
+        <div className="h-24 rounded-2xl bg-slate-100 animate-pulse" />
+        <div className="h-64 rounded-2xl bg-slate-100 animate-pulse" />
+    </div>
+)
+
+const DashboardTab = dynamic(() => import('@/features/staff-alat/components/DashboardTab'), { ssr: false, loading: TabSkeleton })
+const DataAlatTab = dynamic(() => import('@/features/staff-alat/components/DataAlatTab'), { ssr: false, loading: TabSkeleton })
+const SewaTab = dynamic(() => import('@/features/staff-alat/components/SewaTab'), { ssr: false, loading: TabSkeleton })
+const TarifTab = dynamic(() => import('@/features/staff-alat/components/TarifTab'), { ssr: false, loading: TabSkeleton })
+const ProfilKasTab = dynamic(() => import('@/features/staff-alat/components/ProfilKasTab'), { ssr: false, loading: TabSkeleton })
 
 type TabKey = 'dashboard' | 'alat' | 'sewa' | 'tarif' | 'profil'
 const VALID_TABS: readonly TabKey[] = ['dashboard', 'alat', 'sewa', 'tarif', 'profil']
