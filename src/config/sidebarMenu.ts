@@ -44,7 +44,7 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
         items: [
             {
                 id: 'dashboard',
-                label: 'Dashboard',
+                label: 'Beranda',
                 icon: LayoutDashboard,
                 href: '/dashboard',
             },

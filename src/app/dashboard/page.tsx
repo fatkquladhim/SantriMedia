@@ -619,8 +619,18 @@ export default function DashboardOverview() {
                                 </div>
                                 <div className="space-y-2.5">
                                     {(myTasks?.data || []).length === 0 ? (
-                                        <div className="py-10 border border-dashed border-slate-200 rounded-2xl text-center bg-white/60">
-                                            <p className="text-xs font-semibold text-slate-500">Belum ada tugas aktif. Ambil tugas baru di Papan Tugas.</p>
+                                        <div className="py-8 px-4 border border-dashed border-slate-200 dark:border-slate-700 rounded-2xl text-center bg-white dark:bg-slate-900/80 space-y-3">
+                                            <div className="space-y-1">
+                                                <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Belum ada tugas aktif</p>
+                                                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+                                                    Cek antrean tugas divisimu di Papan Tugas untuk mulai berkarya dan mengumpulkan poin.
+                                                </p>
+                                            </div>
+                                            <Link href="/dashboard/tasks" prefetch={true} className="inline-block">
+                                                <Button type="button" size="sm" className="rounded-xl gap-1.5">
+                                                    Buka Papan Tugas <ArrowRight size={14} aria-hidden="true" />
+                                                </Button>
+                                            </Link>
                                         </div>
                                     ) : (myTasks?.data || []).map((task) => {
                                         const isOverdue = task.deadline && isPast(new Date(task.deadline))

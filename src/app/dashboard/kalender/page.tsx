@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import {
     addDays, addMonths, endOfMonth, endOfWeek, format, isSameDay,
@@ -153,6 +153,7 @@ interface AgendaFormState {
 }
 
 export default function KalenderAgendaPage() {
+    const isClient = useSyncExternalStore(() => () => {}, () => true, () => false)
     const { user, hasPermission } = useAuthStore()
     const [currentMonth, setCurrentMonth] = useState(() => startOfMonth(new Date()))
     const [selectedDate, setSelectedDate] = useState(() => new Date())
@@ -434,6 +435,17 @@ export default function KalenderAgendaPage() {
 
     const monthTitle = format(currentMonth, 'MMMM yyyy', { locale: localeId })
     const isLoading = loadingAgendas || loadingTasks || loadingKarya || loadingIzin
+
+    // Hindari React hydration mismatch (#418) akibat perbedaan zona waktu server (UTC) vs browser (WIB).
+    if (!isClient) {
+        return (
+            <div className="space-y-5" aria-busy="true">
+                <div className="h-14 rounded-2xl bg-slate-100 animate-pulse" />
+                <div className="h-10 rounded-xl bg-slate-100 animate-pulse" />
+                <div className="h-[520px] rounded-2xl bg-slate-100 animate-pulse" />
+            </div>
+        )
+    }
 
     const toggleKind = (kind: EventKind) => {
         setEnabledKinds((prev) => ({ ...prev, [kind]: !prev[kind] }))

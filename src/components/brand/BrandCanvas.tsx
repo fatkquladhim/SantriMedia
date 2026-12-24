@@ -14,12 +14,12 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
 
 function CloudWaveDivider() {
     return (
-        <div className="pointer-events-none absolute inset-y-0 -right-0.5 z-10 hidden w-[140px] lg:block">
+        <div className="pointer-events-none absolute inset-y-0 -right-0.5 z-10 hidden w-[132px] lg:block">
             <svg className="h-full w-full" fill="none" viewBox="0 0 140 720" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M0,0 C40,65 60,120 32,200 C5,280 48,350 30,430 C15,510 58,600 24,680 C12,705 5,715 0,720 L140,720 L140,0 Z" fill="#7dd3fc" fillOpacity="0.35" />
-                <path d="M20,0 C60,75 80,140 52,220 C25,300 68,370 50,450 C32,530 75,620 42,695 C28,712 12,718 0,720 L140,720 L140,0 Z" fill="#bae6fd" fillOpacity="0.55" />
-                <path d="M45,0 C85,85 102,155 78,240 C52,325 94,390 74,470 C56,550 96,635 65,720 L140,720 L140,0 Z" fill="#f0f9ff" fillOpacity="0.85" />
-                <path d="M70,0 C110,80 130,150 102,235 C76,320 120,395 98,480 C80,565 120,645 88,720 L140,720 L140,0 Z" fill="#ffffff" />
+                <path d="M0,0 C40,65 60,120 32,200 C5,280 48,350 30,430 C15,510 58,600 24,680 C12,705 5,715 0,720 L140,720 L140,0 Z" className="fill-sky-300/35 dark:fill-sky-400/20" />
+                <path d="M20,0 C60,75 80,140 52,220 C25,300 68,370 50,450 C32,530 75,620 42,695 C28,712 12,718 0,720 L140,720 L140,0 Z" className="fill-sky-200/55 dark:fill-slate-800/45" />
+                <path d="M45,0 C85,85 102,155 78,240 C52,325 94,390 74,470 C56,550 96,635 65,720 L140,720 L140,0 Z" className="fill-sky-50/85 dark:fill-slate-800/80" />
+                <path d="M70,0 C110,80 130,150 102,235 C76,320 120,395 98,480 C80,565 120,645 88,720 L140,720 L140,0 Z" className="fill-white dark:fill-slate-900" />
             </svg>
         </div>
     )
@@ -29,9 +29,9 @@ function WaveBottomDivider() {
     return (
         <div className="pointer-events-none absolute -bottom-px left-0 right-0 z-10 block lg:hidden">
             <svg className="h-5 w-full sm:h-12" fill="none" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M0,20 C100,40 180,0 260,25 C320,42 360,15 400,25 L400,40 L0,40 Z" fill="#bae6fd" fillOpacity="0.4" />
-                <path d="M0,25 C90,42 160,10 240,30 C310,45 370,18 400,32 L400,40 L0,40 Z" fill="#f0f9ff" fillOpacity="0.7" />
-                <path d="M0,32 C80,45 150,22 230,35 C300,46 360,26 400,35 L400,40 L0,40 Z" fill="#ffffff" />
+                <path d="M0,20 C100,40 180,0 260,25 C320,42 360,15 400,25 L400,40 L0,40 Z" className="fill-sky-200/40 dark:fill-slate-800/40" />
+                <path d="M0,25 C90,42 160,10 240,30 C310,45 370,18 400,32 L400,40 L0,40 Z" className="fill-sky-50/70 dark:fill-slate-800/75" />
+                <path d="M0,32 C80,45 150,22 230,35 C300,46 360,26 400,35 L400,40 L0,40 Z" className="fill-white dark:fill-slate-900" />
             </svg>
         </div>
     )
@@ -93,7 +93,7 @@ export function BrandShowcase({
     return (
         <div
             id={id}
-            className={`relative z-10 mx-auto my-auto flex w-full max-w-md animate-fade-in-up flex-col items-center py-1 text-center sm:py-6 ${className}`}
+            className={`relative z-10 mx-auto my-auto flex w-full max-w-md animate-fade-in-up flex-col items-center py-1 text-center sm:py-6 lg:pr-16 ${className}`}
         >
             <div className="relative mb-4">
                 <div className="absolute -inset-3 rounded-full bg-gradient-to-r from-brand-200/40 via-white/30 to-brand-400/30 opacity-70 blur-xl" />

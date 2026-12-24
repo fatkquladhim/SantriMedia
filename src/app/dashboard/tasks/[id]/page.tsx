@@ -1029,7 +1029,7 @@ export default function TaskWorkspacePage() {
                             <textarea
                                 rows={1}
                                 aria-label="Tulis pesan chat tugas"
-                                placeholder="Ketik pesan atau Ctrl+V screenshot..."
+                                placeholder="Tulis pesan atau lampirkan gambar..."
                                 value={commentBody}
                                 onChange={(e) => setCommentBody(e.target.value)}
                                 onPaste={(e) => handlePasteScreenshot(e, 'chat')}

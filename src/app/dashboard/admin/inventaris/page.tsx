@@ -274,8 +274,8 @@ export default function AdminInventarisPage() {
 
     const tabs: TabItem<AdminInventarisTab>[] = [
         { id: 'requests', label: 'Permohonan', icon: RefreshCw, badge: pendingCount },
-        { id: 'active', label: 'Sedang Dipinjam', icon: ClipboardCheck, badge: activeCount },
-        { id: 'catalog', label: 'Katalog Alat', icon: HardDrive, badge: catalogCount },
+        { id: 'active', label: 'Dipinjam', icon: ClipboardCheck, badge: activeCount },
+        { id: 'catalog', label: 'Katalog', icon: HardDrive, badge: catalogCount },
     ]
 
     return (

@@ -130,10 +130,10 @@ export default function KepegawaianPage() {
     const isLoading = isUsersLoading || isGradesLoading
 
     return (
-        <div className="space-y-6 animate-in fade-in duration-500">
+        <div className="space-y-6 animate-in fade-in duration-500 pb-24 lg:pb-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900">Kepegawaian &amp; Grading</h1>
+                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900">Kepegawaian &amp; Penilaian</h1>
                     <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Monitoring performa dan penilaian berkala anggota &amp; staf.</p>
                 </div>
                 <Button className="flex items-center gap-2 w-fit" onClick={() => openInputModal()}>

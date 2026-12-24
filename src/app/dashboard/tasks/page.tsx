@@ -342,7 +342,7 @@ function HistoriView() {
                             aria-label="Filter divisi"
                             value={filterDivisi}
                             onChange={e => { setFilterDivisi(e.target.value); setPage(1) }}
-                            className="h-11 sm:h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-[16px] sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                            className="h-11 sm:h-10 px-3 py-0 leading-normal rounded-xl border border-slate-200 bg-slate-50 text-[16px] sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                         >
                             <option value="">Semua Divisi</option>
                             {divisions.map((d) => (
@@ -1003,22 +1003,36 @@ function KanbanView() {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 pb-20">
-                {cols.map(col => (
-                    <div key={col.key} className="flex flex-col gap-4">
-                        <div className="flex items-center justify-between px-2">
-                            <div className={`flex items-center gap-2 font-extrabold text-xs uppercase tracking-widest ${col.color}`}>
-                                <span className={`w-2 h-2 rounded-full ${col.dot}`} aria-hidden="true" /> {col.label}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 pb-20">
+                {cols.map((col) => {
+                    const colTasks = filteredTasks.filter((t) => t.status === col.key)
+                    const emptyHint = col.key === 'todo'
+                        ? 'Belum ada tugas di antrean. Tugas dari Ketua Divisi atau Admin akan muncul di sini.'
+                        : col.key === 'in_progress'
+                            ? 'Belum ada tugas yang sedang kamu kerjakan.'
+                            : col.key === 'review'
+                                ? 'Belum ada karya yang menunggu ACC.'
+                                : 'Belum ada tugas yang selesai.'
+                    return (
+                        <div key={col.key} className="flex flex-col gap-3">
+                            <div className="flex items-center justify-between px-2">
+                                <div className={`flex items-center gap-2 font-extrabold text-xs uppercase tracking-widest ${col.color}`}>
+                                    <span className={`w-2 h-2 rounded-full ${col.dot}`} aria-hidden="true" /> {col.label}
+                                </div>
+                                <Badge className="rounded-full text-xs">{colTasks.length}</Badge>
                             </div>
-                            <Badge className="rounded-full text-xs">{filteredTasks.filter((t) => t.status === col.key).length}</Badge>
+                            <div className={`space-y-3 min-h-[140px] lg:min-h-[360px] p-2.5 rounded-2xl border border-dashed ${col.bg}`}>
+                                {colTasks.length === 0 ? (
+                                    <div className="h-full min-h-[116px] flex items-center justify-center text-center px-3">
+                                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{emptyHint}</p>
+                                    </div>
+                                ) : colTasks.map((task) => (
+                                    <TaskCard key={task.id} task={task} />
+                                ))}
+                            </div>
                         </div>
-                        <div className={`space-y-4 min-h-[500px] p-2 rounded-2xl border border-dashed ${col.bg}`}>
-                            {filteredTasks.filter((t) => t.status === col.key).map((task) => (
-                                <TaskCard key={task.id} task={task} />
-                            ))}
-                        </div>
-                    </div>
-                ))}
+                    )
+                })}
             </div>
 
             <Pager pagination={data?.pagination} onPage={setPage} />

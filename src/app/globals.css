@@ -271,7 +271,7 @@ html.dark {
 }
 
 /* Kontras dark mode fallback ber-spesifisitas tinggi untuk seluruh utility light tanpa mengganggu class dark:* eksplisit */
-html.dark :is(.bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/85, .bg-white\/80):not([class*="dark:bg-"]) {
+html.dark :is(.bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/85, .bg-white\/80, .bg-white\/70, .bg-white\/60, .bg-white\/50):not([class*="dark:bg-"]) {
   background-color: #0f172a;
 }
 

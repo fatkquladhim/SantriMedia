@@ -1,8 +1,10 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import Link from 'next/link'
 import { apiFetch } from '@/lib/api'
 import { useApi } from '@/hooks/useApi'
+import { useAuthStore } from '@/stores/authStore'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
@@ -51,14 +53,41 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 export default function AdminAccessPage() {
+    const { user } = useAuthStore()
     const [activeTab, setActiveTab] = useState<Tab>('rbac')
+
+    if (!user) {
+        return (
+            <div className="space-y-6" aria-busy="true">
+                <div className="h-24 rounded-2xl bg-slate-100 animate-pulse" />
+                <div className="h-72 rounded-2xl bg-slate-100 animate-pulse" />
+            </div>
+        )
+    }
+
+    if (user.baseRole !== 'admin') {
+        return (
+            <div className="flex flex-col items-center justify-center h-[70vh] text-center space-y-4">
+                <div className="w-20 h-20 bg-rose-50 text-rose-500 rounded-2xl flex items-center justify-center border border-rose-100">
+                    <ShieldAlert size={38} aria-hidden="true" />
+                </div>
+                <h2 className="text-2xl font-bold text-slate-800">Akses Ditolak</h2>
+                <p className="text-sm text-slate-500 max-w-sm">
+                    Halaman Manajemen Akses hanya dapat dibuka oleh Admin Santri Media.
+                </p>
+                <Link href="/dashboard">
+                    <Button className="rounded-xl px-8 bg-slate-900 text-white">Kembali ke Beranda</Button>
+                </Link>
+            </div>
+        )
+    }
 
     return (
         <div className="space-y-6 animate-in fade-in duration-500">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">Manajemen Akses</h1>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Kelola peran, izin, dan pengguna sistem.</p>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Kelola peran, hak akses, dan daftar anggota sistem.</p>
                 </div>
                 <div className="flex p-1.5 bg-slate-100 rounded-xl w-fit" role="tablist" aria-label="Tab manajemen akses">
                     <button
@@ -68,7 +97,7 @@ export default function AdminAccessPage() {
                         onClick={() => setActiveTab('rbac')}
                         className={`min-h-[44px] px-5 py-2 rounded-lg font-bold text-sm transition-all ${activeTab === 'rbac' ? 'bg-white text-brand-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
                     >
-                        RBAC
+                        Hak Akses
                     </button>
                     <button
                         type="button"
@@ -77,7 +106,7 @@ export default function AdminAccessPage() {
                         onClick={() => setActiveTab('users')}
                         className={`min-h-[44px] px-5 py-2 rounded-lg font-bold text-sm transition-all ${activeTab === 'users' ? 'bg-white text-brand-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
                     >
-                        Users
+                        Daftar Anggota
                     </button>
                 </div>
             </div>

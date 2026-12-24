@@ -35,6 +35,18 @@ function getMobileTitle(pathname: string): string {
     return matched?.label || 'Beranda'
 }
 
+function getUserRoleLabel(user: { baseRole: string; dynamicPermissions?: string[] } | null): string {
+    if (!user) return 'Pengguna'
+    if (user.baseRole === 'admin') return 'Admin'
+    const perms = user.dynamicPermissions || []
+    if (perms.includes('ketua_divisi')) return 'Ketua Divisi'
+    if (perms.includes('staf_sosmed')) return 'Staf Sosmed'
+    if (perms.includes('staf_kantor')) return 'Staf Kantor'
+    if (perms.includes('staf_alat')) return 'Staf Alat'
+    if (perms.includes('sdm')) return 'SDM'
+    return 'Anggota'
+}
+
 export function Header() {
     const { user, logout } = useAuthStore()
     const router = useRouter()
@@ -294,7 +306,7 @@ export function Header() {
                         </div>
                         <div className="text-left hidden md:block">
                             <p className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate max-w-[120px]">{user?.fullName || 'Pengguna'}</p>
-                            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-none mt-0.5">{user?.baseRole.replace('_', ' ')}</p>
+                            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-none mt-0.5">{getUserRoleLabel(user)}</p>
                         </div>
                         <ChevronDown size={14} aria-hidden="true" className={cn("text-slate-400 transition-transform duration-300", isProfileOpen && "rotate-180")} />
                     </button>

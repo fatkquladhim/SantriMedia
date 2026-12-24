@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Button } from '@/components/ui/Button'
-import { mapAlatFromApi, mapSewaFromApi } from '@/features/staff-alat/lib/staffAlatTypes'
+import { mapAlatFromApi, mapKondisiToLabel, mapSewaFromApi } from '@/features/staff-alat/lib/staffAlatTypes'
 import type { Alat, Sewa } from '@/features/staff-alat/lib/staffAlatTypes'
 import {
     calculateRentedCountForTool,
@@ -292,7 +292,7 @@ export default function DashboardTab({ onNavigate }: DashboardTabProps) {
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                         <span className="text-[11px] bg-white text-slate-600 px-1.5 py-0.5 rounded border border-slate-200">{a.kategori}</span>
                                         <span className={`text-[11px] px-1.5 py-0.5 rounded font-semibold border ${condStyles[a.kondisi] || 'bg-slate-100 text-slate-600'}`}>
-                                            {a.kondisi}
+                                            {mapKondisiToLabel(a.kondisi)}
                                         </span>
                                     </div>
                                     <p className="text-xs text-slate-500 truncate">{a.keterangan || 'Tanpa keterangan.'}</p>
