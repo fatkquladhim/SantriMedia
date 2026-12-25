@@ -353,7 +353,30 @@ export default function ProfilKasTab() {
                             </Button>
                         </form>
 
-                        <div className="mt-5 border border-slate-200 rounded-xl overflow-x-auto">
+                        {/* Mobile Ledger Cards */}
+                        <div className="md:hidden mt-5 space-y-2">
+                            {kasEntries.length === 0 ? (
+                                <p className="p-5 text-center text-xs text-slate-400 border border-slate-200 rounded-xl">Belum ada mutasi kas tercatat.</p>
+                            ) : (
+                                kasEntries.map((entri) => (
+                                    <div key={entri.id} className="p-3 rounded-xl border border-slate-200 bg-white space-y-1">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-xs font-mono text-slate-500">
+                                                {new Date(entri.occurredAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                            </span>
+                                            <span className={`font-mono text-sm font-bold ${entri.arah === 'masuk' ? 'text-emerald-600' : 'text-rose-500'}`}>
+                                                {entri.arah === 'masuk' ? '+' : '-'}{formatRupiah(Math.abs(entri.jumlah))}
+                                            </span>
+                                        </div>
+                                        <p className="text-xs font-semibold text-slate-800 break-words">{entri.keterangan}</p>
+                                        <p className="text-[11px] text-slate-500">{SUMBER_LABEL[entri.sumber] || entri.sumber}</p>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+
+                        {/* Desktop Ledger Table */}
+                        <div className="hidden md:block mt-5 border border-slate-200 rounded-xl overflow-x-auto">
                             <table className="w-full min-w-[520px] text-left border-collapse text-xs md:text-sm">
                                 <thead>
                                     <tr className="bg-slate-50 border-b border-slate-200 font-black uppercase tracking-wider text-slate-500">
@@ -386,8 +409,8 @@ export default function ProfilKasTab() {
                     </Card>
 
                     {/* Backup Card */}
-                    <Card className="p-6 rounded-2xl border-emerald-200">
-                        <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
+                    <Card className="p-4 sm:p-6 rounded-2xl border-emerald-200">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100 mb-4">
                             <div>
                                 <h3 className="font-black text-slate-900 text-base flex items-center gap-2 text-emerald-700">
                                     <FileOutput size={20} className="text-emerald-500" /> Format Excel Backup

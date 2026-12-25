@@ -225,7 +225,7 @@ export default function DashboardOverview() {
 
     const { data: teamData, isLoading: isTeamLoading } = useApi<ApiListResponse<TeamMember>>('/users?limit=100', { immediate: !!isKetua })
     const { data: divisiData, fetchData: fetchDivisi } = useApi<ApiListResponse<DivisionSummary>>('/divisi', { immediate: false })
-    const { data: allTasksData, isLoading: isAllTasksLoading, fetchData: refreshTasks } = useApi<ApiListResponse<DashboardTask>>('/tasks', { immediate: !!isKetua })
+    const { data: allTasksData, isLoading: isAllTasksLoading, fetchData: refreshTasks } = useApi<ApiListResponse<DashboardTask>>('/tasks?limit=100', { immediate: !!isKetua })
 
     const isLoading = isTasksLoading || isProfilesLoading || isInvLoading || isIzinLoading
     const [isModalOpen, setIsModalOpen] = useState(false)
@@ -244,7 +244,8 @@ export default function DashboardOverview() {
 
     useEffect(() => {
         if (!user) return
-        if (isAdmin || isKetua) fetchTasks()
+        // Ketua divisi sudah mengambil /tasks?limit=100; hindari panggilan ganda /tasks?limit=1.
+        if (isAdmin && !isKetua) fetchTasks()
         if (isAdmin || isStafAlat) fetchInv()
         if (isAdmin || isSDM) fetchProfiles()
         if (isStafKantor || isAdmin) fetchIzin()
@@ -324,9 +325,9 @@ export default function DashboardOverview() {
     return (
         <div className="space-y-6 sm:space-y-8 pb-8">
             {notification && (
-                <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-5 py-3 rounded-xl shadow-xl border text-sm font-bold animate-in slide-in-from-top-4 duration-150 ${notification.type === 'success' ? 'bg-brand-50 border-brand-200 text-brand-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`}>
-                    {notification.type === 'success' ? <CheckCircle2 size={18} aria-hidden="true" /> : <AlertCircle size={18} aria-hidden="true" />}
-                    {notification.message}
+                <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100vw-2rem)] sm:w-auto max-w-md flex items-center gap-3 px-4 py-3 sm:px-5 rounded-xl shadow-xl border text-sm font-bold animate-in slide-in-from-top-4 duration-150 ${notification.type === 'success' ? 'bg-brand-50 border-brand-200 text-brand-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`}>
+                    {notification.type === 'success' ? <CheckCircle2 size={18} className="shrink-0" aria-hidden="true" /> : <AlertCircle size={18} className="shrink-0" aria-hidden="true" />}
+                    <span className="break-words">{notification.message}</span>
                 </div>
             )}
 

@@ -159,12 +159,12 @@ export function DriveFilePickerModal({ isOpen, onClose, onSelect }: DriveFilePic
                 ) : (
                     <>
                         {status?.google_email && (
-                            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
-                                <span className="inline-flex items-center gap-1.5 font-semibold truncate">
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                                <span className="inline-flex items-center gap-1.5 font-semibold min-w-0 truncate">
                                     <CheckCircle2 size={14} className="text-emerald-600 shrink-0" aria-hidden="true" />
-                                    Terhubung: {status.google_email}
+                                    <span className="truncate">Terhubung: {status.google_email}</span>
                                 </span>
-                                <span className="text-[11px] text-emerald-700 shrink-0">Hanya 1 file terpilih yang dibuka link-nya</span>
+                                <span className="text-[11px] text-emerald-700 sm:shrink-0">Hanya 1 file terpilih yang dibuka link-nya</span>
                             </div>
                         )}
 
@@ -205,7 +205,7 @@ export function DriveFilePickerModal({ isOpen, onClose, onSelect }: DriveFilePic
                                         setFileType(t.id)
                                         loadFiles(query, t.id)
                                     }}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                                    className={`min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                                         fileType === t.id
                                             ? 'bg-slate-900 text-white border-slate-900'
                                             : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'

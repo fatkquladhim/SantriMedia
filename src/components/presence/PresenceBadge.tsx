@@ -1,8 +1,32 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import { formatUserPresence, usePresenceStore } from '@/stores/presenceStore'
 import { cn } from '@/lib/utils'
+
+// Satu timer global per tab browser agar 100 baris tabel tidak membuat 100 setInterval.
+let currentMinuteMs = Date.now()
+let clockTimer: number | null = null
+const listeners = new Set<() => void>()
+
+function subscribeClock(listener: () => void) {
+    listeners.add(listener)
+    if (typeof window !== 'undefined' && clockTimer === null) {
+        clockTimer = window.setInterval(() => {
+            currentMinuteMs = Date.now()
+            listeners.forEach((cb) => cb())
+        }, 60_000)
+    }
+    return () => {
+        listeners.delete(listener)
+        if (listeners.size === 0 && clockTimer !== null && typeof window !== 'undefined') {
+            window.clearInterval(clockTimer)
+            clockTimer = null
+        }
+    }
+}
+
+const getClockSnapshot = () => currentMinuteMs
 
 interface PresenceBadgeProps {
     userId?: string | null
@@ -12,15 +36,10 @@ interface PresenceBadgeProps {
 }
 
 export function PresenceBadge({ userId, lastSeenAt, className, compact = false }: PresenceBadgeProps) {
-    const onlineUserIds = usePresenceStore((s) => s.onlineUserIds)
-    const [nowMs, setNowMs] = useState(() => Date.now())
+    const isOnline = usePresenceStore((s) => Boolean(userId && s.onlineUserIds.includes(userId)))
+    const nowMs = useSyncExternalStore(subscribeClock, getClockSnapshot, getClockSnapshot)
 
-    useEffect(() => {
-        const timer = window.setInterval(() => setNowMs(Date.now()), 60_000)
-        return () => window.clearInterval(timer)
-    }, [])
-
-    const info = formatUserPresence(userId, lastSeenAt, onlineUserIds, nowMs)
+    const info = formatUserPresence(userId, lastSeenAt, isOnline && userId ? [userId] : [], nowMs)
 
     return (
         <span

@@ -314,7 +314,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                             type="button"
                             onClick={onClose}
                             aria-label="Tutup pencarian"
-                            className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                            className="min-h-[36px] sm:min-h-0 px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                         >
                             ESC
                         </button>

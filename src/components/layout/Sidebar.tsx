@@ -89,7 +89,6 @@ export function Sidebar() {
                                     <Link
                                         key={item.id}
                                         href={item.href}
-                                        prefetch={true}
                                         data-tour={item.id === 'tasks' ? 'nav-tasks' : item.id === 'kalender-agenda' ? 'nav-kalender' : undefined}
                                         aria-label={!isOpen ? item.label : undefined}
                                         aria-current={isActive ? 'page' : undefined}

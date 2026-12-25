@@ -334,10 +334,13 @@ export default function ProfilePage() {
                                         {user.fullName.charAt(0)}
                                     </div>
                                 )}
-                                <label htmlFor="hero-avatar-upload" className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center cursor-pointer transition-all duration-200">
+                                <label htmlFor="hero-avatar-upload" className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 focus-within:opacity-100 flex flex-col items-center justify-center cursor-pointer transition-all duration-200">
                                     <Camera size={28} className="text-white mb-1.5" aria-hidden="true" />
                                     <span className="text-[10px] font-bold uppercase tracking-wider">Ganti Foto</span>
                                     <input id="hero-avatar-upload" type="file" className="hidden" accept="image/*" onChange={handleFileChange} disabled={isUploading} />
+                                </label>
+                                <label htmlFor="hero-avatar-upload" className="sm:hidden absolute bottom-1.5 left-1.5 h-8 w-8 rounded-lg bg-slate-900/85 border border-white/25 text-white flex items-center justify-center cursor-pointer shadow-sm" aria-label="Ganti foto profil">
+                                    <Camera size={14} aria-hidden="true" />
                                 </label>
                             </div>
                         </div>

@@ -205,7 +205,7 @@ export default function ApprovalIzinPage() {
                                             <span className="pl-6 block line-clamp-3">{izin.alasan}</span>
                                         </div>
 
-                                        <div className="flex items-center text-xs sm:text-[11px] text-slate-600 gap-2.5 font-bold mb-4 bg-slate-50 p-2 rounded-xl border border-slate-100">
+                                        <div className="flex flex-wrap items-center text-xs sm:text-[11px] text-slate-600 gap-2.5 font-bold mb-4 bg-slate-50 p-2 rounded-xl border border-slate-100">
                                             <div className="flex items-center gap-1.5">
                                                 <Calendar size={13} className="text-brand-600" aria-hidden="true" />
                                                 <span>{format(new Date(izin.jam_keluar), 'dd MMM yyyy')}</span>

@@ -334,15 +334,15 @@ export default function AdminInventarisPage() {
                     ) : requests && requests.data.length > 0 ? (
                         <div className="grid md:grid-cols-2 gap-4">
                             {requests.data.map((r) => (
-                                <div key={r.id} className="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-xs">
-                                    <div className="flex justify-between items-start mb-4">
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
+                                <div key={r.id} className="bg-white p-4 sm:p-5 rounded-2xl border border-amber-200/80 shadow-xs">
+                                    <div className="flex justify-between items-start gap-2 mb-4">
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <div className="w-11 h-11 shrink-0 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
                                                 <Camera size={22} aria-hidden="true" />
                                             </div>
-                                            <div>
-                                                <h4 className="font-bold text-slate-800 text-sm">{r.alat?.nama}</h4>
-                                                <p className="text-xs font-semibold text-slate-500 flex items-center gap-1 mt-0.5"><User size={12} aria-hidden="true" /> {r.user?.full_name}</p>
+                                            <div className="min-w-0">
+                                                <h4 className="font-bold text-slate-800 text-sm truncate">{r.alat?.nama}</h4>
+                                                <p className="text-xs font-semibold text-slate-500 flex items-center gap-1 mt-0.5 truncate"><User size={12} className="shrink-0" aria-hidden="true" /> <span className="truncate">{r.user?.full_name}</span></p>
                                             </div>
                                         </div>
                                         <div className="text-right">

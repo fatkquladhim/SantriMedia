@@ -155,9 +155,9 @@ export default function IzinPage() {
                         />
                     </div>
 
-                    <div className="flex justify-end gap-3 pt-6 border-t border-slate-100">
-                        <Button variant="outline" className="rounded-xl px-6" onClick={() => setIsModalOpen(false)}>Batal</Button>
-                        <Button onClick={handleSubmit} isLoading={submitting} className="rounded-xl bg-brand-600 hover:bg-brand-700 px-8 text-white shadow-sm">
+                    <div className="flex flex-wrap justify-end gap-2 sm:gap-3 pt-5 border-t border-slate-100">
+                        <Button variant="outline" className="rounded-xl px-5 sm:px-6" onClick={() => setIsModalOpen(false)}>Batal</Button>
+                        <Button onClick={handleSubmit} isLoading={submitting} className="rounded-xl bg-brand-600 hover:bg-brand-700 px-6 sm:px-8 text-white shadow-sm">
                             Kirim Pengajuan
                         </Button>
                     </div>
@@ -193,8 +193,8 @@ export default function IzinPage() {
                     ) : (
                         izinList.map((izin) => (
                             <div key={izin.id} className="group p-5 rounded-2xl border border-slate-200/80 bg-white hover:border-brand-300 transition-all duration-200 flex flex-col shadow-sm">
-                                <div className="flex justify-between items-start mb-4">
-                                    <div className="flex flex-col">
+                                <div className="flex justify-between items-start gap-2 mb-4">
+                                    <div className="flex flex-col min-w-0">
                                         <div className="flex items-center gap-1.5 text-slate-500 mb-1">
                                             <Calendar size={14} aria-hidden="true" />
                                             <span className="text-xs font-bold uppercase tracking-wider">

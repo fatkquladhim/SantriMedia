@@ -103,6 +103,8 @@ export function PortfolioGrid<T extends PortfolioWorkItem>({
                                     <img
                                         src={thumbSrc}
                                         alt={item.judul}
+                                        loading="lazy"
+                                        decoding="async"
                                         onError={() => setBrokenThumbs((prev) => ({ ...prev, [item.id]: true }))}
                                         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                                     />
@@ -163,13 +165,13 @@ export function PortfolioGrid<T extends PortfolioWorkItem>({
                                 </span>
                             </span>
 
-                            <div className="flex items-center gap-1.5 shrink-0">
+                            <div className="flex items-center gap-1 shrink-0">
                                 <button
                                     type="button"
                                     onClick={() => onSelectDetail(item)}
-                                    className="inline-flex min-h-[32px] items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-brand-600 dark:hover:text-brand-400 px-1.5 rounded-lg cursor-pointer"
+                                    className="inline-flex min-h-[40px] sm:min-h-[32px] items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-brand-600 dark:hover:text-brand-400 px-2 rounded-lg cursor-pointer"
                                 >
-                                    <Eye size={12} aria-hidden="true" /> Detail
+                                    <Eye size={13} aria-hidden="true" /> Detail
                                 </button>
                                 {safeExternalUrl(item.evidence_url) && (
                                     <a
@@ -177,9 +179,9 @@ export function PortfolioGrid<T extends PortfolioWorkItem>({
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         aria-label={`Buka ${item.judul} di tab baru`}
-                                        className="inline-flex min-h-[32px] min-w-[28px] items-center justify-center text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-900/30 rounded-lg"
+                                        className="inline-flex min-h-[40px] min-w-[40px] sm:min-h-[32px] sm:min-w-[32px] items-center justify-center text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-900/30 rounded-lg"
                                     >
-                                        <ArrowUpRight size={14} aria-hidden="true" />
+                                        <ArrowUpRight size={15} aria-hidden="true" />
                                     </a>
                                 )}
                             </div>
@@ -227,7 +229,7 @@ export function PortfolioDetailModal({ item, onClose, allowDownload = false }: P
                     ) : previewDirectImg && item.evidence_url ? (
                         <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 max-h-[55vh] flex items-center justify-center">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={item.evidence_url} alt={item.judul} className="max-h-[55vh] w-auto object-contain" />
+                            <img src={item.evidence_url} alt={item.judul} loading="lazy" decoding="async" className="max-h-[55vh] w-auto object-contain" />
                         </div>
                     ) : (
                         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-6 flex items-center gap-3 text-slate-600 dark:text-slate-300">

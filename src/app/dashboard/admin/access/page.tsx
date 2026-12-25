@@ -228,17 +228,17 @@ function RBACTab() {
     return (
         <div className="relative">
             {notification && (
-                <div className={`fixed top-8 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-6 py-4 rounded-xl shadow-2xl border animate-in slide-in-from-top-full duration-300 ${notification.type === 'success' ? 'bg-brand-50 border-brand-100 text-brand-800' : 'bg-rose-50 border-rose-100 text-rose-800'}`}>
-                    {notification.type === 'success' ? <CheckCircle2 className="text-brand-500" size={24} aria-hidden="true" /> : <AlertCircle className="text-rose-500" size={24} aria-hidden="true" />}
-                    <p className="text-sm font-bold">{notification.message}</p>
+                <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100vw-2rem)] sm:w-auto max-w-md flex items-center gap-3 px-4 py-3 sm:px-6 sm:py-4 rounded-xl shadow-2xl border animate-in slide-in-from-top-full duration-300 ${notification.type === 'success' ? 'bg-brand-50 border-brand-100 text-brand-800' : 'bg-rose-50 border-rose-100 text-rose-800'}`}>
+                    {notification.type === 'success' ? <CheckCircle2 className="text-brand-500 shrink-0" size={22} aria-hidden="true" /> : <AlertCircle className="text-rose-500 shrink-0" size={22} aria-hidden="true" />}
+                    <p className="text-sm font-bold break-words">{notification.message}</p>
                 </div>
             )}
 
             <div className="grid gap-4 lg:gap-0 lg:grid-cols-12 h-auto lg:h-[calc(100vh-280px)] border border-slate-200/80 rounded-2xl lg:overflow-hidden bg-white shadow-sm">
-                <div className="min-w-0 lg:col-span-4 border-b lg:border-b-0 lg:border-r bg-slate-50/30 flex flex-col min-h-[300px] lg:h-full">
-                    <div className="p-4 border-b bg-white">
+                <div className="min-w-0 lg:col-span-4 border-b lg:border-b-0 lg:border-r bg-slate-50/30 flex flex-col max-h-[45dvh] lg:max-h-none min-h-[240px] lg:h-full">
+                    <div className="p-3.5 sm:p-4 border-b bg-white">
                         <div className="relative">
-                            <Search className="absolute left-3 top-2.5 text-slate-400" size={16} aria-hidden="true" />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} aria-hidden="true" />
                             <input
                                 aria-label="Cari pengguna di RBAC"
                                 placeholder="Cari nama atau email..."
@@ -248,7 +248,7 @@ function RBACTab() {
                             />
                         </div>
                     </div>
-                    <div className="flex-1 lg:overflow-y-auto p-2 space-y-1 custom-scrollbar">
+                    <div className="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar">
                         {isUsersLoading ? (
                             <div className="flex flex-col items-center justify-center h-48 gap-2 text-slate-500">
                                 <RefreshCw className="animate-spin" size={20} aria-hidden="true" />
@@ -333,19 +333,19 @@ function RBACTab() {
                         </div>
                     ) : (
                         <div className="flex-1 lg:overflow-y-auto p-4 lg:p-6 space-y-4 lg:space-y-6 custom-scrollbar">
-                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 rounded-2xl bg-white border border-slate-200/80 shadow-sm relative overflow-hidden">
-                                <div className="flex items-center gap-5 relative z-10">
+                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 p-4 sm:p-6 rounded-2xl bg-white border border-slate-200/80 shadow-sm relative overflow-hidden">
+                                <div className="flex items-center gap-3.5 sm:gap-5 relative z-10 min-w-0">
                                     <UserAvatar
                                         src={userDetail.avatar_url}
                                         name={userDetail.full_name || userDetail.email}
                                         size="xl"
                                         rounded="2xl"
-                                        className="bg-brand-600 text-white border-brand-500 shadow-sm"
+                                        className="bg-brand-600 text-white border-brand-500 shadow-sm shrink-0"
                                     />
-                                    <div>
-                                        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 leading-none">{userDetail.full_name}</h2>
-                                        <p className="text-slate-500 font-medium mt-1">{userDetail.email}</p>
-                                        <div className="flex items-center gap-2 mt-3">
+                                    <div className="min-w-0 flex-1">
+                                        <h2 className="text-lg sm:text-2xl font-bold text-slate-900 leading-snug truncate">{userDetail.full_name}</h2>
+                                        <p className="text-sm text-slate-500 font-medium mt-0.5 break-all sm:truncate">{userDetail.email}</p>
+                                        <div className="flex flex-wrap items-center gap-2 mt-2.5">
                                             <Badge variant={getRoleVariant(userDetail.base_role)} className="px-3 py-0.5 rounded-full font-bold tracking-tight uppercase">
                                                 {userDetail.base_role?.toUpperCase() || "-"}
                                             </Badge>
@@ -395,9 +395,9 @@ function RBACTab() {
                                             <span className="text-slate-400 text-xs">Status Akun</span>
                                             <Badge variant="success" className="bg-brand-500/20 text-brand-300 border-brand-500/30">Active</Badge>
                                         </div>
-                                        <div className="flex items-center justify-between py-2 border-b border-white/10">
-                                            <span className="text-slate-400 text-xs">User ID</span>
-                                            <span className="text-xs sm:text-[10px] font-mono">{userDetail.id}</span>
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 py-2 border-b border-white/10">
+                                            <span className="text-slate-400 text-xs shrink-0">User ID</span>
+                                            <span className="text-xs sm:text-[11px] font-mono break-all sm:text-right">{userDetail.id}</span>
                                         </div>
                                         <p className="text-xs text-slate-400 mt-2 leading-relaxed">
                                             Perubahan role utama akan memperbarui sesi pengguna secara otomatis.
@@ -722,17 +722,16 @@ function UsersTab() {
                         </div>
                     ) : userList.length > 0 ? (
                         userList.map((u) => (
-                            <div key={u.id} className="rounded-2xl bg-white border border-slate-200/90 p-3.5 shadow-xs space-y-2.5">
-                                <div className="flex items-start justify-between gap-2.5">
-                                    <div className="flex items-center gap-2.5 min-w-0">
-                                        <UserAvatar src={u.avatar_url} name={u.full_name || u.email} size="md" rounded="xl" />
-                                        <div className="min-w-0">
-                                            <p className="font-bold text-slate-900 text-sm truncate leading-tight">{u.full_name || '(Tanpa nama)'}</p>
-                                            <p className="text-xs text-slate-500 truncate">{u.email}</p>
-                                            <PresenceBadge userId={u.id} lastSeenAt={u.last_seen_at} compact className="mt-0.5" />
-                                        </div>
+                            <div key={u.id} className="rounded-2xl bg-white border border-slate-200/90 p-3.5 shadow-xs space-y-3">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <UserAvatar src={u.avatar_url} name={u.full_name || u.email} size="md" rounded="xl" className="shrink-0" />
+                                    <div className="min-w-0 flex-1">
+                                        <p className="font-bold text-slate-900 text-sm truncate leading-tight">{u.full_name || '(Tanpa nama)'}</p>
+                                        <p className="text-xs text-slate-500 truncate">{u.email}</p>
+                                        <PresenceBadge userId={u.id} lastSeenAt={u.last_seen_at} compact className="mt-0.5" />
                                     </div>
-                                    <div className="flex items-center gap-1 shrink-0">
+                                </div>
+                                <div className="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
                                         {u.status === 'active' ? (
                                             <>
                                                 <button
@@ -784,7 +783,6 @@ function UsersTab() {
                                         >
                                             <Trash2 size={15} aria-hidden="true" />
                                         </button>
-                                    </div>
                                 </div>
                                 {u.status_reason && u.status !== 'active' && (
                                     <p className="text-xs text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">

@@ -223,7 +223,7 @@ export default function PublikasiSosmedPage() {
             </div>
 
             {/* KPI Strip */}
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2.5 sm:gap-4">
                 {[
                     { id: 'belum_tayang' as const, label: 'Belum Tayang', val: countBelum?.pagination?.total ?? 0, tone: 'text-amber-700 bg-amber-50 border-amber-200/80' },
                     { id: 'terjadwal' as const, label: 'Terjadwal', val: countTerjadwal?.pagination?.total ?? 0, tone: 'text-indigo-700 bg-indigo-50 border-indigo-200/80' },

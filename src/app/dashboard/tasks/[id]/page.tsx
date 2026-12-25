@@ -439,15 +439,15 @@ export default function TaskWorkspacePage() {
     }
 
     return (
-        <div className={`flex flex-col gap-3 ${mobilePane === 'chat' ? 'h-[calc(100dvh-5.75rem)]' : ''} lg:h-[calc(100dvh-7.5rem)]`}>
+        <div className={`flex flex-col gap-3 ${mobilePane === 'chat' ? 'h-[calc(100dvh-7.5rem)] min-h-[420px]' : ''} lg:h-[calc(100dvh-7.5rem)]`}>
             {notice && (
-                <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border text-xs sm:text-sm font-bold ${
+                <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100vw-2rem)] sm:w-auto max-w-md flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border text-xs sm:text-sm font-bold ${
                     notice.type === 'success'
                         ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                         : 'bg-rose-50 border-rose-200 text-rose-700'
                 }`}>
-                    {notice.type === 'success' ? <CheckCircle2 size={16} aria-hidden="true" /> : <AlertCircle size={16} aria-hidden="true" />}
-                    <span>{notice.message}</span>
+                    {notice.type === 'success' ? <CheckCircle2 size={16} className="shrink-0" aria-hidden="true" /> : <AlertCircle size={16} className="shrink-0" aria-hidden="true" />}
+                    <span className="break-words">{notice.message}</span>
                 </div>
             )}
 
@@ -829,9 +829,9 @@ export default function TaskWorkspacePage() {
                             type="button"
                             aria-label="Muat ulang chat"
                             onClick={() => { fetchComments(); fetchTask() }}
-                            className="h-9 w-9 rounded-xl border border-slate-200 text-slate-500 hover:text-brand-600 hover:bg-slate-50 inline-flex items-center justify-center shrink-0"
+                            className="h-10 w-10 rounded-xl border border-slate-200 text-slate-500 hover:text-brand-600 hover:bg-slate-50 inline-flex items-center justify-center shrink-0 cursor-pointer"
                         >
-                            <RefreshCw size={15} aria-hidden="true" />
+                            <RefreshCw size={16} aria-hidden="true" />
                         </button>
                     </div>
 
@@ -879,10 +879,10 @@ export default function TaskWorkspacePage() {
                                                     type="button"
                                                     aria-label="Balas pesan ini"
                                                     onClick={() => setReplyTarget(c)}
-                                                    className="opacity-0 group-hover:opacity-100 focus:opacity-100 h-7 w-7 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-brand-600 inline-flex items-center justify-center transition-opacity shrink-0"
+                                                    className="opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 h-9 w-9 sm:h-7 sm:w-7 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-brand-600 inline-flex items-center justify-center transition-opacity shrink-0 cursor-pointer"
                                                     title="Balas pesan"
                                                 >
-                                                    <Reply size={13} aria-hidden="true" />
+                                                    <Reply size={14} aria-hidden="true" />
                                                 </button>
                                             )}
 
@@ -942,6 +942,8 @@ export default function TaskWorkspacePage() {
                                                             <img
                                                                 src={c.attachment_url}
                                                                 alt={c.attachment_name || 'Screenshot revisi'}
+                                                                loading="lazy"
+                                                                decoding="async"
                                                                 className="max-h-52 w-full object-contain"
                                                             />
                                                         </button>
@@ -969,10 +971,10 @@ export default function TaskWorkspacePage() {
                                                     type="button"
                                                     aria-label="Balas pesan ini"
                                                     onClick={() => setReplyTarget(c)}
-                                                    className="opacity-0 group-hover:opacity-100 focus:opacity-100 h-7 w-7 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-brand-600 inline-flex items-center justify-center transition-opacity shrink-0"
+                                                    className="opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 h-9 w-9 sm:h-7 sm:w-7 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-brand-600 inline-flex items-center justify-center transition-opacity shrink-0 cursor-pointer"
                                                     title="Balas pesan"
                                                 >
-                                                    <Reply size={13} aria-hidden="true" />
+                                                    <Reply size={14} aria-hidden="true" />
                                                 </button>
                                             )}
                                         </div>

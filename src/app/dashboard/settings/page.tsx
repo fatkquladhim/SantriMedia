@@ -235,6 +235,9 @@ export default function SettingsPage() {
                                             <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                                                 <Camera size={22} className="text-white" aria-hidden="true" />
                                             </div>
+                                            <span className="sm:hidden absolute bottom-1 right-1 h-7 w-7 rounded-lg bg-slate-900/80 text-white flex items-center justify-center shadow-xs" aria-hidden="true">
+                                                <Camera size={13} />
+                                            </span>
                                         </label>
                                     </div>
                                     <div className="text-center sm:text-left space-y-1.5">

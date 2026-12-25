@@ -15,12 +15,24 @@ const VALID_OTP_TYPES: readonly EmailOtpType[] = [
 ]
 
 function buildRedirectUrl(request: Request, origin: string, next: string) {
-    const forwardedHost = request.headers.get('x-forwarded-host')
-    const isLocalEnv = process.env.NODE_ENV === 'development'
+    if (process.env.NODE_ENV === 'development') return `${origin}${next}`
 
-    if (isLocalEnv) return `${origin}${next}`
-    if (forwardedHost) return `https://${forwardedHost}${next}`
-    return `${origin}${next}`
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '')
+    const allowedHosts = new Set<string>()
+    try {
+        allowedHosts.add(new URL(origin).host.toLowerCase())
+    } catch { /* ignore */ }
+    if (siteUrl) {
+        try {
+            allowedHosts.add(new URL(siteUrl).host.toLowerCase())
+        } catch { /* ignore */ }
+    }
+
+    const rawForwarded = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim().toLowerCase()
+    if (rawForwarded && allowedHosts.has(rawForwarded)) {
+        return `https://${rawForwarded}${next}`
+    }
+    return `${siteUrl || origin}${next}`
 }
 
 export async function GET(request: Request) {

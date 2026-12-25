@@ -347,7 +347,44 @@ export default function TarifTab() {
                     </div>
                 </div>
 
-                <div className="border border-slate-200 rounded-xl overflow-x-auto">
+                {/* Mobile Tariff Cards */}
+                <div className="md:hidden space-y-2.5">
+                    {isLoadingHarga && hargaSewaList.length === 0 ? (
+                        <p className="p-6 text-center text-sm text-slate-400">Memuat data...</p>
+                    ) : hargaError ? (
+                        <p className="p-6 text-center text-sm text-rose-600 font-medium">Gagal memuat tarif: {hargaError}</p>
+                    ) : filteredList.length === 0 ? (
+                        <p className="p-6 text-center text-sm text-slate-400">Tidak ada tarif harga sewa yang cocok dengan pencarian.</p>
+                    ) : (
+                        filteredList.map((item) => (
+                            <div key={item.id} className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <p className="font-bold text-sm text-slate-900 break-words">{item.namaAlat}</p>
+                                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                            <Badge className={item.kategori === 'Paket Santri' ? 'bg-purple-100 text-purple-700 border-purple-200' : 'bg-brand-100 text-brand-700 border-brand-200'}>
+                                                {item.kategori}
+                                            </Badge>
+                                            <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-xs font-bold">{item.jumlah || 1} unit</span>
+                                        </div>
+                                    </div>
+                                    <span className="font-mono text-sm font-black text-emerald-600 shrink-0">{formatRupiah(item.harga)}</span>
+                                </div>
+                                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                                    <Button variant="outline" size="sm" className="min-h-[40px] rounded-xl gap-1.5 text-brand-700 border-brand-200" onClick={() => openEditForm(item)}>
+                                        <Edit2 size={14} aria-hidden="true" /> Edit
+                                    </Button>
+                                    <Button variant="outline" size="sm" className="min-h-[40px] rounded-xl gap-1.5 text-rose-600 border-rose-200" onClick={() => setDeleteTarget(item)}>
+                                        <Trash2 size={14} aria-hidden="true" /> Hapus
+                                    </Button>
+                                </div>
+                            </div>
+                        ))
+                    )}
+                </div>
+
+                {/* Desktop Tariff Table */}
+                <div className="hidden md:block border border-slate-200 rounded-xl overflow-x-auto">
                     <table className="w-full min-w-[560px] text-left border-collapse text-xs md:text-sm">
                         <thead>
                             <tr className="bg-slate-50 border-b border-slate-200 font-black uppercase tracking-wider text-slate-500">
@@ -431,7 +468,7 @@ export default function TarifTab() {
                             { value: 'Paket Santri', label: 'Paket Santri' },
                         ]}
                     />
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <Input label="Jumlah Barang (Unit)" type="number" min={1} required value={form.jumlah} onChange={(e) => setForm({ ...form, jumlah: Math.max(1, parseInt(e.target.value) || 1) })} />
                         <Input label="Harga Sewa (Rp)" type="number" min={0} required placeholder="Contoh: 100000" value={form.harga} onChange={(e) => setForm({ ...form, harga: Math.max(0, parseInt(e.target.value) || 0) })} />
                     </div>

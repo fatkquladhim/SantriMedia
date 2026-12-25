@@ -563,8 +563,85 @@ export default function DataAlatTab() {
                 </Card>
             )}
 
-            {/* Table */}
-            <Card className="overflow-hidden rounded-2xl">
+            {/* Mobile Card View */}
+            <div className="md:hidden space-y-2.5">
+                {isLoading && alat.length === 0 ? (
+                    <Card className="p-8 text-center text-sm text-slate-400 rounded-2xl">Memuat data...</Card>
+                ) : filteredAlat.length === 0 ? (
+                    <Card className="p-8 text-center text-sm text-slate-400 font-medium rounded-2xl">Tidak ada data alat ditemukan dengan filter saat ini.</Card>
+                ) : (
+                    filteredAlat.map((item) => {
+                        const rentedCount = calculateRentedCountForTool(item, sewa)
+                        const status = getToolStatus(item, rentedCount, sewa)
+                        return (
+                            <Card key={item.id} className="p-3.5 rounded-2xl space-y-2.5">
+                                <div className="flex items-start gap-3">
+                                    {item.gambar ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => setViewImage({ src: item.gambar as string, name: item.nama })}
+                                            className="w-12 h-12 rounded-xl overflow-hidden border border-slate-200 shrink-0 cursor-pointer"
+                                            aria-label={`Lihat foto ${item.nama}`}
+                                        >
+                                            <Image src={item.gambar} alt={item.nama} width={48} height={48} className="w-full h-full object-cover" referrerPolicy="no-referrer" unoptimized />
+                                        </button>
+                                    ) : (
+                                        <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
+                                            <Package size={18} className="text-slate-400" aria-hidden="true" />
+                                        </div>
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                        <p className="font-bold text-sm text-slate-900 leading-snug break-words">{item.nama}</p>
+                                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                            <span className="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-medium">{item.kategori}</span>
+                                            <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold border ${kondisiStyles[item.kondisi] || 'bg-slate-100 text-slate-600'}`}>
+                                                {KONDISI_LABEL[item.kondisi] || item.kondisi}
+                                            </span>
+                                            <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold border ${statusStyles[status] || 'bg-slate-100 text-slate-600'}`}>
+                                                {status}
+                                            </span>
+                                            {!item.is_enabled && (
+                                                <span className="text-[11px] font-black uppercase text-rose-600">Nonaktif</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                                    <div>
+                                        <span className="text-slate-400 block text-[11px]">Stok Siap/Total</span>
+                                        <span className={`font-mono font-bold ${item.jumlah_tersedia > 0 ? 'text-slate-800' : 'text-rose-600'}`}>
+                                            {item.jumlah_tersedia}/{item.jumlah || 1} unit
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-400 block text-[11px]">Ditahan Sewa</span>
+                                        <span className="font-mono font-bold text-brand-700">{rentedCount} unit</span>
+                                    </div>
+                                    {item.lokasi_penyimpanan && (
+                                        <div className="col-span-2 flex items-center gap-1 text-slate-600 pt-1 border-t border-slate-200/60">
+                                            <MapPin size={12} className="text-brand-600 shrink-0" aria-hidden="true" />
+                                            <span className="truncate">{item.lokasi_penyimpanan}</span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="flex items-center justify-end gap-2 pt-1">
+                                    <Button variant="outline" size="sm" className="min-h-[40px] rounded-xl gap-1.5 text-brand-700 border-brand-200" onClick={() => openEditForm(item)}>
+                                        <Edit2 size={14} aria-hidden="true" /> Edit
+                                    </Button>
+                                    <Button variant="outline" size="sm" className="min-h-[40px] rounded-xl gap-1.5 text-rose-600 border-rose-200" onClick={() => setDeleteTarget(item)}>
+                                        <Trash2 size={14} aria-hidden="true" /> Hapus
+                                    </Button>
+                                </div>
+                            </Card>
+                        )
+                    })
+                )}
+            </div>
+
+            {/* Desktop Table */}
+            <Card className="hidden md:block overflow-hidden rounded-2xl">
                 <div className="overflow-x-auto w-full">
                     <table className="w-full text-left border-collapse min-w-[900px]">
                         <thead>
@@ -962,9 +1039,9 @@ export default function DataAlatTab() {
                     <datalist id="kategori-import-list">
                         {categories.map((c) => <option key={c} value={c} />)}
                     </datalist>
-                    <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
                         <span className="text-xs text-slate-500">Tips: kategori harus ada di kamus, selain itu baris akan gagal.</span>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap justify-end gap-2">
                             <Button variant="outline" onClick={() => setIsImportOpen(false)}>Batal</Button>
                             <Button onClick={handleConfirmImport} isLoading={submitting} className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">
                                 Konfirmasi Impor ({parsedImportItems.length} Alat)

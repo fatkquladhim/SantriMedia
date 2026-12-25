@@ -65,30 +65,30 @@ export function Modal({
                 aria-modal="true"
                 aria-labelledby={titleId}
                 className={`
-                relative w-full ${sizes[size]} bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 
+                relative w-full ${sizes[size]} max-h-[90dvh] bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 
                 flex flex-col animate-in zoom-in-95 duration-150 overflow-hidden
             `}>
-                <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between sm:p-6">
-                    <div className="space-y-1">
-                        <h3 id={titleId} className="text-xl font-bold text-slate-900 dark:text-slate-100">{title}</h3>
+                <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-2 shrink-0 sm:p-6">
+                    <div className="space-y-1 min-w-0">
+                        <h3 id={titleId} className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-snug">{title}</h3>
                         {description && <p className="text-sm text-slate-500 dark:text-slate-400">{description}</p>}
                     </div>
                     <button
                         type="button"
                         onClick={onClose}
                         aria-label="Tutup dialog"
-                        className="flex min-h-[44px] min-w-[44px] items-center justify-center p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors -mr-2"
+                        className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors -mr-2 cursor-pointer"
                     >
                         <X size={20} aria-hidden="true" />
                     </button>
                 </div>
 
-                <div className="overflow-y-auto p-4 max-h-[78dvh] sm:p-6 custom-scrollbar">
+                <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 custom-scrollbar">
                     {children}
                 </div>
 
                 {footer && (
-                    <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-end gap-3 sm:p-6">
+                    <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex flex-wrap items-center justify-end gap-2 sm:gap-3 shrink-0 sm:p-6">
                         {footer}
                     </div>
                 )}

@@ -416,9 +416,9 @@ export function MascotTour() {
                                     type="button"
                                     onClick={closeTour}
                                     aria-label="Lewati tur panduan"
-                                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer -mr-1.5 -mt-1"
+                                    className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer -mr-2 -mt-1.5"
                                 >
-                                    <X size={16} aria-hidden="true" />
+                                    <X size={18} aria-hidden="true" />
                                 </button>
                             </div>
                             <h3
@@ -434,7 +434,7 @@ export function MascotTour() {
                         {bodyText}
                     </p>
 
-                    <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                    <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
                         <div className="flex items-center gap-1.5" aria-label={`Langkah ${stepIndex + 1} dari ${steps.length}`}>
                             {steps.map((s, idx) => (
                                 <span

@@ -426,8 +426,105 @@ export default function SewaTab() {
                 </div>
             </Card>
 
-            {/* Table */}
-            <Card className="overflow-hidden rounded-2xl">
+            {/* Mobile Card View */}
+            <div className="md:hidden space-y-2.5">
+                {isLoading && sewa.length === 0 ? (
+                    <Card className="p-8 text-center text-sm text-slate-400 rounded-2xl">Memuat data...</Card>
+                ) : filteredSewa.length === 0 ? (
+                    <Card className="p-8 text-center text-sm text-slate-400 font-medium rounded-2xl">Tidak ada transaksi sewa ditemukan.</Card>
+                ) : (
+                    filteredSewa.map((item) => {
+                        const daysLeft = daysBetween(todayStr, item.tanggalPengembalian)
+                        const isOverdue = daysLeft < 0 && item.statusPengembalian === 'Belum Mengembalikan'
+                        return (
+                            <Card key={item.id} className="p-3.5 rounded-2xl space-y-3">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <p className="font-bold text-sm text-slate-900 break-words">{item.namaPenyewa}</p>
+                                        {item.catatan && (
+                                            <p className="text-xs text-slate-500 mt-0.5 break-words">{item.catatan}</p>
+                                        )}
+                                    </div>
+                                    {item.jenis === 'Peminjaman' ? (
+                                        <Badge className="bg-amber-100 text-amber-700 border-amber-200 font-black uppercase shrink-0">Peminjaman</Badge>
+                                    ) : (
+                                        <Badge className={`font-black uppercase shrink-0 ${item.kategori === 'Paket Santri' ? 'bg-purple-100 text-purple-700 border-purple-200' : 'bg-brand-100 text-brand-700 border-brand-200'}`}>
+                                            {item.kategori}
+                                        </Badge>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-wrap gap-1.5">
+                                    {(item.items || []).map((i, tIdx) => (
+                                        <span key={`${i.id}-${tIdx}`} className="inline-flex items-center gap-1 text-xs bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md text-slate-700">
+                                            <span className="truncate max-w-[160px]">{i.namaAlat || '(alat terhapus)'}</span>
+                                            <span className="px-1 bg-indigo-100 text-indigo-600 font-bold rounded text-[10px]">x{i.jumlah}</span>
+                                        </span>
+                                    ))}
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                                    <div>
+                                        <span className="text-slate-400 block text-[11px]">Jadwal</span>
+                                        <span className={`font-mono font-semibold ${isOverdue ? 'text-rose-600' : 'text-slate-700'}`}>
+                                            {item.tanggalPenyewaan} &rarr; {item.tanggalPengembalian}
+                                        </span>
+                                    </div>
+                                    <div className="text-right">
+                                        <span className="text-slate-400 block text-[11px]">Biaya</span>
+                                        <span className="font-mono font-bold text-slate-900">
+                                            {item.jenis === 'Peminjaman' ? <span className="text-emerald-600">Gratis</span> : formatRupiah(item.hargaSewa)}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2">
+                                    <select
+                                        aria-label={`Status pembayaran ${item.namaPenyewa}`}
+                                        value={item.status}
+                                        onChange={(e) => handleStatusChange(item.id, e.target.value as StatusSewa)}
+                                        className={`min-h-[40px] w-full text-xs font-bold px-2.5 py-2 rounded-xl cursor-pointer border focus-visible:outline-none ${keteranganStyles[item.status] || 'bg-slate-100 text-slate-600'}`}
+                                    >
+                                        <option value="Belum Lunas">Belum Lunas</option>
+                                        <option value="Lunas">Lunas</option>
+                                        <option value="Terlambat">Terlambat</option>
+                                    </select>
+                                    <select
+                                        aria-label={`Status pengembalian ${item.namaPenyewa}`}
+                                        value={item.statusPengembalian}
+                                        onChange={(e) => handleReturnChange(item.id, e.target.value as ReturnStatus)}
+                                        className={`min-h-[40px] w-full text-xs font-bold px-2.5 py-2 rounded-xl cursor-pointer border focus-visible:outline-none ${
+                                            item.statusPengembalian === 'Sudah Mengembalikan'
+                                                ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                                                : 'bg-amber-100 text-amber-700 border-amber-200'
+                                        }`}
+                                    >
+                                        <option value="Belum Mengembalikan">Belum Kembali</option>
+                                        <option value="Sudah Mengembalikan">Sudah Kembali</option>
+                                    </select>
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-100">
+                                    {item.jenis === 'Penyewaan' && item.status !== 'Lunas' && (
+                                        <Button variant="outline" size="sm" className="min-h-[40px] rounded-xl gap-1.5 text-emerald-700 border-emerald-200" onClick={() => openPayment(item)}>
+                                            <Banknote size={14} aria-hidden="true" /> Bayar
+                                        </Button>
+                                    )}
+                                    <Button variant="outline" size="sm" className="min-h-[40px] rounded-xl gap-1.5 text-brand-700 border-brand-200" onClick={() => openEditForm(item)}>
+                                        <Edit2 size={14} aria-hidden="true" /> Edit
+                                    </Button>
+                                    <Button variant="outline" size="sm" className="min-h-[40px] rounded-xl gap-1.5 text-rose-600 border-rose-200" onClick={() => setDeleteTarget(item)}>
+                                        <Trash2 size={14} aria-hidden="true" /> Hapus
+                                    </Button>
+                                </div>
+                            </Card>
+                        )
+                    })
+                )}
+            </div>
+
+            {/* Desktop Table */}
+            <Card className="hidden md:block overflow-hidden rounded-2xl">
                 <div className="overflow-x-auto w-full">
                     <table className="w-full text-left border-collapse min-w-[1000px]">
                         <thead>
@@ -635,7 +732,7 @@ export default function SewaTab() {
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <Input label="Mulai" type="date" required value={form.tanggalPenyewaan} onChange={(e) => setForm({ ...form, tanggalPenyewaan: e.target.value })} />
                             <Input label="Kembali" type="date" required value={form.tanggalPengembalian} onChange={(e) => setForm({ ...form, tanggalPengembalian: e.target.value })} />
                         </div>
@@ -692,7 +789,7 @@ export default function SewaTab() {
                                 placeholder="Cari alat multimedia..."
                                 value={formSearch}
                                 onChange={(e) => setFormSearch(e.target.value)}
-                                className="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus-visible:outline-none focus-visible:border-brand-500"
+                                className="w-full min-h-[44px] pl-8 pr-3 py-2 text-[16px] sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus-visible:outline-none focus-visible:border-brand-500"
                             />
                         </div>
                         <div className="border border-slate-200 rounded-xl p-3 bg-slate-50/50 max-h-[200px] overflow-y-auto space-y-2">
@@ -709,7 +806,7 @@ export default function SewaTab() {
                                         <div
                                             key={a.id}
                                             onClick={() => toggleAlat(a.id)}
-                                            className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all border ${
+                                            className={`flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg cursor-pointer transition-all border ${
                                                 isChecked ? 'bg-brand-50 border-brand-300' : 'bg-white border-transparent hover:border-slate-200'
                                             }`}
                                         >
@@ -869,18 +966,18 @@ export default function SewaTab() {
                     {isLoadingLedger ? (
                         <p className="py-6 text-center text-sm text-slate-400">Memuat riwayat pembayaran...</p>
                     ) : ledgerInfo && (
-                        <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-center">
-                            <div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:text-center">
+                            <div className="flex sm:block items-center justify-between">
                                 <p className="text-xs sm:text-[10px] font-black uppercase tracking-wider text-slate-400">Tagihan</p>
-                                <p className="font-mono text-sm font-black text-slate-800 break-all">{formatRupiah(ledgerInfo.harga_sewa)}</p>
+                                <p className="font-mono text-sm font-black text-slate-800">{formatRupiah(ledgerInfo.harga_sewa)}</p>
                             </div>
-                            <div>
+                            <div className="flex sm:block items-center justify-between">
                                 <p className="text-xs sm:text-[10px] font-black uppercase tracking-wider text-slate-400">Dibayar</p>
-                                <p className="font-mono text-sm font-black text-emerald-600 break-all">{formatRupiah(ledgerInfo.dibayar)}</p>
+                                <p className="font-mono text-sm font-black text-emerald-600">{formatRupiah(ledgerInfo.dibayar)}</p>
                             </div>
-                            <div>
+                            <div className="flex sm:block items-center justify-between">
                                 <p className="text-xs sm:text-[10px] font-black uppercase tracking-wider text-slate-400">Sisa</p>
-                                <p className="font-mono text-sm font-black text-rose-500 break-all">{formatRupiah(ledgerInfo.sisa)}</p>
+                                <p className="font-mono text-sm font-black text-rose-500">{formatRupiah(ledgerInfo.sisa)}</p>
                             </div>
                         </div>
                     )}

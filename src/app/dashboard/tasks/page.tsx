@@ -297,9 +297,9 @@ function HistoriView() {
     return (
         <div className="space-y-6">
             {notification && (
-                <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-5 py-3 rounded-xl shadow-xl border text-sm font-bold animate-in slide-in-from-top-4 duration-300 ${notification.type === 'success' ? 'bg-brand-50 border-brand-200 text-brand-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`}>
-                    {notification.type === 'success' ? <CheckCircle2 size={18} aria-hidden="true" /> : <AlertCircle size={18} aria-hidden="true" />}
-                    {notification.message}
+                <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100vw-2rem)] sm:w-auto max-w-md flex items-center gap-3 px-4 py-3 sm:px-5 rounded-xl shadow-xl border text-sm font-bold animate-in slide-in-from-top-4 duration-300 ${notification.type === 'success' ? 'bg-brand-50 border-brand-200 text-brand-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`}>
+                    {notification.type === 'success' ? <CheckCircle2 size={18} className="shrink-0" aria-hidden="true" /> : <AlertCircle size={18} className="shrink-0" aria-hidden="true" />}
+                    <span className="break-words">{notification.message}</span>
                 </div>
             )}
 
@@ -966,11 +966,11 @@ function KanbanView() {
     ]
 
     return (
-        <div className="space-y-6 min-h-screen">
+        <div className="space-y-6">
             {notification && (
-                <div className={`fixed top-8 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-3 px-5 py-3.5 rounded-xl shadow-2xl border animate-in slide-in-from-top-4 duration-300 ${notification.type === 'success' ? 'bg-brand-50/95 border-brand-200 text-brand-800' : 'bg-rose-50/95 border-rose-200 text-rose-800'}`}>
-                    {notification.type === 'success' ? <CheckCircle2 size={20} className="text-brand-500" aria-hidden="true" /> : <AlertCircle size={20} className="text-rose-500" aria-hidden="true" />}
-                    <p className="text-sm font-bold">{notification.message}</p>
+                <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-[100] w-[calc(100vw-2rem)] sm:w-auto max-w-md flex items-center gap-3 px-4 py-3 sm:px-5 sm:py-3.5 rounded-xl shadow-2xl border animate-in slide-in-from-top-4 duration-300 ${notification.type === 'success' ? 'bg-brand-50/95 border-brand-200 text-brand-800' : 'bg-rose-50/95 border-rose-200 text-rose-800'}`}>
+                    {notification.type === 'success' ? <CheckCircle2 size={20} className="text-brand-500 shrink-0" aria-hidden="true" /> : <AlertCircle size={20} className="text-rose-500 shrink-0" aria-hidden="true" />}
+                    <p className="text-sm font-bold break-words">{notification.message}</p>
                 </div>
             )}
 
