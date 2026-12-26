@@ -330,20 +330,22 @@ export default function TarifTab() {
                             className="w-full pl-10 pr-4 h-11 sm:h-10 bg-slate-50 border border-slate-200 rounded-xl text-[16px] sm:text-sm focus-visible:outline-none focus-visible:border-amber-500"
                         />
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-bold text-slate-500 flex items-center gap-1 mr-1"><Filter size={14} /> Kategori:</span>
-                        {(['Semua', 'Umum', 'Paket Santri'] as const).map((cat) => (
-                            <button
-                                key={cat}
-                                type="button"
-                                onClick={() => setSelectedCategory(cat)}
-                                className={`min-h-[44px] px-4 py-2.5 sm:min-h-0 sm:px-3 sm:py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                                    selectedCategory === cat ? 'bg-amber-500 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
-                                }`}
-                            >
-                                {cat}
-                            </button>
-                        ))}
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                        <span className="text-xs font-bold text-slate-500 flex items-center gap-1 shrink-0"><Filter size={14} /> Kategori:</span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {(['Semua', 'Umum', 'Paket Santri'] as const).map((cat) => (
+                                <button
+                                    key={cat}
+                                    type="button"
+                                    onClick={() => setSelectedCategory(cat)}
+                                    className={`min-h-[40px] px-3.5 py-2 sm:min-h-0 sm:px-3 sm:py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                                        selectedCategory === cat ? 'bg-amber-500 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                                    }`}
+                                >
+                                    {cat}
+                                </button>
+                            ))}
+                        </div>
                     </div>
                 </div>
 
@@ -469,8 +471,29 @@ export default function TarifTab() {
                         ]}
                     />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <Input label="Jumlah Barang (Unit)" type="number" min={1} required value={form.jumlah} onChange={(e) => setForm({ ...form, jumlah: Math.max(1, parseInt(e.target.value) || 1) })} />
-                        <Input label="Harga Sewa (Rp)" type="number" min={0} required placeholder="Contoh: 100000" value={form.harga} onChange={(e) => setForm({ ...form, harga: Math.max(0, parseInt(e.target.value) || 0) })} />
+                        <Input
+                            label="Jumlah Barang (Unit)"
+                            type="number"
+                            min={1}
+                            required
+                            value={form.jumlah === 0 ? '' : String(form.jumlah)}
+                            onChange={(e) => {
+                                const cleaned = e.target.value.replace(/\D/g, '')
+                                setForm({ ...form, jumlah: cleaned ? Math.max(1, parseInt(cleaned, 10)) : 0 })
+                            }}
+                        />
+                        <Input
+                            label="Harga Sewa (Rp)"
+                            type="text"
+                            inputMode="numeric"
+                            required
+                            placeholder="Contoh: 100000"
+                            value={form.harga === 0 ? '' : String(form.harga)}
+                            onChange={(e) => {
+                                const cleaned = e.target.value.replace(/\D/g, '')
+                                setForm({ ...form, harga: cleaned ? parseInt(cleaned, 10) : 0 })
+                            }}
+                        />
                     </div>
                     <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
                         <Button type="button" variant="outline" onClick={() => setIsFormOpen(false)}>Batal</Button>

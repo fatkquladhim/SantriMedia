@@ -57,8 +57,10 @@ export function BottomNav() {
 
     const closeMenu = () => setOpenedPath(null)
 
-    const isActive = (href: string, exact = false) =>
-        exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
+    const isActive = (href: string, exact = false) => {
+        const base = href.split('?')[0]
+        return exact ? pathname === base : pathname === base || pathname.startsWith(`${base}/`)
+    }
 
     const coreItems = CORE_ITEMS.map((item) =>
         item.id === 'izin' && user.baseRole === 'admin'
@@ -114,11 +116,11 @@ export function BottomNav() {
             {isMenuOpen && (
                 <>
                     <div
-                        className="fixed inset-0 z-40 bg-slate-900/35 dark:bg-slate-950/60 lg:hidden"
+                        className="fixed inset-0 z-30 bg-slate-900/35 dark:bg-slate-950/60 lg:hidden"
                         onClick={closeMenu}
                         aria-hidden="true"
                     />
-                    <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-50 px-4 lg:hidden pointer-events-none">
+                    <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-40 px-4 lg:hidden pointer-events-none">
                         <div
                             role="dialog"
                             aria-modal="true"
@@ -151,7 +153,7 @@ export function BottomNav() {
 
             <nav
                 aria-label="Navigasi bawah"
-                className="fixed inset-x-0 bottom-0 z-50 lg:hidden pointer-events-none px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]"
+                className="fixed inset-x-0 bottom-0 z-30 lg:hidden pointer-events-none px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]"
             >
                 <div className="mx-auto flex w-full max-w-[340px] items-center justify-center gap-2.5 pointer-events-auto">
                     <div className="flex-1 h-14 px-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-[0_8px_30px_rgba(12,74,110,0.12)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.45)] flex items-center gap-1">

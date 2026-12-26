@@ -14,6 +14,8 @@ import {
     Images,
     Share2,
     CalendarDays,
+    Boxes,
+    ReceiptText,
     type LucideIcon,
 } from 'lucide-react'
 import type { BaseRole, DynamicPermission } from '@/stores/authStore'
@@ -81,6 +83,12 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
                 icon: CalendarDays,
                 href: '/dashboard/kalender',
             },
+            {
+                id: 'asisten-ai',
+                label: 'Asisten AI',
+                icon: Bot,
+                href: '/dashboard/ai',
+            },
         ],
     },
     {
@@ -102,10 +110,37 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
                 permissions: ['staf_kantor'],
             },
             {
-                id: 'staff-alat',
-                label: 'Staff Alat',
+                id: 'kepegawaian',
+                label: 'Kepegawaian & Penilaian',
+                icon: BarChart3,
+                href: '/dashboard/sdm',
+                permissions: ['sdm'],
+            },
+        ],
+    },
+    {
+        id: 'alat',
+        label: 'Manajemen Alat',
+        items: [
+            {
+                id: 'staff-alat-ringkasan',
+                label: 'Ringkasan & Kas',
                 icon: Wrench,
-                href: '/dashboard/admin/staff-alat',
+                href: '/dashboard/admin/staff-alat?tab=dashboard',
+                permissions: ['staf_alat'],
+            },
+            {
+                id: 'staff-alat-data',
+                label: 'Data & Tarif Alat',
+                icon: Boxes,
+                href: '/dashboard/admin/staff-alat?tab=alat',
+                permissions: ['staf_alat'],
+            },
+            {
+                id: 'staff-alat-sewa',
+                label: 'Transaksi Sewa',
+                icon: ReceiptText,
+                href: '/dashboard/admin/staff-alat?tab=sewa',
                 permissions: ['staf_alat'],
             },
             {
@@ -113,15 +148,7 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
                 label: 'Approval Peminjaman',
                 icon: ClipboardCheck,
                 href: '/dashboard/admin/inventaris',
-                // Diperlukan agar halaman validasi peminjaman muncul di menu staf alat.
                 permissions: ['staf_alat'],
-            },
-            {
-                id: 'kepegawaian',
-                label: 'Kepegawaian & Penilaian',
-                icon: BarChart3,
-                href: '/dashboard/sdm',
-                permissions: ['sdm'],
             },
         ],
     },
@@ -148,13 +175,6 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
                 label: 'Monitor Izin Global',
                 icon: Moon,
                 href: '/dashboard/admin/izin',
-                adminOnly: true,
-            },
-            {
-                id: 'ai-agent',
-                label: 'Panel AI Agent',
-                icon: Bot,
-                href: '/dashboard/admin/ai',
                 adminOnly: true,
             },
         ],

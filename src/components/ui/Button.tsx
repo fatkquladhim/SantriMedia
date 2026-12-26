@@ -40,7 +40,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
                 {...props}
             >
 
-                <span className={cn("flex items-center", isLoading && "opacity-70")}>
+                <span className={cn("inline-flex items-center justify-center gap-2", isLoading && "opacity-70")}>
                     {children}
                 </span>
 

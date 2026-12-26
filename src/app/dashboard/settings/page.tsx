@@ -7,7 +7,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import {
-    User, Save, Camera, Bell, Lock, Loader2, CheckCircle2, AlertCircle, ExternalLink, Trash2
+    User, Bell, Lock, Loader2, CheckCircle2, AlertCircle, ExternalLink, Trash2
 } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -19,92 +19,25 @@ import { safeExternalUrl, safeInternalPath } from '@/lib/safeUrl'
 import { cn } from '@/lib/utils'
 import type { ApiListResponse, TableRow } from '@/types/api'
 
-type SettingsTabKey = 'profile' | 'account' | 'notif'
+type SettingsTabKey = 'account' | 'notif'
 const SETTINGS_TABS: TabItem<SettingsTabKey>[] = [
-    { id: 'profile', label: 'Profil Dasar', icon: User },
-    { id: 'account', label: 'Akun & Hak Akses', icon: Lock },
+    { id: 'account', label: 'Tampilan & Akun', icon: Lock },
     { id: 'notif', label: 'Notifikasi', icon: Bell },
 ]
-const VALID_SETTINGS_TABS: readonly SettingsTabKey[] = ['profile', 'account', 'notif']
+const VALID_SETTINGS_TABS: readonly SettingsTabKey[] = ['account', 'notif']
 
 export default function SettingsPage() {
     const router = useRouter()
-    const { user, setUser } = useAuthStore()
-    const [activeTab, setActiveTab] = useUrlTab<SettingsTabKey>(VALID_SETTINGS_TABS, 'profile')
-    const [isSaving, setIsSaving] = useState(false)
-    const [isUploading, setIsUploading] = useState(false)
+    const { user } = useAuthStore()
+    const [activeTab, setActiveTab] = useUrlTab<SettingsTabKey>(VALID_SETTINGS_TABS, 'account')
     const [isConfirmClearNotif, setIsConfirmClearNotif] = useState(false)
     const [isDeletingNotifs, setIsDeletingNotifs] = useState(false)
     const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
-
-    const [fullNameDraft, setFullName] = useState<string | null>(null)
-    const [bioDraft, setBio] = useState<string | null>(null)
-    const [avatarUrlDraft, setAvatarUrl] = useState<string | null>(null)
 
     const { data: notifData, isLoading: isNotifLoading, fetchData: fetchNotifs } = useApi<ApiListResponse<TableRow<'notifications'>>>('/notifications?limit=20', { immediate: !!user })
     const notifications = notifData?.data || []
 
     if (!user) return null
-
-    const fullName = fullNameDraft ?? (user.fullName || '')
-    const bio = bioDraft ?? (user.bio || '')
-    const avatarUrl = avatarUrlDraft ?? (user.avatarUrl || '')
-
-    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0]
-        if (!file) return
-
-        setIsUploading(true)
-        setFeedback(null)
-        try {
-            const formData = new FormData()
-            formData.append('file', file)
-
-            const res = await apiFetch<{ success: boolean; data: { url: string } }>('/upload/avatar', {
-                method: 'POST',
-                body: formData
-            })
-
-            if (res.success) {
-                const newUrl = `${res.data.url}?t=${Date.now()}`
-                setAvatarUrl(newUrl)
-
-                const saveRes = await apiFetch<{ success: boolean }>('/users/me', {
-                    method: 'PATCH',
-                    body: JSON.stringify({ avatar_url: newUrl })
-                })
-
-                if (saveRes.success) {
-                    setUser({ ...user, avatarUrl: newUrl })
-                    setFeedback({ type: 'success', message: 'Foto profil berhasil diperbarui.' })
-                }
-            }
-        } catch (err: unknown) {
-            setFeedback({ type: 'error', message: getApiErrorMessage(err, 'Gagal mengunggah foto.') })
-        } finally {
-            setIsUploading(false)
-        }
-    }
-
-    const handleSave = async () => {
-        setIsSaving(true)
-        setFeedback(null)
-        try {
-            const res = await apiFetch<{ success: boolean }>('/users/me', {
-                method: 'PATCH',
-                body: JSON.stringify({ full_name: fullName, bio, avatar_url: avatarUrl })
-            })
-
-            if (res.success) {
-                setUser({ ...user, fullName, bio, avatarUrl })
-                setFeedback({ type: 'success', message: 'Profil berhasil diperbarui.' })
-            }
-        } catch (err: unknown) {
-            setFeedback({ type: 'error', message: getApiErrorMessage(err, 'Gagal memperbarui profil.') })
-        } finally {
-            setIsSaving(false)
-        }
-    }
 
     const handleMarkAllRead = async () => {
         try {
@@ -169,24 +102,10 @@ export default function SettingsPage() {
     }
 
     return (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-                <div className="space-y-1">
-                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900">Pengaturan</h1>
-                    <p className="text-xs sm:text-sm text-slate-500">Kelola informasi profil, status akun, dan riwayat notifikasi Anda.</p>
-                </div>
-
-                {activeTab === 'profile' && (
-                    <button
-                        type="button"
-                        onClick={handleSave}
-                        disabled={isSaving}
-                        className="flex min-h-[44px] items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white px-6 py-3 rounded-xl font-bold text-sm shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                        {isSaving ? <Loader2 className="animate-spin" size={18} aria-hidden="true" /> : <Save size={18} aria-hidden="true" />}
-                        {isSaving ? 'Menyimpan...' : 'Simpan Perubahan'}
-                    </button>
-                )}
+        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300 pb-8">
+            <div className="space-y-1">
+                <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900">Pengaturan</h1>
+                <p className="text-xs sm:text-sm text-slate-500">Kelola tema tampilan, pemasangan aplikasi, status akun, dan notifikasi Anda.</p>
             </div>
 
             {feedback && (
@@ -209,86 +128,26 @@ export default function SettingsPage() {
             />
 
             <div className="min-w-0">
-                <div className="bg-white p-5 sm:p-8 rounded-2xl border border-slate-200/80 shadow-sm space-y-8">
-                        {activeTab === 'profile' && (
-                            <div className="space-y-8 animate-in fade-in duration-300">
-                                <div className="flex flex-col sm:flex-row items-center gap-6">
-                                    <div className="relative group">
-                                        <input
-                                            type="file"
-                                            id="avatar-upload"
-                                            className="hidden"
-                                            accept="image/png,image/jpeg,image/webp,image/gif"
-                                            onChange={handleFileUpload}
-                                        />
-                                        <label
-                                            htmlFor="avatar-upload"
-                                            className="w-28 h-28 rounded-2xl bg-brand-50 border-2 border-slate-200 shadow-sm flex items-center justify-center overflow-hidden cursor-pointer hover:ring-2 hover:ring-brand-500/30 transition-all"
-                                        >
-                                            {isUploading ? (
-                                                <Loader2 className="animate-spin text-brand-500" size={28} aria-label="Mengunggah foto" />
-                                            ) : avatarUrl ? (
-                                                <img src={avatarUrl} alt="Foto profil" width={112} height={112} className="w-full h-full object-cover" />
-                                            ) : (
-                                                <User size={40} className="text-brand-300" aria-hidden="true" />
-                                            )}
-                                            <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <Camera size={22} className="text-white" aria-hidden="true" />
-                                            </div>
-                                            <span className="sm:hidden absolute bottom-1 right-1 h-7 w-7 rounded-lg bg-slate-900/80 text-white flex items-center justify-center shadow-xs" aria-hidden="true">
-                                                <Camera size={13} />
-                                            </span>
-                                        </label>
-                                    </div>
-                                    <div className="text-center sm:text-left space-y-1.5">
-                                        <h3 className="text-base sm:text-lg font-bold text-slate-800">Foto Profil</h3>
-                                        <p className="text-sm text-slate-500 max-w-xs">Klik gambar untuk mengunggah foto profil (PNG, JPG, WEBP, atau GIF).</p>
-                                        <Link href="/dashboard/profile" className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 hover:text-brand-700">
-                                            Edit divisi, alamat & nomor HP di halaman Profil Lengkap <ExternalLink size={13} aria-hidden="true" />
-                                        </Link>
-                                    </div>
-                                </div>
-
-                                <div className="grid sm:grid-cols-2 gap-5">
-                                    <div className="min-w-0 space-y-1.5">
-                                        <label htmlFor="settings-fullname" className="text-xs font-bold text-slate-600 uppercase tracking-wider ml-1 block">Nama Lengkap</label>
-                                        <input
-                                            id="settings-fullname"
-                                            type="text"
-                                            value={fullName}
-                                            onChange={(e) => setFullName(e.target.value)}
-                                            className="w-full h-12 px-4 rounded-xl bg-slate-50 border border-slate-200 focus-visible:ring-2 focus-visible:ring-brand-500/20 focus-visible:border-brand-500 outline-none font-semibold transition-all text-slate-900 text-[16px] sm:text-sm"
-                                        />
-                                    </div>
-                                    <div className="min-w-0 space-y-1.5">
-                                        <label htmlFor="settings-role" className="text-xs font-bold text-slate-600 uppercase tracking-wider ml-1 block">Peran Sistem</label>
-                                        <input
-                                            id="settings-role"
-                                            type="text"
-                                            value={user.baseRole.replace('_', ' ')}
-                                            disabled
-                                            className="w-full h-12 px-4 rounded-xl bg-slate-100 border border-slate-200 font-semibold text-slate-500 cursor-not-allowed uppercase text-[16px] sm:text-xs"
-                                        />
-                                    </div>
-                                    <div className="min-w-0 sm:col-span-2 space-y-1.5">
-                                        <label htmlFor="settings-bio" className="text-xs font-bold text-slate-600 uppercase tracking-wider ml-1 block">
-                                            Biografi <span className="normal-case font-normal text-slate-400">(Opsional)</span>
-                                        </label>
-                                        <textarea
-                                            id="settings-bio"
-                                            rows={4}
-                                            value={bio}
-                                            onChange={(e) => setBio(e.target.value)}
-                                            placeholder="Tuliskan deskripsi singkat atau keahlian Anda..."
-                                            className="w-full p-4 rounded-xl bg-slate-50 border border-slate-200 focus-visible:ring-2 focus-visible:ring-brand-500/20 focus-visible:border-brand-500 outline-none font-medium transition-all text-slate-900 text-[16px] sm:text-sm"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
+                <div className="bg-white p-4 sm:p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-6">
                         {activeTab === 'account' && (
                             <div className="space-y-6 animate-in fade-in duration-300">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-brand-200/70 bg-brand-50/40 p-4">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div className="h-10 w-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0">
+                                            <User size={18} aria-hidden="true" />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-bold text-slate-900 truncate">{user.fullName || user.email}</p>
+                                            <p className="text-xs text-slate-500">Edit foto profil, biodata, alamat, nomor HP &amp; Google Drive di halaman Profil.</p>
+                                        </div>
+                                    </div>
+                                    <Link
+                                        href="/dashboard/profile"
+                                        className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-white border border-brand-200 px-3.5 py-2 text-xs font-bold text-brand-700 hover:bg-brand-50 transition-colors shrink-0"
+                                    >
+                                        Buka Profil <ExternalLink size={13} aria-hidden="true" />
+                                    </Link>
+                                </div>
                                 <div className="space-y-2.5 pb-4 border-b border-slate-100 dark:border-slate-800">
                                     <h3 className="text-base sm:text-lg font-bold text-slate-800">Tampilan &amp; Tema</h3>
                                     <ThemeToggle variant="segmented" />

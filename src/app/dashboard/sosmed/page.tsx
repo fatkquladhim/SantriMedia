@@ -222,8 +222,8 @@ export default function PublikasiSosmedPage() {
                 </Link>
             </div>
 
-            {/* KPI Strip */}
-            <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2.5 sm:gap-4">
+            {/* KPI Strip: selalu 3 kolom kompak di semua layar HP termasuk 372px */}
+            <div className="grid grid-cols-3 gap-2 sm:gap-4">
                 {[
                     { id: 'belum_tayang' as const, label: 'Belum Tayang', val: countBelum?.pagination?.total ?? 0, tone: 'text-amber-700 bg-amber-50 border-amber-200/80' },
                     { id: 'terjadwal' as const, label: 'Terjadwal', val: countTerjadwal?.pagination?.total ?? 0, tone: 'text-indigo-700 bg-indigo-50 border-indigo-200/80' },
@@ -233,7 +233,7 @@ export default function PublikasiSosmedPage() {
                         key={kpi.id}
                         type="button"
                         onClick={() => setTab(kpi.id)}
-                        className={`rounded-2xl border p-3 sm:p-4 text-left transition-all shadow-xs hover:shadow-sm ${
+                        className={`rounded-xl sm:rounded-2xl border p-2.5 sm:p-4 text-left transition-all shadow-xs hover:shadow-sm min-w-0 ${
                             tab === kpi.id ? `${kpi.tone} ring-2 ring-brand-500/20` : 'bg-white border-slate-200/80'
                         }`}
                     >
@@ -312,32 +312,47 @@ export default function PublikasiSosmedPage() {
                             : []
 
                         return (
-                            <article key={item.id} className="rounded-2xl bg-white border border-slate-200/90 overflow-hidden shadow-xs flex flex-col sm:flex-row">
-                                <button
-                                    type="button"
-                                    onClick={() => setPreviewItem(item)}
-                                    className="aspect-video sm:w-64 sm:self-center sm:ml-4 sm:rounded-xl shrink-0 bg-slate-100 relative overflow-hidden flex items-center justify-center group cursor-pointer"
-                                >
-                                    {thumbSrc ? (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img
-                                            src={thumbSrc}
-                                            alt={item.judul}
-                                            onError={() => setBrokenThumbs((prev) => ({ ...prev, [item.id]: true }))}
-                                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                                        />
-                                    ) : (
-                                        <div className="flex flex-col items-center gap-1 text-slate-400 p-4">
-                                            {item.evidence_type === 'video' ? <Film size={26} aria-hidden="true" /> :
-                                                item.evidence_type === 'dokumen' ? <FileText size={26} aria-hidden="true" /> :
-                                                    <ImageIcon size={26} aria-hidden="true" />}
-                                            <span className="text-xs font-semibold uppercase">{item.evidence_type || 'Karya'}</span>
-                                        </div>
-                                    )}
-                                </button>
+                            <article key={item.id} className="rounded-2xl bg-white border border-slate-200/90 overflow-hidden shadow-xs p-3 sm:p-4 flex flex-col sm:flex-row gap-3 sm:gap-4">
+                                <div className="flex items-start gap-3 sm:contents">
+                                    <button
+                                        type="button"
+                                        onClick={() => setPreviewItem(item)}
+                                        className="w-24 h-20 sm:w-56 sm:h-auto sm:aspect-video sm:self-center shrink-0 rounded-xl bg-slate-100 relative overflow-hidden flex items-center justify-center group cursor-pointer border border-slate-200/60"
+                                    >
+                                        {thumbSrc ? (
+                                            // eslint-disable-next-line @next/next/no-img-element
+                                            <img
+                                                src={thumbSrc}
+                                                alt={item.judul}
+                                                loading="lazy"
+                                                decoding="async"
+                                                onError={() => setBrokenThumbs((prev) => ({ ...prev, [item.id]: true }))}
+                                                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                            />
+                                        ) : (
+                                            <div className="flex flex-col items-center gap-1 text-slate-400 p-2">
+                                                {item.evidence_type === 'video' ? <Film size={20} aria-hidden="true" /> :
+                                                    item.evidence_type === 'dokumen' ? <FileText size={20} aria-hidden="true" /> :
+                                                        <ImageIcon size={20} aria-hidden="true" />}
+                                                <span className="text-[10px] font-semibold uppercase">{item.evidence_type || 'Karya'}</span>
+                                            </div>
+                                        )}
+                                    </button>
 
-                                <div className="p-4 flex-1 min-w-0 flex flex-col gap-2.5">
-                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                    <div className="sm:hidden flex-1 min-w-0 space-y-1">
+                                        <div className="flex flex-wrap items-center gap-1">
+                                            <Badge variant="outline" className="text-[10px] px-1.5 py-0">{item.divisi?.nama || 'General'}</Badge>
+                                            <Badge className={`text-[10px] px-1.5 py-0 border ${badge.className}`}>{badge.label}</Badge>
+                                        </div>
+                                        <h2 className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">{item.judul}</h2>
+                                        <p className="text-[11px] text-slate-500 truncate">
+                                            {creatorName} · ACC {format(new Date(item.completed_at || item.updated_at), 'dd MMM yy', { locale: localeId })}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="flex-1 min-w-0 flex flex-col gap-2">
+                                    <div className="hidden sm:flex flex-wrap items-start justify-between gap-2">
                                         <div className="min-w-0 space-y-1">
                                             <div className="flex flex-wrap items-center gap-1.5">
                                                 <Badge variant="outline" className="text-xs">{item.divisi?.nama || 'General'}</Badge>
@@ -349,7 +364,7 @@ export default function PublikasiSosmedPage() {
                                                     <Badge key={p} className="text-[11px] bg-slate-100 text-slate-700 border-slate-200">{p}</Badge>
                                                 ))}
                                             </div>
-                                            <h2 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">{item.judul}</h2>
+                                            <h2 className="text-base font-bold text-slate-900 leading-snug">{item.judul}</h2>
                                         </div>
                                         {safeExternalUrl(item.social_media_url) && (
                                             <a
@@ -363,7 +378,7 @@ export default function PublikasiSosmedPage() {
                                         )}
                                     </div>
 
-                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                                    <div className="hidden sm:flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
                                         <span className="inline-flex items-center gap-1.5">
                                             <UserAvatar src={item.assigned_user?.avatar_url} name={creatorName} size="xs" />
                                             <strong className="text-slate-700">{creatorName}</strong>
@@ -378,7 +393,7 @@ export default function PublikasiSosmedPage() {
                                     </div>
 
                                     {(item.evidence_note || item.deskripsi) && (
-                                        <p className="text-xs text-slate-600 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100 line-clamp-2">
+                                        <p className="hidden sm:block text-xs text-slate-600 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100 line-clamp-2">
                                             {item.evidence_note || item.deskripsi}
                                         </p>
                                     )}

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/authStore'
 import { useSidebarStore } from '@/stores/sidebarStore'
@@ -14,6 +14,8 @@ import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react'
 // Desktop only: di HP navigasi ditangani BottomNav + sheet Menu.
 export function Sidebar() {
     const pathname = usePathname()
+    const searchParams = useSearchParams()
+    const currentTab = searchParams.get('tab')
     const { user, logout } = useAuthStore()
     const { isOpen, toggle } = useSidebarStore()
 
@@ -80,9 +82,17 @@ export function Sidebar() {
                             </p>
 
                             {group.items.map((item) => {
-                                const isActive = item.href === '/dashboard'
-                                    ? pathname === '/dashboard'
-                                    : pathname === item.href || pathname.startsWith(`${item.href}/`)
+                                const [baseHref, qs] = item.href.split('?')
+                                const targetTab = qs ? new URLSearchParams(qs).get('tab') : null
+                                const isActive = targetTab
+                                    ? pathname === baseHref && (
+                                        (targetTab === 'dashboard' && (!currentTab || currentTab === 'dashboard' || currentTab === 'profil'))
+                                        || (targetTab === 'alat' && (currentTab === 'alat' || currentTab === 'tarif'))
+                                        || currentTab === targetTab
+                                    )
+                                    : item.href === '/dashboard'
+                                        ? pathname === '/dashboard'
+                                        : pathname === item.href || pathname.startsWith(`${item.href}/`)
                                 const Icon = item.icon
 
                                 return (

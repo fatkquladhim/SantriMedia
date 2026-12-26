@@ -53,9 +53,9 @@ export function Modal({
     if (!isOpen) return null
 
     return createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4">
             <div
-                className="absolute inset-0 bg-slate-900/45 animate-in fade-in duration-150"
+                className="absolute inset-0 bg-slate-950/60 backdrop-blur-[3px] animate-in fade-in duration-200"
                 onClick={onClose}
                 aria-hidden="true"
             />
@@ -65,30 +65,35 @@ export function Modal({
                 aria-modal="true"
                 aria-labelledby={titleId}
                 className={`
-                relative w-full ${sizes[size]} max-h-[90dvh] bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 
-                flex flex-col animate-in zoom-in-95 duration-150 overflow-hidden
+                relative w-full ${sizes[size]} max-h-[90dvh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl shadow-[0_24px_70px_rgba(2,6,23,0.45)] border-t sm:border border-slate-200/90 dark:border-slate-700/80
+                flex flex-col animate-in slide-in-from-bottom-6 sm:slide-in-from-bottom-0 sm:zoom-in-95 fade-in duration-200 overflow-hidden
             `}>
-                <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-2 shrink-0 sm:p-6">
-                    <div className="space-y-1 min-w-0">
-                        <h3 id={titleId} className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-snug">{title}</h3>
-                        {description && <p className="text-sm text-slate-500 dark:text-slate-400">{description}</p>}
+                {/* Mobile bottom-sheet grab handle */}
+                <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
+                    <span className="h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
+                </div>
+
+                <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 dark:border-slate-800/90 flex items-start justify-between gap-3 shrink-0">
+                    <div className="space-y-0.5 min-w-0">
+                        <h3 id={titleId} className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-snug">{title}</h3>
+                        {description && <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{description}</p>}
                     </div>
                     <button
                         type="button"
                         onClick={onClose}
                         aria-label="Tutup dialog"
-                        className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors -mr-2 cursor-pointer"
+                        className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors -mr-1.5 -mt-0.5 cursor-pointer"
                     >
-                        <X size={20} aria-hidden="true" />
+                        <X size={18} aria-hidden="true" />
                     </button>
                 </div>
 
-                <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 custom-scrollbar">
+                <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] sm:pb-5 custom-scrollbar">
                     {children}
                 </div>
 
                 {footer && (
-                    <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex flex-wrap items-center justify-end gap-2 sm:gap-3 shrink-0 sm:p-6">
+                    <div className="px-5 py-3.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] sm:px-6 sm:py-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/70 dark:bg-slate-900/90 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
                         {footer}
                     </div>
                 )}

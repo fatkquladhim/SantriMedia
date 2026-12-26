@@ -107,8 +107,8 @@ function buildTourSteps(user: UserProfile): TourStep[] {
         {
             id: 'guide-finish',
             badge: 'Siap Berkarya!',
-            title: 'Panggil Kang Ahmad Kapan Saja',
-            body: 'Sip, kamu sudah siap! Kalau sewaktu-waktu butuh panduan Google Drive, aturan poin, atau mau ulangi tur ini, ketuk foto Kang Ahmad di pojok atas ya.',
+            title: 'Kang Ahmad & Asisten AI Siap Membantu',
+            body: 'Kalau sewaktu-waktu butuh panduan Google Drive, aturan poin, atau mau tanya Asisten AI, ketuk balon mengambang di pojok kanan bawah ya.',
             targets: ['guide-trigger'],
         },
     ]
@@ -160,25 +160,18 @@ function computeCardStyle(target: TargetMeasurement | null): React.CSSProperties
 
     if (isMobile) {
         const centerY = top + height / 2
-        if (centerY > vh * 0.52) {
-            const bottomOffset = Math.min(vh - 280, Math.max(92, vh - top + 20))
+        if (centerY > vh * 0.5) {
+            const bottomOffset = Math.min(vh - 300, Math.max(108, vh - top + 16))
             return {
                 left: 16,
                 right: 16,
                 bottom: bottomOffset,
             }
         }
-        if (top < 96) {
-            return {
-                left: 16,
-                right: 16,
-                top: Math.min(vh - 260, top + height + 36),
-            }
-        }
         return {
             left: 16,
             right: 16,
-            bottom: 24,
+            top: Math.min(vh - 280, Math.max(76, top + height + 18)),
         }
     }
 
@@ -403,9 +396,9 @@ export function MascotTour() {
                 style={cardStyle}
                 className="fixed z-[71] mx-auto w-[calc(100vw-2rem)] max-w-[390px] animate-in fade-in zoom-in-95 duration-200"
             >
-                <div className="relative rounded-2xl border border-brand-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-[0_24px_60px_rgba(15,23,42,0.32)] p-4 sm:p-5 pt-5">
-                    <div className="flex items-start gap-3.5">
-                        <KangAhmadMascot size="md" waving className="-mt-9 sm:-mt-10" />
+                <div className="relative rounded-2xl border border-brand-200/80 dark:border-slate-700/90 bg-white dark:bg-slate-900 shadow-[0_24px_60px_rgba(2,6,23,0.45)] p-4 sm:p-5">
+                    <div className="flex items-center gap-3">
+                        <KangAhmadMascot size="sm" waving className="shrink-0 ring-2 ring-brand-200 dark:ring-brand-700/60" />
 
                         <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
@@ -416,14 +409,14 @@ export function MascotTour() {
                                     type="button"
                                     onClick={closeTour}
                                     aria-label="Lewati tur panduan"
-                                    className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer -mr-2 -mt-1.5"
+                                    className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer -mr-1.5"
                                 >
-                                    <X size={18} aria-hidden="true" />
+                                    <X size={17} aria-hidden="true" />
                                 </button>
                             </div>
                             <h3
                                 id="kang-ahmad-tour-title"
-                                className="mt-1.5 text-base font-bold text-slate-900 dark:text-slate-100 leading-snug"
+                                className="mt-1 text-base font-bold text-slate-900 dark:text-slate-100 leading-snug"
                             >
                                 {activeStep.title}
                             </h3>
@@ -746,14 +739,14 @@ export function QuickGuideModal({ isOpen, onClose }: QuickGuideModalProps) {
             }
         >
             <div className="space-y-4">
-                <div className="flex items-center gap-3.5 rounded-2xl border border-brand-200/70 bg-gradient-to-r from-brand-50/80 via-sky-50/50 to-emerald-50/40 p-3.5 dark:border-brand-900/40 dark:from-brand-950/40 dark:via-slate-900 dark:to-slate-900">
-                    <KangAhmadMascot size="sm" waving className="ring-2" />
+                <div className="flex items-center gap-3.5 rounded-2xl bg-brand-50/70 dark:bg-brand-950/35 px-4 py-3 border border-brand-200/50 dark:border-brand-800/40">
+                    <KangAhmadMascot size="sm" waving className="shrink-0 ring-2 ring-brand-200 dark:ring-brand-700/60" />
                     <div className="min-w-0 flex-1">
-                        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
-                            Assalamu&apos;alaikum! Aku Kang Ahmad, siap bantu kapan saja.
+                        <p className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                            Assalamu&apos;alaikum! Aku Kang Ahmad.
                         </p>
-                        <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                            Pilih topik di bawah atau klik <strong>Ulangi Tur Kang Ahmad</strong> untuk dipandu langsung di layar.
+                        <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                            Pilih topik di bawah atau tekan <strong>Ulangi Tur</strong> untuk dipandu langsung di layar.
                         </p>
                     </div>
                 </div>
@@ -761,7 +754,7 @@ export function QuickGuideModal({ isOpen, onClose }: QuickGuideModalProps) {
                 <div
                     role="tablist"
                     aria-label="Topik panduan"
-                    className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar"
+                    className="flex flex-wrap gap-1.5"
                 >
                     {GUIDE_TOPICS.map((topic) => {
                         const Icon = topic.icon
@@ -774,33 +767,30 @@ export function QuickGuideModal({ isOpen, onClose }: QuickGuideModalProps) {
                                 aria-selected={selected}
                                 onClick={() => setActiveTopic(topic.id)}
                                 className={cn(
-                                    'flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors min-h-[40px] cursor-pointer',
+                                    'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all min-h-[38px] cursor-pointer',
                                     selected
                                         ? 'bg-brand-600 text-white shadow-xs'
-                                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                                        : 'bg-slate-100/90 text-slate-600 hover:bg-slate-200/80 dark:bg-slate-800/90 dark:text-slate-300 dark:hover:bg-slate-700'
                                 )}
                             >
-                                <Icon size={15} aria-hidden="true" />
+                                <Icon size={14} aria-hidden="true" />
                                 {topic.label}
                             </button>
                         )
                     })}
                 </div>
 
-                <div className="rounded-xl border border-brand-100 bg-brand-50/50 px-3.5 py-2.5 dark:border-brand-900/40 dark:bg-brand-950/20 flex items-center gap-2.5">
-                    <TopicIcon size={18} className="text-brand-600 dark:text-brand-400 shrink-0" aria-hidden="true" />
-                    <p className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">
+                <div className="flex items-start gap-2.5 px-1 pt-1">
+                    <TopicIcon size={18} className="text-brand-600 dark:text-brand-400 shrink-0 mt-0.5" aria-hidden="true" />
+                    <p className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 leading-relaxed">
                         {currentTopic.summary}
                     </p>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800/80 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 overflow-hidden">
                     {currentTopic.items.map((item) => (
-                        <div
-                            key={item.heading}
-                            className="rounded-xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900/60"
-                        >
-                            <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        <div key={item.heading} className="px-4 py-3.5">
+                            <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
                                 {item.heading}
                             </h4>
                             <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">

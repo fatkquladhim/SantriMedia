@@ -108,9 +108,9 @@ export default function GaleriKaryaPage() {
             </div>
 
             {isLoading ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
                     {[1, 2, 3, 4, 5, 6].map((i) => (
-                        <Skeleton key={i} className="h-64 rounded-2xl" />
+                        <Skeleton key={i} className="h-48 sm:h-64 rounded-2xl" />
                     ))}
                 </div>
             ) : items.length === 0 ? (
@@ -119,49 +119,51 @@ export default function GaleriKaryaPage() {
                     <p className="text-sm font-semibold text-slate-600">Belum ada karya selesai yang cocok dengan filter ini.</p>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
                     {items.map((item) => {
-                        const driveThumb = getGoogleDriveThumbnailUrl(item.evidence_url, 800)
+                        const driveThumb = getGoogleDriveThumbnailUrl(item.evidence_url, 600)
                         const directImg = isDirectImageUrl(item.evidence_url) ? item.evidence_url : null
                         const thumbSrc = !brokenThumbs[item.id] ? (driveThumb || directImg) : null
                         const downloadUrl = getGoogleDriveDownloadUrl(item.evidence_url)
                         const creatorName = item.assigned_user?.full_name || item.assigned_name || 'Anggota'
 
                         return (
-                            <article key={item.id} className="rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden flex flex-col">
+                            <article key={item.id} className="rounded-xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden flex flex-col min-w-0">
                                 <button
                                     type="button"
                                     onClick={() => setSelectedItem(item)}
-                                    className="aspect-video w-full bg-slate-100 relative overflow-hidden flex items-center justify-center group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                                    className="aspect-[4/3] sm:aspect-video w-full bg-slate-100 relative overflow-hidden flex items-center justify-center group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                                 >
                                     {thumbSrc ? (
                                         // eslint-disable-next-line @next/next/no-img-element
                                         <img
                                             src={thumbSrc}
                                             alt={item.judul}
+                                            loading="lazy"
+                                            decoding="async"
                                             onError={() => setBrokenThumbs((prev) => ({ ...prev, [item.id]: true }))}
                                             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                                         />
                                     ) : (
-                                        <div className="flex flex-col items-center gap-1.5 text-slate-400">
-                                            {item.evidence_type === 'video' ? <Film size={28} aria-hidden="true" /> :
-                                                item.evidence_type === 'dokumen' ? <FileText size={28} aria-hidden="true" /> :
-                                                    <ImageIcon size={28} aria-hidden="true" />}
-                                            <span className="text-xs font-semibold uppercase">{item.evidence_type || 'Karya'}</span>
+                                        <div className="flex flex-col items-center gap-1 text-slate-400">
+                                            {item.evidence_type === 'video' ? <Film size={24} aria-hidden="true" /> :
+                                                item.evidence_type === 'dokumen' ? <FileText size={24} aria-hidden="true" /> :
+                                                    <ImageIcon size={24} aria-hidden="true" />}
+                                            <span className="text-[10px] sm:text-xs font-semibold uppercase">{item.evidence_type || 'Karya'}</span>
                                         </div>
                                     )}
                                     {item.divisi?.nama && (
-                                        <Badge className="absolute top-2.5 left-2.5 bg-white/95 text-slate-700 border-slate-200 text-xs">
+                                        <Badge className="absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 bg-white/95 text-slate-700 border-slate-200 text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 max-w-[85%] truncate">
                                             {item.divisi.nama}
                                         </Badge>
                                     )}
                                 </button>
 
-                                <div className="p-3.5 sm:p-4 flex-1 flex flex-col gap-2.5">
+                                <div className="p-2.5 sm:p-4 flex-1 flex flex-col gap-2">
                                     <div>
-                                        <h2 className="text-sm font-bold text-slate-900 line-clamp-2 leading-snug">{item.judul}</h2>
+                                        <h2 className="text-xs sm:text-sm font-bold text-slate-900 line-clamp-2 leading-snug">{item.judul}</h2>
                                         {item.evidence_note && (
-                                            <p className="text-xs text-slate-500 line-clamp-2 mt-1">{item.evidence_note}</p>
+                                            <p className="hidden sm:line-clamp-2 text-xs text-slate-500 mt-1">{item.evidence_note}</p>
                                         )}
                                     </div>
 

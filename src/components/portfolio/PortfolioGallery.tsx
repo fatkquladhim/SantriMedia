@@ -216,11 +216,11 @@ export function PortfolioDetailModal({ item, onClose, allowDownload = false }: P
             {item && (
                 <div className="space-y-4">
                     {previewEmbedUrl ? (
-                        <div className="aspect-video w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800">
+                        <div className="relative aspect-video w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900">
                             <iframe
                                 src={previewEmbedUrl}
                                 title={item.judul}
-                                className="w-full h-full border-0"
+                                className="absolute inset-0 w-full h-full border-0"
                                 sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
                                 referrerPolicy="no-referrer"
                                 allow="autoplay"

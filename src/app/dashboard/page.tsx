@@ -225,7 +225,7 @@ export default function DashboardOverview() {
 
     const { data: teamData, isLoading: isTeamLoading } = useApi<ApiListResponse<TeamMember>>('/users?limit=100', { immediate: !!isKetua })
     const { data: divisiData, fetchData: fetchDivisi } = useApi<ApiListResponse<DivisionSummary>>('/divisi', { immediate: false })
-    const { data: allTasksData, isLoading: isAllTasksLoading, fetchData: refreshTasks } = useApi<ApiListResponse<DashboardTask>>('/tasks?limit=100', { immediate: !!isKetua })
+    const { data: allTasksData, isLoading: isAllTasksLoading, fetchData: refreshTasks } = useApi<ApiListResponse<DashboardTask>>('/tasks?status=todo,in_progress,review&limit=100', { immediate: !!isKetua })
 
     const isLoading = isTasksLoading || isProfilesLoading || isInvLoading || isIzinLoading
     const [isModalOpen, setIsModalOpen] = useState(false)
@@ -259,7 +259,7 @@ export default function DashboardOverview() {
     const memberTasksMap = useMemo(() => {
         const map: Record<string, DashboardTask[]> = {}
         allTasks.forEach(t => {
-            if (t.assigned_to) {
+            if (t.assigned_to && t.status !== 'done') {
                 if (!map[t.assigned_to]) map[t.assigned_to] = []
                 map[t.assigned_to].push(t)
             }
@@ -405,11 +405,11 @@ export default function DashboardOverview() {
                                                 <p className="text-xs text-slate-500 italic pl-10">Tidak ada tugas aktif</p>
                                             ) : (
                                                 <div className="space-y-1.5 pl-10">
-                                                    {memberTasks.map((t) => {
+                                                    {memberTasks.slice(0, 2).map((t) => {
                                                         const isOverdue = t.deadline && isPast(new Date(t.deadline)) && t.status !== 'done'
                                                         return (
-                                                            <div key={t.id} className="rounded-xl bg-slate-50 p-2.5 space-y-1">
-                                                                <p className="text-xs font-semibold text-slate-800">{t.judul}</p>
+                                                            <Link key={t.id} href={`/dashboard/tasks/${t.id}`} className="block rounded-xl bg-slate-50 p-2.5 space-y-1 hover:bg-brand-50/40 transition-colors">
+                                                                <p className="text-xs font-semibold text-slate-800 truncate">{t.judul}</p>
                                                                 <div className="flex flex-wrap items-center gap-1.5">
                                                                     <Badge className={`text-[11px] ${STATUS_STYLE[t.status] || 'bg-slate-100 text-slate-600'}`}>
                                                                         {STATUS_LABEL[t.status] || t.status.replace('_', ' ')}
@@ -420,9 +420,14 @@ export default function DashboardOverview() {
                                                                         </span>
                                                                     )}
                                                                 </div>
-                                                            </div>
+                                                            </Link>
                                                         )
                                                     })}
+                                                    {memberTasks.length > 2 && (
+                                                        <Link href="/dashboard/tasks" className="inline-block text-xs font-semibold text-brand-600 hover:underline pt-0.5">
+                                                            +{memberTasks.length - 2} tugas aktif lainnya
+                                                        </Link>
+                                                    )}
                                                 </div>
                                             )}
                                         </div>

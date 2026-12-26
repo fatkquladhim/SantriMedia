@@ -74,14 +74,12 @@ export function TabNav<T extends string>({
 
     if (variant === 'pills') {
         return (
-            <div
-                role="tablist"
-                aria-label={ariaLabel}
-                className={cn(
-                    'flex items-center gap-2 overflow-x-auto no-scrollbar pb-1',
-                    className
-                )}
-            >
+            <div className={cn('relative', className)}>
+                <div
+                    role="tablist"
+                    aria-label={ariaLabel}
+                    className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 pr-6"
+                >
                 {tabs.map((item, idx) => {
                     const Icon = item.icon
                     const isActive = activeTab === item.id
@@ -115,19 +113,18 @@ export function TabNav<T extends string>({
                         </button>
                     )
                 })}
+                </div>
             </div>
         )
     }
 
     return (
-        <div
-            role="tablist"
-            aria-label={ariaLabel}
-            className={cn(
-                'flex items-center gap-1 border-b border-slate-200/80 dark:border-slate-800 overflow-x-auto no-scrollbar',
-                className
-            )}
-        >
+        <div className={cn('relative', className)}>
+            <div
+                role="tablist"
+                aria-label={ariaLabel}
+                className="flex items-center gap-1 border-b border-slate-200/80 dark:border-slate-800 overflow-x-auto no-scrollbar pr-6"
+            >
             {tabs.map((item, idx) => {
                 const Icon = item.icon
                 const isActive = activeTab === item.id
@@ -164,6 +161,7 @@ export function TabNav<T extends string>({
                     </button>
                 )
             })}
+            </div>
         </div>
     )
 }

@@ -299,7 +299,9 @@ export default function InventarisPage() {
                                                 }>
                                                     {b.status === 'approved' ? 'Sedang Dipinjam' :
                                                      b.status === 'terlambat' ? 'Terlambat' :
-                                                     b.status === 'pending' ? 'Menunggu Validasi' : b.status}
+                                                     b.status === 'pending' ? 'Menunggu Validasi' :
+                                                     b.status === 'dikembalikan' ? 'Dikembalikan' :
+                                                     b.status === 'rejected' ? 'Ditolak' : b.status}
                                                 </Badge>
                                             </div>
                                         </div>

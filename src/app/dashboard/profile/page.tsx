@@ -392,10 +392,10 @@ export default function ProfilePage() {
                             )}
                         </div>
 
-                        <div className="max-w-md space-y-2 mx-auto lg:mx-0">
-                            <div className="flex justify-between text-xs font-bold uppercase tracking-wider text-brand-300">
+                        <div className="w-full max-w-md space-y-2 mx-auto lg:mx-0">
+                            <div className="flex w-full items-center justify-between gap-3 text-xs font-bold uppercase tracking-wider text-brand-300">
                                 <span>Progres Level {currentLevel}</span>
-                                <span>{currentXP % xpToNextLevel} / {xpToNextLevel} Poin</span>
+                                <span className="tabular-nums">{currentXP % xpToNextLevel} / {xpToNextLevel} Poin</span>
                             </div>
                             <div className="h-2.5 w-full bg-white/10 rounded-full overflow-hidden">
                                 <div 
@@ -435,7 +435,7 @@ export default function ProfilePage() {
             )}
 
             <div className="grid md:grid-cols-2 gap-4 items-start">
-                <div id="google-drive" className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between gap-3.5">
+                <div id="google-drive" className="min-w-0 overflow-hidden bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between gap-3.5">
                     <div className="flex items-start gap-3">
                         <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
                             <FolderOpen size={18} aria-hidden="true" />
@@ -542,11 +542,11 @@ export default function ProfilePage() {
                                     <div className="space-y-3 pt-1">
                                         {driveTutorialEmbedUrl ? (
                                             <div className="space-y-1.5">
-                                                <div className="rounded-xl overflow-hidden border border-brand-200/80 bg-slate-900 aspect-video">
+                                                <div className="relative aspect-video w-full rounded-xl overflow-hidden border border-brand-200/80 bg-slate-900">
                                                     <iframe
                                                         src={driveTutorialEmbedUrl}
                                                         title="Video Tutorial Menautkan Google Drive"
-                                                        className="w-full h-full border-0"
+                                                        className="absolute inset-0 w-full h-full border-0"
                                                         sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"
                                                         referrerPolicy="no-referrer"
                                                         allow="autoplay; fullscreen"
@@ -646,12 +646,12 @@ export default function ProfilePage() {
                     )}
                 </div>
 
-                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between gap-3">
-                    <div className="flex items-start gap-3">
+                <div className="min-w-0 overflow-hidden bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
                         <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                             <Link2 size={18} aria-hidden="true" />
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                             <h3 className="text-sm sm:text-base font-bold text-slate-900">Halaman Portofolio Publik</h3>
                             <p className="text-xs text-slate-500 mt-0.5">
                                 Bagikan karya tugas Anda yang sudah ACC ke siapa saja tanpa perlu login.

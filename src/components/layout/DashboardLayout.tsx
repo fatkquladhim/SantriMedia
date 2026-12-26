@@ -3,10 +3,11 @@
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
 import { BottomNav } from './BottomNav'
+import { FloatingAssistantDock } from './FloatingAssistantDock'
 import { PwaSupport } from '@/components/pwa/PwaSupport'
 import { PresenceTracker } from '@/components/presence/PresenceTracker'
 import { useAuthStore } from '@/stores/authStore'
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 
@@ -34,15 +35,17 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
     return (
         <div className="flex h-[100dvh] overflow-hidden bg-transparent">
-            <Sidebar />
+            <Suspense fallback={<div className="w-64 h-[calc(100dvh-2rem)] m-4 rounded-2xl bg-white/60 dark:bg-slate-900/60 hidden lg:block border border-slate-200/70 dark:border-slate-800/50 shrink-0" />}>
+                <Sidebar />
+            </Suspense>
 
             <div className="flex flex-col flex-1 min-w-0 bg-transparent">
                 <Header />
                 <main className={cn(
-                    'flex-1 overflow-y-auto px-4 pt-4 lg:px-8 lg:py-6 custom-scrollbar',
-                    isTaskChatRoute ? 'pb-3' : 'pb-24'
+                    'flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-4 pt-4 lg:px-8 lg:py-6 custom-scrollbar',
+                    isTaskChatRoute ? 'pb-3' : 'pb-32 lg:pb-10'
                 )}>
-                    <div className="mx-auto max-w-[1400px]">
+                    <div className="mx-auto max-w-[1400px] min-w-0">
                         <PresenceTracker />
                         <PwaSupport />
                         {children}
@@ -50,6 +53,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 </main>
             </div>
 
+            <FloatingAssistantDock />
             <BottomNav />
         </div>
     )

@@ -11,12 +11,10 @@ import {
 import { useAuthStore } from '@/stores/authStore'
 import { BrandMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
-import { KangAhmadMascot } from '@/components/onboarding/KangAhmadMascot'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch } from '@/lib/api'
 import { safeExternalUrl, safeInternalPath } from '@/lib/safeUrl'
 import { cn } from '@/lib/utils'
-import { sidebarMenuConfig } from '@/config/sidebarMenu'
 import { createClient } from '@/lib/supabase/client'
 import type { ApiListResponse, TableRow } from '@/types/api'
 
@@ -24,24 +22,33 @@ const CommandPalette = dynamic(
     () => import('./CommandPalette').then((m) => m.CommandPalette),
     { ssr: false }
 )
-const QuickGuideModal = dynamic(
-    () => import('@/components/onboarding/QuickGuide').then((m) => m.QuickGuideModal),
-    { ssr: false }
-)
-const MascotTour = dynamic(
-    () => import('@/components/onboarding/QuickGuide').then((m) => m.MascotTour),
-    { ssr: false }
-)
 
-const MENU_ITEMS = sidebarMenuConfig.flatMap((group) => group.items)
+const MOBILE_TITLES: [string, string][] = [
+    ['/dashboard/profile', 'Profil'],
+    ['/dashboard/settings', 'Setelan'],
+    ['/dashboard/tasks/', 'Diskusi'],
+    ['/dashboard/tasks', 'Tugas'],
+    ['/dashboard/izin', 'Izin Malam'],
+    ['/dashboard/inventaris', 'Inventaris'],
+    ['/dashboard/karya', 'Karya'],
+    ['/dashboard/kalender', 'Kalender'],
+    ['/dashboard/sosmed', 'Sosmed'],
+    ['/dashboard/approval/izin', 'Approval Izin'],
+    ['/dashboard/admin/staff-alat', 'Manajemen Alat'],
+    ['/dashboard/admin/inventaris', 'Pinjam Alat'],
+    ['/dashboard/sdm', 'SDM'],
+    ['/dashboard/admin/registrations', 'Pendaftaran'],
+    ['/dashboard/admin/access', 'Akses'],
+    ['/dashboard/admin/izin', 'Monitor Izin'],
+    ['/dashboard/admin/ai', 'Asisten AI'],
+    ['/dashboard/ai', 'Asisten AI'],
+    ['/dashboard/admin/divisi', 'Divisi'],
+]
 
 function getMobileTitle(pathname: string): string {
     if (pathname === '/dashboard') return 'Beranda'
-    if (pathname.startsWith('/dashboard/profile')) return 'Profil'
-    if (pathname.startsWith('/dashboard/settings')) return 'Pengaturan'
-    if (pathname.startsWith('/dashboard/tasks/')) return 'Diskusi Tugas'
-    const matched = MENU_ITEMS.find((item) => item.href !== '/dashboard' && pathname.startsWith(item.href))
-    return matched?.label || 'Beranda'
+    const hit = MOBILE_TITLES.find(([prefix]) => pathname.startsWith(prefix))
+    return hit ? hit[1] : 'Santri Media'
 }
 
 function getUserRoleLabel(user: { baseRole: string; dynamicPermissions?: string[] } | null): string {
@@ -64,7 +71,6 @@ export function Header() {
     const [isNotifOpen, setIsNotifOpen] = useState(false)
     const [isProfileOpen, setIsProfileOpen] = useState(false)
     const [isSearchOpen, setIsSearchOpen] = useState(false)
-    const [isGuideOpen, setIsGuideOpen] = useState(false)
     const notifRef = useRef<HTMLDivElement>(null)
     const profileRef = useRef<HTMLDivElement>(null)
 
@@ -224,18 +230,6 @@ export function Header() {
                     </kbd>
                 </button>
 
-                <button
-                    type="button"
-                    data-tour="guide-trigger"
-                    aria-label="Tanya Kang Ahmad (Panduan)"
-                    title="Tanya Kang Ahmad (Panduan)"
-                    onClick={() => setIsGuideOpen(true)}
-                    className="inline-flex h-10 items-center gap-2 px-2 sm:px-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/60 hover:bg-brand-50 dark:hover:bg-brand-950/40 hover:border-brand-300 dark:hover:border-brand-700 text-slate-700 dark:text-slate-200 transition-all cursor-pointer shrink-0"
-                >
-                    <KangAhmadMascot size="xs" waving={false} className="h-6 w-6 ring-1 ring-brand-200 dark:ring-brand-700 shadow-none" />
-                    <span className="hidden sm:inline text-xs font-semibold">Panduan</span>
-                </button>
-
                 <ThemeToggle variant="header" />
 
                 <div className="relative" ref={notifRef}>
@@ -375,11 +369,6 @@ export function Header() {
             {isSearchOpen && (
                 <CommandPalette isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
             )}
-
-            {isGuideOpen && (
-                <QuickGuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
-            )}
-            <MascotTour />
         </header>
     )
 }
