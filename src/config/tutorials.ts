@@ -7,7 +7,7 @@ import { safeExternalUrl } from '@/lib/safeUrl'
  */
 export const GOOGLE_DRIVE_TUTORIAL_VIDEO_URL: string =
     process.env.NEXT_PUBLIC_DRIVE_TUTORIAL_VIDEO_URL
-    || 'https://drive.google.com/file/d/1BgUTA_sSzIuMq_sN9tc2RLmA64-SjAvF/view?usp=sharing'
+    || 'https://drive.google.com/file/d/1PFR7lM0Q_Thml2J9cqSlFHv8Sr2nyJ_y/view?usp=sharing'
 
 /**
  * Mengubah URL YouTube (watch / youtu.be / shorts) atau Google Drive menjadi URL embed iframe aman.
