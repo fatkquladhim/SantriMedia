@@ -52,8 +52,8 @@ export function BottomNav() {
     }, [isMenuOpen])
 
     if (!user) return null
-    // Sembunyikan kapsul navigasi bawah saat berada di ruang chat tugas agar kolom ketik tidak tertindih.
-    if (pathname.startsWith('/dashboard/tasks/') && pathname !== '/dashboard/tasks') return null
+    // Sembunyikan kapsul navigasi bawah saat berada di ruang chat tugas atau Asisten AI agar kolom ketik tidak tertindih.
+    if ((pathname.startsWith('/dashboard/tasks/') && pathname !== '/dashboard/tasks') || pathname === '/dashboard/ai' || pathname.startsWith('/dashboard/ai/')) return null
 
     const closeMenu = () => setOpenedPath(null)
 

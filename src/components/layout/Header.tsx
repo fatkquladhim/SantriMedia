@@ -5,8 +5,7 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { 
-    Bell, CheckCircle2, ChevronDown,
-    User as UserIcon, Settings, LogOut, Trash2
+    Bell, CheckCircle2, Settings, Trash2
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { BrandMark } from '@/components/brand/Logo'
@@ -51,28 +50,14 @@ function getMobileTitle(pathname: string): string {
     return hit ? hit[1] : 'Santri Media'
 }
 
-function getUserRoleLabel(user: { baseRole: string; dynamicPermissions?: string[] } | null): string {
-    if (!user) return 'Pengguna'
-    if (user.baseRole === 'admin') return 'Admin'
-    const perms = user.dynamicPermissions || []
-    if (perms.includes('ketua_divisi')) return 'Ketua Divisi'
-    if (perms.includes('staf_sosmed')) return 'Staf Sosmed'
-    if (perms.includes('staf_kantor')) return 'Staf Kantor'
-    if (perms.includes('staf_alat')) return 'Staf Alat'
-    if (perms.includes('sdm')) return 'SDM'
-    return 'Anggota'
-}
-
 export function Header() {
-    const { user, logout } = useAuthStore()
+    const { user } = useAuthStore()
     const router = useRouter()
     const pathname = usePathname()
     const mobileTitle = getMobileTitle(pathname)
     const [isNotifOpen, setIsNotifOpen] = useState(false)
-    const [isProfileOpen, setIsProfileOpen] = useState(false)
     const [isSearchOpen, setIsSearchOpen] = useState(false)
     const notifRef = useRef<HTMLDivElement>(null)
-    const profileRef = useRef<HTMLDivElement>(null)
 
     const { data: notifData, fetchData: fetchNotifs } = useApi<ApiListResponse<TableRow<'notifications'>>>('/notifications?is_read=false', { immediate: !!user })
     const [isPinging, setIsPinging] = useState(false)
@@ -121,14 +106,10 @@ export function Header() {
             if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
                 setIsNotifOpen(false);
             }
-            if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
-                setIsProfileOpen(false);
-            }
         };
         const handleEsc = (event: KeyboardEvent) => {
             if (event.key === 'Escape') {
                 setIsNotifOpen(false);
-                setIsProfileOpen(false);
             }
         };
         document.addEventListener('mousedown', handleClickOutside);
@@ -302,68 +283,20 @@ export function Header() {
                     )}
                 </div>
 
-                <span className="hidden sm:block h-6 w-px bg-slate-200 dark:bg-slate-800 mx-0.5 shrink-0" aria-hidden="true" />
-
-                <div className="relative" ref={profileRef}>
-                    <button
-                        type="button"
-                        aria-label="Menu akun pengguna"
-                        aria-expanded={isProfileOpen}
-                        onClick={() => setIsProfileOpen(!isProfileOpen)}
-                        className="flex min-h-[44px] items-center gap-2 sm:gap-2.5 px-1.5 py-1 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-xl group cursor-pointer"
-                    >
-                        <div className="h-9 w-9 sm:h-10 sm:w-10 aspect-square rounded-full bg-brand-100 dark:bg-brand-900/50 border border-brand-200 dark:border-brand-800/50 flex items-center justify-center text-brand-700 dark:text-brand-400 font-bold overflow-hidden shrink-0 shadow-sm group-hover:ring-2 ring-brand-500/20 transition-all">
-                            {user?.avatarUrl ? (
-                                <img src={user.avatarUrl} alt="Foto profil" width={40} height={40} className="w-full h-full object-cover" />
-                            ) : (
-                                (user?.fullName?.charAt(0) || 'U').toUpperCase()
-                            )}
-                        </div>
-                        <div className="text-left hidden md:block">
-                            <p className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate max-w-[120px]">{user?.fullName || 'Pengguna'}</p>
-                            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-none mt-0.5">{getUserRoleLabel(user)}</p>
-                        </div>
-                        <ChevronDown size={14} aria-hidden="true" className={cn("text-slate-400 transition-transform duration-300", isProfileOpen && "rotate-180")} />
-                    </button>
-
-                    {isProfileOpen && (
-                        <div className="absolute top-full right-0 mt-3 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/50 rounded-2xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
-                            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20">
-                                <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Masuk sebagai</p>
-                                <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{user?.email}</p>
-                            </div>
-                            
-                            <div className="p-2">
-                                <Link 
-                                    href="/dashboard/profile"
-                                    prefetch={true}
-                                    onClick={() => setIsProfileOpen(false)}
-                                    className="flex min-h-[44px] sm:min-h-0 items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-brand-500/10 hover:text-brand-700 dark:hover:text-brand-400 rounded-xl transition-all"
-                                >
-                                    <UserIcon size={18} aria-hidden="true" /> Profil Saya
-                                </Link>
-                                <Link 
-                                    href="/dashboard/settings"
-                                    prefetch={true}
-                                    onClick={() => setIsProfileOpen(false)}
-                                    className="flex min-h-[44px] sm:min-h-0 items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-brand-500/10 hover:text-brand-700 dark:hover:text-brand-400 rounded-xl transition-all"
-                                >
-                                    <Settings size={18} aria-hidden="true" /> Pengaturan
-                                </Link>
-                                
-                                <div className="h-px bg-slate-100 dark:bg-slate-800 my-2 mx-2"></div>
-                                
-                                <button
-                                    type="button"
-                                    onClick={() => { logout(); setIsProfileOpen(false); }}
-                                    className="w-full flex min-h-[44px] sm:min-h-0 items-center gap-3 px-4 py-2.5 text-sm font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl transition-all"
-                                >
-                                    <LogOut size={18} aria-hidden="true" /> Keluar
-                                </button>
-                            </div>
-                        </div>
+                <Link
+                    href="/dashboard/settings"
+                    prefetch={true}
+                    aria-label="Pengaturan dan akun"
+                    title="Pengaturan & Akun"
+                    className={cn(
+                        'flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                        pathname.startsWith('/dashboard/settings')
+                            ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'
+                            : 'text-slate-500 hover:text-brand-600 hover:bg-slate-100/80 dark:text-slate-400 dark:hover:text-brand-400 dark:hover:bg-slate-800'
                     )}
-                </div>
+                >
+                    <Settings size={20} aria-hidden="true" />
+                </Link>
             </div>
 
             {isSearchOpen && (

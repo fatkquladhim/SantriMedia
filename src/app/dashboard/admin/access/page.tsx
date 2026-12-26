@@ -234,8 +234,8 @@ function RBACTab() {
                 </div>
             )}
 
-            <div className="grid gap-4 lg:gap-0 lg:grid-cols-12 h-auto lg:h-[calc(100vh-280px)] border border-slate-200/80 rounded-2xl lg:overflow-hidden bg-white shadow-sm">
-                <div className="min-w-0 lg:col-span-4 border-b lg:border-b-0 lg:border-r bg-slate-50/30 flex flex-col max-h-[45dvh] lg:max-h-none min-h-[240px] lg:h-full">
+            <div className="grid gap-4 lg:gap-0 lg:grid-cols-12 h-auto lg:h-[calc(100vh-280px)] lg:border lg:border-slate-200/80 lg:rounded-2xl lg:overflow-hidden lg:bg-white lg:shadow-sm">
+                <div className="min-w-0 lg:col-span-4 rounded-2xl lg:rounded-none border border-slate-200/80 lg:border-0 lg:border-r bg-white lg:bg-slate-50/30 overflow-hidden flex flex-col max-h-[45dvh] lg:max-h-none min-h-[240px] lg:h-full">
                     <div className="p-3.5 sm:p-4 border-b bg-white">
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} aria-hidden="true" />
@@ -303,7 +303,7 @@ function RBACTab() {
                     </div>
                 </div>
 
-                <div className="min-w-0 lg:col-span-8 flex flex-col h-full bg-slate-50/20 min-h-[500px]">
+                <div className="min-w-0 lg:col-span-8 flex flex-col h-full lg:bg-slate-50/20 lg:min-h-[500px]">
                     {!selectedUserId ? (
                         <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
                             <div className="h-20 w-20 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-5">
@@ -332,7 +332,7 @@ function RBACTab() {
                             <Button variant="outline" className="mt-6" onClick={() => fetchUserDetail()}>Coba Lagi</Button>
                         </div>
                     ) : (
-                        <div className="flex-1 lg:overflow-y-auto p-4 lg:p-6 space-y-4 lg:space-y-6 custom-scrollbar">
+                        <div className="flex-1 lg:overflow-y-auto p-0 lg:p-6 space-y-4 lg:space-y-6 custom-scrollbar">
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 p-4 sm:p-6 rounded-2xl bg-white border border-slate-200/80 shadow-sm relative overflow-hidden">
                                 <div className="flex items-center gap-3.5 sm:gap-5 relative z-10 min-w-0">
                                     <UserAvatar

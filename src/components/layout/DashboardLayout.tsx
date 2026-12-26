@@ -15,6 +15,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     const router = useRouter()
     const pathname = usePathname()
     const isTaskChatRoute = pathname.startsWith('/dashboard/tasks/') && pathname !== '/dashboard/tasks'
+    const isAiChatRoute = pathname === '/dashboard/ai' || pathname.startsWith('/dashboard/ai/')
+    const isFullScreenChatRoute = isTaskChatRoute || isAiChatRoute
     const [hydrated, setHydrated] = useState(() => useAuthStore.persist.hasHydrated())
 
     useEffect(() => {
@@ -42,10 +44,15 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <div className="flex flex-col flex-1 min-w-0 bg-transparent">
                 <Header />
                 <main className={cn(
-                    'flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-4 pt-4 lg:px-8 lg:py-6 custom-scrollbar',
-                    isTaskChatRoute ? 'pb-3' : 'pb-32 lg:pb-10'
+                    'flex-1 overflow-x-hidden custom-scrollbar',
+                    isAiChatRoute
+                        ? 'overflow-hidden px-3 sm:px-4 pt-2 pb-2 lg:px-8 lg:py-3 flex flex-col'
+                        : cn(
+                            'overflow-y-auto px-3.5 sm:px-4 pt-4 lg:px-8 lg:py-6',
+                            isFullScreenChatRoute ? 'pb-3' : 'pb-32 lg:pb-10'
+                        )
                 )}>
-                    <div className="mx-auto max-w-[1400px] min-w-0">
+                    <div className={cn('mx-auto max-w-[1400px] min-w-0', isAiChatRoute && 'w-full flex-1 flex flex-col min-h-0')}>
                         <PresenceTracker />
                         <PwaSupport />
                         {children}

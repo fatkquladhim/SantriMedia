@@ -277,8 +277,8 @@ export default function ProfilKasTab() {
 
                 {/* Right Side */}
                 <div className="lg:col-span-2 space-y-5 sm:space-y-6">
-                    {/* Kas Card */}
-                    <Card className="p-4 sm:p-6 rounded-2xl">
+                    {/* Kas Card - flat on mobile to prevent nested card-in-card clutter */}
+                    <Card className="p-0 sm:p-6 rounded-none sm:rounded-2xl border-0 sm:border bg-transparent sm:bg-white shadow-none sm:shadow-sm">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 mb-5">
                             <div>
                                 <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
@@ -309,7 +309,7 @@ export default function ProfilKasTab() {
                             </div>
                         </div>
 
-                        <form onSubmit={handleRecordKas} className="mt-5 space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                        <form onSubmit={handleRecordKas} className="mt-5 space-y-3 rounded-2xl border border-slate-200 bg-white sm:bg-slate-50/60 p-4">
                             <p className="text-xs font-black uppercase tracking-wider text-slate-500">Catat Mutasi Manual</p>
                             {kasError && (
                                 <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{kasError}</div>

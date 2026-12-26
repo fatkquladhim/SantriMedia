@@ -221,9 +221,9 @@ export function PortfolioDetailModal({ item, onClose, allowDownload = false }: P
                                 src={previewEmbedUrl}
                                 title={item.judul}
                                 className="absolute inset-0 w-full h-full border-0"
-                                sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
                                 referrerPolicy="no-referrer"
-                                allow="autoplay"
+                                allow="autoplay; fullscreen"
+                                allowFullScreen
                             />
                         </div>
                     ) : previewDirectImg && item.evidence_url ? (

@@ -1,28 +1,31 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import {
-    Bot, Send, Settings2, Trash2, Copy, Check, Loader2, AlertCircle,
-    Users, Award, Wrench, RefreshCw, CheckCircle2, ShieldCheck, KeyRound,
+    ArrowLeft, ArrowUp, Award, Bot, Check, Copy, KeyRound, Loader2,
+    Plus, Settings2, ShieldCheck, SquarePen, Users, Wrench, AlertCircle, X,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
+import {
+    type AiClientConfig,
+    buildAiRequestHeaders,
+    getPresetById,
+    loadAiClientConfig,
+} from '@/lib/aiConfig'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
-import { TabNav, type TabItem } from '@/components/ui/TabNav'
 import type { ApiDataResponse, ApiListResponse, DivisionSummary, UserApi } from '@/types/api'
 
-const CONFIG_STORAGE_KEY = 'sm_ai_byok_config_v1'
-const KEY_STORAGE_KEY = 'sm_ai_byok_key_v1'
-const DEFAULT_BASE_URL = 'https://openrouter.ai/api/v1'
-const DEFAULT_MODEL = 'openrouter/free'
+type AiToolId = 'task-dispatch' | 'grade-recommend' | 'inventory-anomaly'
 
 interface AiToolItem {
-    id: 'task-dispatch' | 'grade-recommend' | 'inventory-anomaly'
+    id: AiToolId
     label: string
     desc: string
 }
@@ -39,43 +42,9 @@ interface ChatMessage {
     id: string
     role: 'user' | 'assistant'
     content: string
-}
-
-interface AiModelItem {
-    id: string
-    name: string
-    is_free?: boolean
-}
-
-interface ByokConfig {
-    baseUrl: string
-    apiKey: string
-    model: string
-}
-
-function loadByokConfig(): ByokConfig {
-    if (typeof window === 'undefined') {
-        return { baseUrl: DEFAULT_BASE_URL, apiKey: '', model: DEFAULT_MODEL }
-    }
-    try {
-        const raw = JSON.parse(localStorage.getItem(CONFIG_STORAGE_KEY) || '{}')
-        const apiKey = sessionStorage.getItem(KEY_STORAGE_KEY) || ''
-        return {
-            baseUrl: raw.baseUrl || DEFAULT_BASE_URL,
-            apiKey,
-            model: raw.model || DEFAULT_MODEL,
-        }
-    } catch {
-        return { baseUrl: DEFAULT_BASE_URL, apiKey: '', model: DEFAULT_MODEL }
-    }
-}
-
-function buildAiHeaders(cfg: ByokConfig): Record<string, string> {
-    const h: Record<string, string> = {}
-    if (cfg.baseUrl.trim()) h['X-AI-Base-Url'] = cfg.baseUrl.trim()
-    if (cfg.apiKey.trim()) h['X-AI-Api-Key'] = cfg.apiKey.trim()
-    if (cfg.model.trim()) h['X-AI-Model'] = cfg.model.trim()
-    return h
+    toolKind?: AiToolId
+    toolTitle?: string
+    toolData?: Record<string, unknown>
 }
 
 function getCurrentMonthPeriod() {
@@ -83,39 +52,43 @@ function getCurrentMonthPeriod() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
-type WorkspaceTab = 'chat' | 'tools'
+function shortModelLabel(model: string): string {
+    const clean = model.trim()
+    if (!clean) return 'Default'
+    const parts = clean.split('/')
+    return parts[parts.length - 1] || clean
+}
+
+function toolMeta(id: AiToolId) {
+    if (id === 'task-dispatch') {
+        return { icon: Users, tint: 'text-brand-600 bg-brand-50 dark:bg-brand-950/50 dark:text-brand-400' }
+    }
+    if (id === 'grade-recommend') {
+        return { icon: Award, tint: 'text-amber-600 bg-amber-50 dark:bg-amber-950/50 dark:text-amber-400' }
+    }
+    return { icon: Wrench, tint: 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400' }
+}
 
 export default function AiAssistantPage() {
     const { user } = useAuthStore()
-    const [activeTab, setActiveTab] = useState<WorkspaceTab>('chat')
-    const [cfg, setCfg] = useState<ByokConfig>(() => loadByokConfig())
-    const [isSettingsOpen, setIsSettingsOpen] = useState(false)
-    const [models, setModels] = useState<AiModelItem[]>([])
-    const [loadingModels, setLoadingModels] = useState(false)
-    const [testingConn, setTestingConn] = useState(false)
-    const [settingsMsg, setSettingsMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
-
+    const [cfg, setCfg] = useState<AiClientConfig>(() => loadAiClientConfig())
     const [messages, setMessages] = useState<ChatMessage[]>([])
     const [input, setInput] = useState('')
     const [isSending, setIsSending] = useState(false)
+    const [sendingLabel, setSendingLabel] = useState('Sedang menyusun jawaban...')
     const [chatError, setChatError] = useState<string | null>(null)
     const [copiedId, setCopiedId] = useState<string | null>(null)
-    const chatBottomRef = useRef<HTMLDivElement>(null)
 
-    // Specialist tool states
+    const [isToolMenuOpen, setIsToolMenuOpen] = useState(false)
+    const [activeToolModal, setActiveToolModal] = useState<'task-dispatch' | 'grade-recommend' | null>(null)
     const [dispatchDivisiId, setDispatchDivisiId] = useState('')
     const [dispatchDesc, setDispatchDesc] = useState('')
-    const [dispatchLoading, setDispatchLoading] = useState(false)
-    const [dispatchResult, setDispatchResult] = useState<Record<string, unknown> | null>(null)
-
     const [gradeUserId, setGradeUserId] = useState('')
     const [gradePeriode, setGradePeriode] = useState(getCurrentMonthPeriod)
-    const [gradeLoading, setGradeLoading] = useState(false)
-    const [gradeResult, setGradeResult] = useState<Record<string, unknown> | null>(null)
 
-    const [anomalyLoading, setAnomalyLoading] = useState(false)
-    const [anomalyResult, setAnomalyResult] = useState<Record<string, unknown> | null>(null)
-    const [toolError, setToolError] = useState<string | null>(null)
+    const chatBottomRef = useRef<HTMLDivElement>(null)
+    const textareaRef = useRef<HTMLTextAreaElement>(null)
+    const toolMenuRef = useRef<HTMLDivElement>(null)
 
     const { data: capRes, isLoading: loadingCaps } = useApi<ApiDataResponse<AiCapabilities>>('/ai/capabilities', { immediate: !!user })
     const caps = capRes?.data
@@ -123,68 +96,64 @@ export default function AiAssistantPage() {
     const hasTools = tools.length > 0
     const canDispatch = tools.some((t) => t.id === 'task-dispatch')
     const canGrade = tools.some((t) => t.id === 'grade-recommend')
-    const canAnomaly = tools.some((t) => t.id === 'inventory-anomaly')
 
     const { data: divisiRes } = useApi<ApiListResponse<DivisionSummary>>('/divisi', { immediate: Boolean(user && canDispatch) })
     const { data: usersRes } = useApi<ApiListResponse<UserApi>>('/users?limit=100', { immediate: Boolean(user && canGrade) })
     const divisions = divisiRes?.data || []
     const members = (usersRes?.data || []).filter((u) => u.base_role === 'user')
 
+    // Sinkronkan ulang konfigurasi LLM jika pengguna baru selesai mengubahnya di Pengaturan.
+    useEffect(() => {
+        const refreshCfg = () => setCfg(loadAiClientConfig())
+        refreshCfg()
+        window.addEventListener('focus', refreshCfg)
+        return () => window.removeEventListener('focus', refreshCfg)
+    }, [])
+
     useEffect(() => {
         chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' })
     }, [messages, isSending])
 
-    const isAiReady = Boolean(cfg.apiKey.trim() || caps?.server_key_configured)
+    // Auto-resize textarea tanpa scrollbar kasar untuk 1-4 baris teks.
+    useEffect(() => {
+        const el = textareaRef.current
+        if (!el) return
+        el.style.height = 'auto'
+        const nextHeight = Math.min(el.scrollHeight, 144)
+        el.style.height = `${nextHeight}px`
+        el.style.overflowY = el.scrollHeight > 144 ? 'auto' : 'hidden'
+    }, [input])
 
-    const saveConfig = (next: ByokConfig) => {
-        setCfg(next)
-        try {
-            localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify({
-                baseUrl: next.baseUrl.trim() || DEFAULT_BASE_URL,
-                model: next.model.trim() || DEFAULT_MODEL,
-            }))
-            if (next.apiKey.trim()) {
-                sessionStorage.setItem(KEY_STORAGE_KEY, next.apiKey.trim())
-            } else {
-                sessionStorage.removeItem(KEY_STORAGE_KEY)
+    useEffect(() => {
+        if (!isToolMenuOpen) return
+        const onClick = (e: MouseEvent) => {
+            if (toolMenuRef.current && !toolMenuRef.current.contains(e.target as Node)) {
+                setIsToolMenuOpen(false)
             }
+        }
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setIsToolMenuOpen(false)
+        }
+        document.addEventListener('mousedown', onClick)
+        document.addEventListener('keydown', onKey)
+        return () => {
+            document.removeEventListener('mousedown', onClick)
+            document.removeEventListener('keydown', onKey)
+        }
+    }, [isToolMenuOpen])
+
+    if (!user) return null
+
+    const activePreset = getPresetById(cfg.provider)
+    const isAiReady = Boolean(cfg.apiKey.trim() || caps?.server_key_configured)
+    const firstName = user.fullName?.split(' ')[0] || 'Sobat'
+
+    const copyText = async (id: string, text: string) => {
+        try {
+            await navigator.clipboard.writeText(text)
+            setCopiedId(id)
+            window.setTimeout(() => setCopiedId(null), 1600)
         } catch {}
-    }
-
-    const handleLoadModels = async () => {
-        setLoadingModels(true)
-        setSettingsMsg(null)
-        try {
-            const res = await apiFetch<ApiDataResponse<AiModelItem[]>>('/ai/models', {
-                method: 'POST',
-                headers: buildAiHeaders(cfg),
-                body: JSON.stringify({ base_url: cfg.baseUrl, model: cfg.model }),
-            })
-            setModels(res.data || [])
-            setSettingsMsg({ type: 'success', text: `Berhasil memuat ${(res.data || []).length} model chat.` })
-        } catch (err) {
-            setSettingsMsg({ type: 'error', text: getApiErrorMessage(err, 'Gagal memuat daftar model.') })
-        } finally {
-            setLoadingModels(false)
-        }
-    }
-
-    const handleTestConnection = async () => {
-        setTestingConn(true)
-        setSettingsMsg(null)
-        try {
-            saveConfig(cfg)
-            const res = await apiFetch<ApiDataResponse<{ model: string; reply: string }>>('/ai/test', {
-                method: 'POST',
-                headers: buildAiHeaders(cfg),
-                body: JSON.stringify({ base_url: cfg.baseUrl, model: cfg.model }),
-            })
-            setSettingsMsg({ type: 'success', text: `Terhubung ke ${res.data?.model || cfg.model}.` })
-        } catch (err) {
-            setSettingsMsg({ type: 'error', text: getApiErrorMessage(err, 'Koneksi AI gagal.') })
-        } finally {
-            setTestingConn(false)
-        }
     }
 
     const sendMessage = async (textOverride?: string) => {
@@ -195,12 +164,13 @@ export default function AiAssistantPage() {
         const historyPayload = messages.slice(-6).map((m) => ({ role: m.role, content: m.content }))
         setMessages((prev) => [...prev, userMsg])
         if (!textOverride) setInput('')
+        setSendingLabel('Sedang menyusun jawaban...')
         setIsSending(true)
 
         try {
             const res = await apiFetch<ApiDataResponse<{ reply: string }>>('/ai/chat', {
                 method: 'POST',
-                headers: buildAiHeaders(cfg),
+                headers: buildAiRequestHeaders(cfg),
                 body: JSON.stringify({ message: text, history: historyPayload }),
             })
             const replyText = res.data?.reply || 'Maaf, belum ada jawaban dari AI.'
@@ -212,493 +182,627 @@ export default function AiAssistantPage() {
         }
     }
 
-    const copyText = async (id: string, text: string) => {
+    const runInventoryAnomaly = async () => {
+        if (isSending) return
+        setIsToolMenuOpen(false)
+        setChatError(null)
+        setMessages((prev) => [
+            ...prev,
+            { id: `u-${Date.now()}`, role: 'user', content: 'Jalankan Deteksi Anomali Inventaris sekarang.' },
+        ])
+        setSendingLabel('Memindai data peminjaman & kondisi alat...')
+        setIsSending(true)
         try {
-            await navigator.clipboard.writeText(text)
-            setCopiedId(id)
-            window.setTimeout(() => setCopiedId(null), 1600)
-        } catch {}
+            const res = await apiFetch<ApiDataResponse<Record<string, unknown>>>('/ai/inventory-anomaly', {
+                headers: buildAiRequestHeaders(cfg),
+            })
+            const data = res.data || {}
+            const summary = String(data.summary || data.raw || 'Pemindaian inventaris selesai.')
+            setMessages((prev) => [
+                ...prev,
+                {
+                    id: `a-${Date.now()}`,
+                    role: 'assistant',
+                    content: summary,
+                    toolKind: 'inventory-anomaly',
+                    toolTitle: 'Hasil Deteksi Anomali Inventaris',
+                    toolData: data,
+                },
+            ])
+        } catch (err) {
+            setChatError(getApiErrorMessage(err, 'Gagal mendeteksi anomali alat.'))
+        } finally {
+            setIsSending(false)
+        }
     }
 
     const runTaskDispatch = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!dispatchDesc.trim()) return
-        setDispatchLoading(true)
-        setToolError(null)
+        if (!dispatchDesc.trim() || isSending) return
+        const desc = dispatchDesc.trim()
+        const targetDivId = dispatchDivisiId || user.divisiId || undefined
+        const divName = divisions.find((d) => d.id === targetDivId)?.nama
+        setActiveToolModal(null)
+        setDispatchDesc('')
+        setChatError(null)
+        setMessages((prev) => [
+            ...prev,
+            {
+                id: `u-${Date.now()}`,
+                role: 'user',
+                content: `Rekomendasi Bagi Tugas${divName ? ` (${divName})` : ''}: ${desc}`,
+            },
+        ])
+        setSendingLabel('Menganalisis beban kerja anggota divisi...')
+        setIsSending(true)
         try {
             const res = await apiFetch<ApiDataResponse<Record<string, unknown>>>('/ai/task-dispatch', {
                 method: 'POST',
-                headers: buildAiHeaders(cfg),
-                body: JSON.stringify({
-                    divisi_id: dispatchDivisiId || user?.divisiId || undefined,
-                    task_description: dispatchDesc.trim(),
-                }),
+                headers: buildAiRequestHeaders(cfg),
+                body: JSON.stringify({ divisi_id: targetDivId, task_description: desc }),
             })
-            setDispatchResult(res.data || null)
+            const data = res.data || {}
+            const recName = String(data.recommended_name || data.recommendation || 'Lihat hasil')
+            const reason = String(data.reason || data.raw || '')
+            setMessages((prev) => [
+                ...prev,
+                {
+                    id: `a-${Date.now()}`,
+                    role: 'assistant',
+                    content: `Rekomendasi: ${recName}${reason ? `\n${reason}` : ''}`,
+                    toolKind: 'task-dispatch',
+                    toolTitle: 'Rekomendasi Bagi Tugas',
+                    toolData: data,
+                },
+            ])
         } catch (err) {
-            setToolError(getApiErrorMessage(err, 'Gagal menjalankan rekomendasi bagi tugas.'))
+            setChatError(getApiErrorMessage(err, 'Gagal menjalankan rekomendasi bagi tugas.'))
         } finally {
-            setDispatchLoading(false)
+            setIsSending(false)
         }
     }
 
     const runGradeRecommend = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!gradeUserId) return
-        setGradeLoading(true)
-        setToolError(null)
+        if (!gradeUserId || isSending) return
+        const memberName = members.find((m) => m.id === gradeUserId)?.full_name || 'Anggota'
+        const targetId = gradeUserId
+        const periode = gradePeriode
+        setActiveToolModal(null)
+        setChatError(null)
+        setMessages((prev) => [
+            ...prev,
+            {
+                id: `u-${Date.now()}`,
+                role: 'user',
+                content: `Analisis Evaluasi & Grade untuk ${memberName} periode ${periode}.`,
+            },
+        ])
+        setSendingLabel('Menghitung performa & rekomendasi grade...')
+        setIsSending(true)
         try {
             const res = await apiFetch<ApiDataResponse<Record<string, unknown>>>(
-                `/ai/grade-recommend/${gradeUserId}?periode=${encodeURIComponent(gradePeriode)}`,
-                { headers: buildAiHeaders(cfg) }
+                `/ai/grade-recommend/${targetId}?periode=${encodeURIComponent(periode)}`,
+                { headers: buildAiRequestHeaders(cfg) }
             )
-            setGradeResult(res.data || null)
+            const data = res.data || {}
+            const grade = String(data.recommended_grade || '-')
+            const score = data.skor_teknis !== undefined ? ` (Skor ${data.skor_teknis})` : ''
+            const note = String(data.catatan_ai || data.raw || '')
+            setMessages((prev) => [
+                ...prev,
+                {
+                    id: `a-${Date.now()}`,
+                    role: 'assistant',
+                    content: `Grade ${grade}${score} untuk ${memberName}${note ? `\n${note}` : ''}`,
+                    toolKind: 'grade-recommend',
+                    toolTitle: `Analisis Evaluasi: ${memberName} (${periode})`,
+                    toolData: data,
+                },
+            ])
         } catch (err) {
-            setToolError(getApiErrorMessage(err, 'Gagal menjalankan analisis evaluasi.'))
+            setChatError(getApiErrorMessage(err, 'Gagal menjalankan analisis evaluasi.'))
         } finally {
-            setGradeLoading(false)
+            setIsSending(false)
         }
     }
 
-    const runInventoryAnomaly = async () => {
-        setAnomalyLoading(true)
-        setToolError(null)
-        try {
-            const res = await apiFetch<ApiDataResponse<Record<string, unknown>>>('/ai/inventory-anomaly', {
-                headers: buildAiHeaders(cfg),
-            })
-            setAnomalyResult(res.data || null)
-        } catch (err) {
-            setToolError(getApiErrorMessage(err, 'Gagal mendeteksi anomali alat.'))
-        } finally {
-            setAnomalyLoading(false)
+    const handleTriggerTool = (id: AiToolId) => {
+        setIsToolMenuOpen(false)
+        if (id === 'inventory-anomaly') {
+            void runInventoryAnomaly()
+        } else {
+            setActiveToolModal(id)
         }
     }
 
-    if (!user) return null
+    const renderToolCard = (m: ChatMessage) => {
+        const d = m.toolData || {}
+        if (m.toolKind === 'task-dispatch') {
+            return (
+                <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/25 p-3.5 sm:p-4 space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                        <Users size={14} aria-hidden="true" />
+                        <span>{m.toolTitle}</span>
+                    </div>
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        Rekomendasi: {String(d.recommended_name || d.recommendation || 'Lihat catatan')}
+                    </p>
+                    {Boolean(d.reason || d.raw) && (
+                        <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                            {String(d.reason || d.raw)}
+                        </p>
+                    )}
+                </div>
+            )
+        }
 
-    const workspaceTabs: TabItem<WorkspaceTab>[] = [
-        { id: 'chat', label: 'Chat Asisten', icon: Bot },
-        { id: 'tools', label: `Alat Khusus (${tools.length})`, icon: Wrench },
-    ]
+        if (m.toolKind === 'grade-recommend') {
+            return (
+                <div className="rounded-2xl border border-brand-200/80 dark:border-brand-900/60 bg-brand-50/40 dark:bg-brand-950/25 p-3.5 sm:p-4 space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-brand-700 dark:text-brand-400">
+                        <Award size={14} aria-hidden="true" />
+                        <span>{m.toolTitle}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="info" className="font-bold">Grade {String(d.recommended_grade || '-')}</Badge>
+                        {d.skor_teknis !== undefined && (
+                            <span className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
+                                Skor Teknis: {String(d.skor_teknis)}
+                            </span>
+                        )}
+                    </div>
+                    {Boolean(d.catatan_ai || d.raw) && (
+                        <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                            {String(d.catatan_ai || d.raw)}
+                        </p>
+                    )}
+                </div>
+            )
+        }
+
+        if (m.toolKind === 'inventory-anomaly') {
+            const overdue = Array.isArray(d.overdue_borrows) ? d.overdue_borrows : []
+            const maintenance = Array.isArray(d.maintenance_alerts) ? d.maintenance_alerts : []
+            return (
+                <div className="rounded-2xl border border-rose-200/80 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20 p-3.5 sm:p-4 space-y-2.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-rose-700 dark:text-rose-400">
+                        <Wrench size={14} aria-hidden="true" />
+                        <span>{m.toolTitle}</span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+                        {String(d.summary || d.raw || 'Pemindaian selesai.')}
+                    </p>
+                    {overdue.length > 0 && (
+                        <div className="space-y-1 pt-1 border-t border-rose-200/60 dark:border-rose-900/50">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
+                                Peminjaman Terlambat ({overdue.length})
+                            </p>
+                            <ul className="list-disc pl-4 space-y-0.5 text-xs text-slate-700 dark:text-slate-300">
+                                {overdue.map((item, idx) => (
+                                    <li key={idx}>
+                                        {typeof item === 'string'
+                                            ? item
+                                            : String((item as Record<string, unknown>).nama_alat || (item as Record<string, unknown>).reason || JSON.stringify(item))}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                    {maintenance.length > 0 && (
+                        <div className="space-y-1 pt-1 border-t border-rose-200/60 dark:border-rose-900/50">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                                Perlu Perawatan ({maintenance.length})
+                            </p>
+                            <ul className="list-disc pl-4 space-y-0.5 text-xs text-slate-700 dark:text-slate-300">
+                                {maintenance.map((item, idx) => (
+                                    <li key={idx}>
+                                        {typeof item === 'string'
+                                            ? item
+                                            : String((item as Record<string, unknown>).nama_alat || (item as Record<string, unknown>).reason || JSON.stringify(item))}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                </div>
+            )
+        }
+
+        return null
+    }
 
     return (
-        <div className="space-y-4 pb-6">
-            {/* Compact Header Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs">
-                <div className="flex items-start gap-3 min-w-0">
-                    <div className="h-10 w-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0">
-                        <Bot size={20} aria-hidden="true" />
-                    </div>
-                    <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-tight">
-                                Asisten Santri Media
-                            </h1>
-                            {caps && (
-                                <Badge variant="info" className="text-[11px] font-bold">
-                                    {caps.role_label}
-                                </Badge>
-                            )}
-                        </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
-                            <ShieldCheck size={13} className="text-emerald-500 shrink-0" aria-hidden="true" />
-                            <span className="truncate">{caps?.scope_summary || 'Konteks data dibatasi otomatis sesuai izin peran Anda.'}</span>
-                        </p>
-                    </div>
+        <div className="flex-1 flex flex-col min-h-0 w-full max-w-3xl mx-auto">
+            {/* Minimal Single-Row Top Strip (Gemini / ChatGPT / Claude style) */}
+            <div className="shrink-0 flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/70 dark:border-slate-800/80">
+                <div className="flex items-center gap-1.5 min-w-0">
+                    <Link
+                        href="/dashboard"
+                        aria-label="Kembali ke Beranda"
+                        className="lg:hidden flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 shrink-0 transition-colors"
+                    >
+                        <ArrowLeft size={18} aria-hidden="true" />
+                    </Link>
+                    <Link
+                        href="/dashboard/settings?tab=ai"
+                        className="inline-flex items-center gap-2 min-w-0 max-w-full rounded-xl px-2.5 py-1.5 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors"
+                        title="Ubah provider & model LLM di Pengaturan"
+                    >
+                        <span
+                            className={`h-2 w-2 rounded-full shrink-0 ${isAiReady ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                            aria-hidden="true"
+                        />
+                        <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
+                            {cfg.apiKey.trim()
+                                ? `${activePreset.name} · ${shortModelLabel(cfg.model)}`
+                                : caps?.server_key_configured
+                                    ? 'Asisten AI · Siap Pakai'
+                                    : 'Atur Model LLM'}
+                        </span>
+                    </Link>
+                    {caps?.role_label && (
+                        <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+                            <ShieldCheck size={12} className="text-emerald-500" aria-hidden="true" />
+                            {caps.role_label}
+                        </span>
+                    )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
-                        isAiReady
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-amber-50 text-amber-700 border-amber-200'
-                    }`}>
-                        <span className={`h-2 w-2 rounded-full ${isAiReady ? 'bg-emerald-500' : 'bg-amber-500'}`} aria-hidden="true" />
-                        {cfg.apiKey.trim() ? 'Kunci BYOK' : caps?.server_key_configured ? 'Siap Pakai' : 'Perlu API Key'}
-                    </span>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => { setSettingsMsg(null); setIsSettingsOpen(true) }}
-                        className="rounded-xl"
+                <div className="flex items-center gap-1 shrink-0">
+                    {messages.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => { setMessages([]); setChatError(null) }}
+                            className="inline-flex h-9 items-center gap-1.5 px-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                            title="Mulai percakapan baru"
+                        >
+                            <SquarePen size={15} aria-hidden="true" />
+                            <span className="hidden sm:inline">Chat Baru</span>
+                        </button>
+                    )}
+                    <Link
+                        href="/dashboard/settings?tab=ai"
+                        aria-label="Setelan Model AI"
+                        title="Setelan Provider & API Key LLM"
+                        className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:text-brand-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-brand-400 dark:hover:bg-slate-800 transition-colors"
                     >
-                        <Settings2 size={15} aria-hidden="true" /> Pengaturan AI
-                    </Button>
+                        <Settings2 size={17} aria-hidden="true" />
+                    </Link>
                 </div>
             </div>
 
-            {hasTools && (
-                <TabNav
-                    tabs={workspaceTabs}
-                    activeTab={activeTab}
-                    onChange={setActiveTab}
-                    ariaLabel="Mode Asisten AI"
-                />
-            )}
+            {/* Frameless Scrollable Conversation Canvas */}
+            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-0.5 py-4">
+                {messages.length === 0 ? (
+                    <div className="min-h-full flex flex-col">
+                        <div className="my-auto w-full max-w-xl mx-auto flex flex-col items-center text-center space-y-5 py-4">
+                            <div className="h-12 w-12 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-sm shadow-brand-600/25">
+                                <Bot size={24} aria-hidden="true" />
+                            </div>
 
-            {/* TAB 1: CHAT ASISTEN (UNTUK SEMUA USER SESUAI IZIN) */}
-            {activeTab === 'chat' && (
-                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col min-h-[480px] h-[calc(100dvh-17.5rem)] lg:h-[calc(100dvh-16rem)] overflow-hidden">
-                    <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 text-xs text-slate-500">
-                        <span>Percakapan dibatasi aman pada data sesuai hak akses Anda.</span>
-                        {messages.length > 0 && (
-                            <button
-                                type="button"
-                                onClick={() => { setMessages([]); setChatError(null) }}
-                                className="inline-flex items-center gap-1 font-semibold text-slate-500 hover:text-rose-600 cursor-pointer"
-                            >
-                                <Trash2 size={13} aria-hidden="true" /> Bersihkan
-                            </button>
-                        )}
-                    </div>
+                            <div className="space-y-1.5 px-2">
+                                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+                                    Halo, {firstName}. Ada yang bisa dibantu?
+                                </h1>
+                                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                                    {caps?.scope_summary || 'Percakapan dibatasi aman pada data sesuai hak akses akun Anda.'}
+                                </p>
+                            </div>
 
-                    <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3.5 custom-scrollbar">
-                        {messages.length === 0 ? (
-                            <div className="h-full flex flex-col items-center justify-center text-center max-w-lg mx-auto space-y-4 py-6">
-                                <div className="h-12 w-12 rounded-2xl bg-brand-50 dark:bg-brand-950/50 text-brand-600 flex items-center justify-center border border-brand-200/70">
-                                    <Bot size={24} aria-hidden="true" />
-                                </div>
-                                <div className="space-y-1">
-                                    <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                                        Apa yang bisa dibantu hari ini, {user.fullName?.split(' ')[0] || 'Sobat'}?
-                                    </h2>
-                                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                                        Pilih pertanyaan cepat di bawah atau tulis kebutuhan Anda langsung.
-                                    </p>
-                                </div>
-                                {!isAiReady && !loadingCaps && (
-                                    <div className="w-full rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 flex flex-col sm:flex-row items-center justify-between gap-2">
-                                        <span>API Key belum aktif. Masukkan kunci OpenRouter Anda di Pengaturan AI.</span>
-                                        <Button type="button" size="sm" variant="outline" onClick={() => setIsSettingsOpen(true)} className="rounded-lg shrink-0">
-                                            <KeyRound size={13} aria-hidden="true" /> Atur Kunci
-                                        </Button>
+                            {!isAiReady && !loadingCaps && (
+                                <div className="w-full rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/30 p-3.5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div className="space-y-0.5">
+                                        <p className="text-xs font-bold text-amber-900 dark:text-amber-300">
+                                            Hubungkan API Key LLM Gratis
+                                        </p>
+                                        <p className="text-xs text-amber-800/90 dark:text-amber-200/80">
+                                            Pilih Google Gemini, Groq, OpenRouter, DeepSeek, atau OpenAI di Setelan AI.
+                                        </p>
                                     </div>
-                                )}
+                                    <Link
+                                        href="/dashboard/settings?tab=ai"
+                                        className="inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 transition-colors"
+                                    >
+                                        <KeyRound size={14} aria-hidden="true" /> Atur di Setelan
+                                    </Link>
+                                </div>
+                            )}
+
+                            {/* Prompt Starters */}
+                            {(caps?.quick_prompts || []).length > 0 && (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
-                                    {(caps?.quick_prompts || []).map((qp) => (
+                                    {(caps?.quick_prompts || []).slice(0, 4).map((qp) => (
                                         <button
                                             key={qp.label}
                                             type="button"
                                             onClick={() => sendMessage(qp.prompt)}
                                             disabled={isSending}
-                                            className="text-left rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 hover:border-brand-400 hover:bg-brand-50/40 px-3.5 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                                            className="text-left rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 hover:border-brand-400 hover:bg-brand-50/40 dark:hover:bg-slate-800/80 px-4 py-3 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
                                         >
                                             {qp.label}
                                         </button>
                                     ))}
                                 </div>
-                            </div>
-                        ) : (
-                            messages.map((m) => (
-                                <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                    <div className={`max-w-[88%] sm:max-w-[78%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words ${
-                                        m.role === 'user'
-                                            ? 'bg-brand-600 text-white rounded-br-sm'
-                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-sm border border-slate-200/70 dark:border-slate-700'
-                                    }`}>
-                                        {m.content}
-                                        {m.role === 'assistant' && (
-                                            <div className="mt-2 pt-1.5 border-t border-slate-200/60 dark:border-slate-700 flex justify-end">
+                            )}
+
+                            {/* Integrated Specialist Tools (merged directly in chat) */}
+                            {hasTools && (
+                                <div className="w-full pt-1 space-y-2">
+                                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                        Alat Analisis Terintegrasi
+                                    </p>
+                                    <div className="flex flex-wrap items-center justify-center gap-2">
+                                        {tools.map((tool) => {
+                                            const meta = toolMeta(tool.id)
+                                            const Icon = meta.icon
+                                            return (
                                                 <button
+                                                    key={tool.id}
                                                     type="button"
-                                                    onClick={() => copyText(m.id, m.content)}
-                                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-brand-600 cursor-pointer"
+                                                    onClick={() => handleTriggerTool(tool.id)}
+                                                    disabled={isSending}
+                                                    className="inline-flex min-h-[40px] items-center gap-2 px-3.5 py-2 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 hover:border-brand-400 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
                                                 >
-                                                    {copiedId === m.id ? <Check size={12} className="text-emerald-500" aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-                                                    {copiedId === m.id ? 'Tersalin' : 'Salin'}
+                                                    <span className={`h-5 w-5 rounded-full flex items-center justify-center ${meta.tint}`}>
+                                                        <Icon size={12} aria-hidden="true" />
+                                                    </span>
+                                                    <span>{tool.label}</span>
                                                 </button>
-                                            </div>
-                                        )}
+                                            )
+                                        })}
                                     </div>
                                 </div>
-                            ))
-                        )}
-                        {isSending && (
-                            <div className="flex justify-start">
-                                <div className="rounded-2xl rounded-bl-sm bg-slate-100 dark:bg-slate-800 px-4 py-3 text-xs text-slate-500 inline-flex items-center gap-2">
-                                    <Loader2 size={14} className="animate-spin text-brand-600" aria-hidden="true" />
-                                    Asisten sedang menyusun jawaban...
+                            )}
+                        </div>
+                    </div>
+                ) : (
+                    <div className="space-y-5 pb-2">
+                        {messages.map((m) => (
+                            m.role === 'user' ? (
+                                <div key={m.id} className="flex justify-end">
+                                    <div className="max-w-[86%] sm:max-w-[78%] rounded-3xl rounded-br-md bg-brand-600 text-white px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words shadow-xs">
+                                        {m.content}
+                                    </div>
                                 </div>
+                            ) : (
+                                <div key={m.id} className="flex items-start gap-2.5 sm:gap-3">
+                                    <div className="h-7 w-7 rounded-full bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 border border-brand-200/70 dark:border-brand-800/60 flex items-center justify-center shrink-0 mt-0.5">
+                                        <Bot size={15} aria-hidden="true" />
+                                    </div>
+                                    <div className="flex-1 min-w-0 space-y-2">
+                                        {m.toolKind ? (
+                                            renderToolCard(m)
+                                        ) : (
+                                            <div className="text-sm sm:text-[15px] leading-relaxed text-slate-800 dark:text-slate-100 whitespace-pre-wrap break-words">
+                                                {m.content}
+                                            </div>
+                                        )}
+                                        <div className="flex items-center gap-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => copyText(m.id, m.content)}
+                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors cursor-pointer"
+                                            >
+                                                {copiedId === m.id ? <Check size={12} className="text-emerald-500" aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                                                {copiedId === m.id ? 'Tersalin' : 'Salin'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            )
+                        ))}
+
+                        {isSending && (
+                            <div className="flex items-start gap-2.5 sm:gap-3">
+                                <div className="h-7 w-7 rounded-full bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 border border-brand-200/70 dark:border-brand-800/60 flex items-center justify-center shrink-0 mt-0.5">
+                                    <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                                </div>
+                                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 pt-1">
+                                    {sendingLabel}
+                                </p>
                             </div>
                         )}
                         <div ref={chatBottomRef} />
                     </div>
+                )}
+            </div>
 
-                    {chatError && (
-                        <div className="mx-4 mb-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700 flex items-center justify-between gap-2">
-                            <span className="flex items-center gap-2 min-w-0">
-                                <AlertCircle size={15} className="shrink-0" aria-hidden="true" />
-                                <span className="break-words">{chatError}</span>
-                            </span>
-                            {chatError.toLowerCase().includes('api key') && (
-                                <Button type="button" size="sm" variant="outline" onClick={() => setIsSettingsOpen(true)} className="shrink-0 rounded-lg">
-                                    Atur Kunci
-                                </Button>
+            {/* Inline Error Alert */}
+            {chatError && (
+                <div className="shrink-0 mb-2 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 min-w-0">
+                        <AlertCircle size={15} className="shrink-0" aria-hidden="true" />
+                        <span className="break-words">{chatError}</span>
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                        {chatError.toLowerCase().includes('api key') && (
+                            <Link
+                                href="/dashboard/settings?tab=ai"
+                                className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-bold"
+                            >
+                                Atur Kunci
+                            </Link>
+                        )}
+                        <button type="button" onClick={() => setChatError(null)} aria-label="Tutup pesan error" className="p-1">
+                            <X size={14} aria-hidden="true" />
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* Floating Pill Composer (Gemini / ChatGPT / Claude style) */}
+            <div className="shrink-0 pt-1 pb-1 relative" ref={toolMenuRef}>
+                {isToolMenuOpen && hasTools && (
+                    <div className="absolute bottom-full left-0 mb-2 w-full sm:w-80 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl p-1.5 z-30 animate-in fade-in slide-in-from-bottom-2 duration-150">
+                        <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Alat Analisis Sesuai Peran
+                        </div>
+                        {tools.map((tool) => {
+                            const meta = toolMeta(tool.id)
+                            const Icon = meta.icon
+                            return (
+                                <button
+                                    key={tool.id}
+                                    type="button"
+                                    onClick={() => handleTriggerTool(tool.id)}
+                                    className="w-full text-left flex items-start gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                                >
+                                    <span className={`h-8 w-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${meta.tint}`}>
+                                        <Icon size={15} aria-hidden="true" />
+                                    </span>
+                                    <span className="min-w-0">
+                                        <span className="block text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">
+                                            {tool.label}
+                                        </span>
+                                        <span className="block text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                                            {tool.desc}
+                                        </span>
+                                    </span>
+                                </button>
+                            )
+                        })}
+                    </div>
+                )}
+
+                <form
+                    onSubmit={(e) => { e.preventDefault(); void sendMessage() }}
+                    className="rounded-[26px] border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-sm focus-within:border-brand-400 dark:focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20 px-3 pt-2.5 pb-2 transition-all"
+                >
+                    <textarea
+                        ref={textareaRef}
+                        rows={1}
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault()
+                                void sendMessage()
+                            }
+                        }}
+                        placeholder="Tanya apa saja atau minta bantuan draft konten..."
+                        className="w-full resize-none bg-transparent px-1.5 py-0.5 text-[16px] sm:text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none max-h-36"
+                    />
+
+                    <div className="flex items-center justify-between gap-2 pt-1.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                            {hasTools && (
+                                <button
+                                    type="button"
+                                    onClick={() => setIsToolMenuOpen((v) => !v)}
+                                    disabled={isSending}
+                                    className={`inline-flex h-9 items-center gap-1.5 px-3 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                                        isToolMenuOpen
+                                            ? 'bg-brand-50 border-brand-300 text-brand-700 dark:bg-brand-950/60 dark:border-brand-700 dark:text-brand-300'
+                                            : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-brand-400'
+                                    }`}
+                                >
+                                    <Plus size={15} aria-hidden="true" className={isToolMenuOpen ? 'rotate-45 transition-transform' : 'transition-transform'} />
+                                    <span>Alat</span>
+                                </button>
                             )}
+                            <Link
+                                href="/dashboard/settings?tab=ai"
+                                className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 truncate px-1.5"
+                            >
+                                {cfg.apiKey.trim() ? activePreset.name : 'Ganti LLM'}
+                            </Link>
                         </div>
-                    )}
 
-                    <form
-                        onSubmit={(e) => { e.preventDefault(); sendMessage() }}
-                        className="p-3 border-t border-slate-100 dark:border-slate-800 flex items-end gap-2 bg-slate-50/60 dark:bg-slate-900"
-                    >
-                        <textarea
-                            rows={1}
-                            value={input}
-                            onChange={(e) => setInput(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' && !e.shiftKey) {
-                                    e.preventDefault()
-                                    sendMessage()
-                                }
-                            }}
-                            placeholder="Tulis pertanyaan atau minta bantuan draft konten..."
-                            className="flex-1 min-h-[44px] max-h-28 resize-none rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-[16px] sm:text-sm text-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                        />
-                        <Button type="submit" disabled={!input.trim() || isSending} isLoading={isSending} className="rounded-xl shrink-0">
-                            <Send size={15} aria-hidden="true" />
-                            <span className="hidden sm:inline">Kirim</span>
-                        </Button>
-                    </form>
-                </div>
-            )}
-
-            {/* TAB 2: ALAT KHUSUS SESUAI IZIN PERAN */}
-            {activeTab === 'tools' && hasTools && (
-                <div className="space-y-4">
-                    {toolError && (
-                        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs sm:text-sm font-semibold text-rose-700 flex items-center gap-2">
-                            <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
-                            <span>{toolError}</span>
-                        </div>
-                    )}
-
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        {canDispatch && (
-                            <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 space-y-4 shadow-xs">
-                                <div className="flex items-center gap-2.5">
-                                    <div className="h-9 w-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
-                                        <Users size={18} aria-hidden="true" />
-                                    </div>
-                                    <div>
-                                        <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">Rekomendasi Bagi Tugas</h2>
-                                        <p className="text-xs text-slate-500">Pilih anggota paling luang berdasarkan beban kerja aktif.</p>
-                                    </div>
-                                </div>
-                                <form onSubmit={runTaskDispatch} className="space-y-3">
-                                    {user.baseRole === 'admin' && (
-                                        <Select
-                                            label="Divisi Target"
-                                            value={dispatchDivisiId}
-                                            onChange={(e) => setDispatchDivisiId(e.target.value)}
-                                            options={divisions.map((d) => ({ value: d.id, label: d.nama }))}
-                                            placeholder="Pilih divisi..."
-                                            required
-                                        />
-                                    )}
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Deskripsi Tugas Baru</label>
-                                        <textarea
-                                            rows={3}
-                                            required
-                                            value={dispatchDesc}
-                                            onChange={(e) => setDispatchDesc(e.target.value)}
-                                            placeholder="Contoh: Liputan video pengajian malam Jumat & edit reels 60 detik..."
-                                            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 text-[16px] sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                                        />
-                                    </div>
-                                    <Button type="submit" isLoading={dispatchLoading} className="w-full sm:w-auto rounded-xl">
-                                        Cari Anggota Terbaik
-                                    </Button>
-                                </form>
-                                {dispatchResult && (
-                                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-1.5 text-xs">
-                                        <p className="font-bold text-emerald-900">
-                                            Rekomendasi: {String(dispatchResult.recommended_name || dispatchResult.recommendation || 'Lihat hasil')}
-                                        </p>
-                                        {Boolean(dispatchResult.reason || dispatchResult.raw) && (
-                                            <p className="text-emerald-800 leading-relaxed whitespace-pre-wrap">
-                                                {String(dispatchResult.reason || dispatchResult.raw)}
-                                            </p>
-                                        )}
-                                    </div>
-                                )}
-                            </section>
-                        )}
-
-                        {canGrade && (
-                            <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 space-y-4 shadow-xs">
-                                <div className="flex items-center gap-2.5">
-                                    <div className="h-9 w-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                                        <Award size={18} aria-hidden="true" />
-                                    </div>
-                                    <div>
-                                        <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">Analisis Evaluasi &amp; Grade</h2>
-                                        <p className="text-xs text-slate-500">Hitung rekomendasi skor teknis dan catatan evaluasi bulanan.</p>
-                                    </div>
-                                </div>
-                                <form onSubmit={runGradeRecommend} className="space-y-3">
-                                    <Select
-                                        label="Anggota"
-                                        value={gradeUserId}
-                                        onChange={(e) => setGradeUserId(e.target.value)}
-                                        options={members.map((m) => ({ value: m.id, label: m.full_name || m.email }))}
-                                        placeholder="Pilih anggota..."
-                                        required
-                                    />
-                                    <Input
-                                        label="Periode (YYYY-MM)"
-                                        type="month"
-                                        value={gradePeriode}
-                                        onChange={(e) => setGradePeriode(e.target.value)}
-                                        required
-                                    />
-                                    <Button type="submit" isLoading={gradeLoading} className="w-full sm:w-auto rounded-xl">
-                                        Hitung Rekomendasi Grade
-                                    </Button>
-                                </form>
-                                {gradeResult && (
-                                    <div className="rounded-xl border border-brand-200 bg-brand-50/60 p-3.5 space-y-1.5 text-xs">
-                                        <div className="flex items-center gap-2">
-                                            <Badge variant="info" className="font-bold">Grade {String(gradeResult.recommended_grade || '-')}</Badge>
-                                            {gradeResult.skor_teknis !== undefined && (
-                                                <span className="font-mono font-bold text-slate-800">Skor: {String(gradeResult.skor_teknis)}</span>
-                                            )}
-                                        </div>
-                                        <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">
-                                            {String(gradeResult.catatan_ai || gradeResult.raw || '')}
-                                        </p>
-                                    </div>
-                                )}
-                            </section>
-                        )}
-
-                        {canAnomaly && (
-                            <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 space-y-4 shadow-xs lg:col-span-2">
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div className="flex items-center gap-2.5">
-                                        <div className="h-9 w-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-                                            <Wrench size={18} aria-hidden="true" />
-                                        </div>
-                                        <div>
-                                            <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">Deteksi Anomali Inventaris</h2>
-                                            <p className="text-xs text-slate-500">Periksa peminjaman alat yang terlalu lama &amp; jadwal perawatan unit.</p>
-                                        </div>
-                                    </div>
-                                    <Button type="button" onClick={runInventoryAnomaly} isLoading={anomalyLoading} className="rounded-xl shrink-0">
-                                        <RefreshCw size={15} aria-hidden="true" /> Pindai Inventaris
-                                    </Button>
-                                </div>
-                                {anomalyResult && (
-                                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
-                                        <p className="font-semibold text-slate-800 whitespace-pre-wrap">
-                                            {String(anomalyResult.summary || anomalyResult.raw || 'Pemindaian selesai.')}
-                                        </p>
-                                        {Array.isArray(anomalyResult.overdue_borrows) && anomalyResult.overdue_borrows.length > 0 && (
-                                            <div className="space-y-1 pt-1">
-                                                <p className="font-bold text-rose-700">Peminjaman Perlu Tindak Lanjut:</p>
-                                                {(anomalyResult.overdue_borrows as Array<Record<string, unknown>>).map((o, i) => (
-                                                    <p key={i} className="text-slate-700">
-                                                        • <strong>{String(o.alat_nama || '')}</strong> ({String(o.peminjam || '-')}, {String(o.hari_dipinjam || 0)} hari): {String(o.suggestion || '')}
-                                                    </p>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-                            </section>
-                        )}
-                    </div>
-                </div>
-            )}
-
-            {/* Modal Pengaturan AI (BYOK / Model) */}
-            <Modal
-                isOpen={isSettingsOpen}
-                onClose={() => setIsSettingsOpen(false)}
-                title="Pengaturan Koneksi AI"
-                description={
-                    caps?.server_key_configured
-                        ? 'Server sudah menyediakan kunci AI bawaan. Isi form ini hanya jika ingin memakai API Key atau model pribadi (BYOK).'
-                        : 'Masukkan API Key OpenRouter (atau endpoint OpenAI-compatible HTTPS) untuk mengaktifkan Asisten AI.'
-                }
-                footer={
-                    <>
-                        <Button type="button" variant="outline" onClick={handleTestConnection} isLoading={testingConn}>
-                            Tes Koneksi
-                        </Button>
-                        <Button
-                            type="button"
-                            onClick={() => {
-                                saveConfig(cfg)
-                                setIsSettingsOpen(false)
-                            }}
+                        <button
+                            type="submit"
+                            disabled={!input.trim() || isSending}
+                            aria-label="Kirim pesan"
+                            className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                                input.trim() && !isSending
+                                    ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-sm'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                            }`}
                         >
-                            Simpan Pengaturan
-                        </Button>
-                    </>
-                }
-            >
-                <div className="space-y-4">
-                    {settingsMsg && (
-                        <div className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold flex items-center gap-2 ${
-                            settingsMsg.type === 'success'
-                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                                : 'bg-rose-50 border-rose-200 text-rose-700'
-                        }`}>
-                            {settingsMsg.type === 'success'
-                                ? <CheckCircle2 size={15} className="shrink-0" aria-hidden="true" />
-                                : <AlertCircle size={15} className="shrink-0" aria-hidden="true" />}
-                            <span>{settingsMsg.text}</span>
-                        </div>
-                    )}
-
-                    <Input
-                        label="Base URL Endpoint (HTTPS)"
-                        value={cfg.baseUrl}
-                        onChange={(e) => setCfg({ ...cfg, baseUrl: e.target.value })}
-                        placeholder={DEFAULT_BASE_URL}
-                    />
-                    <Input
-                        label="API Key Pribadi"
-                        optional={Boolean(caps?.server_key_configured)}
-                        type="password"
-                        value={cfg.apiKey}
-                        onChange={(e) => setCfg({ ...cfg, apiKey: e.target.value })}
-                        placeholder="sk-or-v1-..."
-                    />
-                    <div className="space-y-1.5">
-                        <div className="flex items-end gap-2">
-                            <div className="flex-1">
-                                <Input
-                                    label="Model Chat"
-                                    value={cfg.model}
-                                    onChange={(e) => setCfg({ ...cfg, model: e.target.value })}
-                                    placeholder={DEFAULT_MODEL}
-                                />
-                            </div>
-                            <Button type="button" variant="outline" onClick={handleLoadModels} isLoading={loadingModels} className="shrink-0">
-                                Muat Model
-                            </Button>
-                        </div>
-                        {models.length > 0 && (
-                            <Select
-                                value={cfg.model}
-                                onChange={(e) => setCfg({ ...cfg, model: e.target.value })}
-                                options={models.map((m) => ({
-                                    value: m.id,
-                                    label: `${m.is_free ? '[Gratis] ' : ''}${m.id}`,
-                                }))}
-                                placeholder="Pilih model dari daftar..."
-                            />
-                        )}
+                            {isSending ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <ArrowUp size={18} aria-hidden="true" />}
+                        </button>
                     </div>
-                    <p className="text-[11px] text-slate-500">
-                        API Key pribadi disimpan sementara di sesi browser (hilang saat tab ditutup) dan tidak disimpan di database.
+                </form>
+            </div>
+
+            {/* Compact Modal: Rekomendasi Bagi Tugas */}
+            <Modal
+                isOpen={activeToolModal === 'task-dispatch'}
+                onClose={() => setActiveToolModal(null)}
+                title="Rekomendasi Bagi Tugas"
+                size="md"
+            >
+                <form onSubmit={runTaskDispatch} className="space-y-4">
+                    <p className="text-xs text-slate-500">
+                        AI akan membandingkan beban tugas aktif anggota divisi dan menampilkan rekomendasinya langsung di chat.
                     </p>
-                </div>
+                    {user.baseRole === 'admin' && (
+                        <Select
+                            label="Divisi Target"
+                            value={dispatchDivisiId}
+                            onChange={(e) => setDispatchDivisiId(e.target.value)}
+                            options={divisions.map((d) => ({ value: d.id, label: d.nama }))}
+                            placeholder="Pilih divisi..."
+                            required
+                        />
+                    )}
+                    <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Deskripsi Tugas Baru</label>
+                        <textarea
+                            rows={3}
+                            required
+                            value={dispatchDesc}
+                            onChange={(e) => setDispatchDesc(e.target.value)}
+                            placeholder="Contoh: Liputan video pengajian malam Jumat & edit reels 60 detik..."
+                            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 text-[16px] sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                        <Button type="button" variant="outline" onClick={() => setActiveToolModal(null)} className="rounded-xl">
+                            Batal
+                        </Button>
+                        <Button type="submit" disabled={!dispatchDesc.trim()} className="rounded-xl">
+                            Analisis di Chat
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
+
+            {/* Compact Modal: Analisis Evaluasi & Grade */}
+            <Modal
+                isOpen={activeToolModal === 'grade-recommend'}
+                onClose={() => setActiveToolModal(null)}
+                title="Analisis Evaluasi & Grade"
+                size="md"
+            >
+                <form onSubmit={runGradeRecommend} className="space-y-4">
+                    <p className="text-xs text-slate-500">
+                        AI menghitung rekomendasi skor teknis dan catatan evaluasi bulanan lalu menampilkannya langsung di chat.
+                    </p>
+                    <Select
+                        label="Anggota"
+                        value={gradeUserId}
+                        onChange={(e) => setGradeUserId(e.target.value)}
+                        options={members.map((m) => ({ value: m.id, label: m.full_name || m.email }))}
+                        placeholder="Pilih anggota..."
+                        required
+                    />
+                    <Input
+                        label="Periode (YYYY-MM)"
+                        type="month"
+                        value={gradePeriode}
+                        onChange={(e) => setGradePeriode(e.target.value)}
+                        required
+                    />
+                    <div className="flex justify-end gap-2">
+                        <Button type="button" variant="outline" onClick={() => setActiveToolModal(null)} className="rounded-xl">
+                            Batal
+                        </Button>
+                        <Button type="submit" disabled={!gradeUserId} className="rounded-xl">
+                            Analisis di Chat
+                        </Button>
+                    </div>
+                </form>
             </Modal>
         </div>
     )
