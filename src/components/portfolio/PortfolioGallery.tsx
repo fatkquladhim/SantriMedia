@@ -5,6 +5,7 @@ import { ArrowUpRight, Calendar, Download, Eye, FileText, Film, Image as ImageIc
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
+import { DriveMediaPreview } from '@/components/drive/DriveMediaPreview'
 import {
     getGoogleDriveDownloadUrl,
     getGoogleDriveEmbedUrl,
@@ -216,32 +217,34 @@ export function PortfolioDetailModal({ item, onClose, allowDownload = false }: P
             {item && (
                 <div className="space-y-4">
                     {previewEmbedUrl ? (
-                        <div className="relative aspect-video w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900">
-                            <iframe
-                                src={previewEmbedUrl}
-                                title={item.judul}
-                                className="absolute inset-0 w-full h-full border-0"
-                                referrerPolicy="no-referrer"
-                                allow="autoplay; fullscreen"
-                                allowFullScreen
-                            />
-                        </div>
+                        <DriveMediaPreview
+                            key={item.id}
+                            url={item.evidence_url}
+                            embedUrl={previewEmbedUrl}
+                            title={item.judul}
+                            mediaType={item.evidence_type}
+                            ctaLabel={item.evidence_type === 'video' ? 'Putar Video Karya' : 'Buka Pratinjau Karya'}
+                        />
                     ) : previewDirectImg && item.evidence_url ? (
-                        <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 max-h-[55vh] flex items-center justify-center">
+                        <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 max-h-[55vh] flex items-center justify-center">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={item.evidence_url} alt={item.judul} loading="lazy" decoding="async" className="max-h-[55vh] w-auto object-contain" />
                         </div>
                     ) : (
-                        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-6 flex items-center gap-3 text-slate-600 dark:text-slate-300">
-                            <EvidenceTypeIcon type={item.evidence_type} size={24} className="text-brand-600 dark:text-brand-400 shrink-0" />
-                            <p className="text-xs sm:text-sm">
+                        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-4 sm:p-5 flex items-center gap-3 text-slate-600 dark:text-slate-300">
+                            <EvidenceTypeIcon type={item.evidence_type} size={22} className="text-brand-600 dark:text-brand-400 shrink-0" />
+                            <p className="text-xs sm:text-sm leading-relaxed">
                                 Pratinjau langsung tidak tersedia untuk format tautan ini. Gunakan tombol buka di bawah untuk melihat file asli.
                             </p>
                         </div>
                     )}
 
-                    <div className="space-y-2.5">
-                        <div className="flex flex-wrap items-center gap-2">
+                    <div className="space-y-2">
+                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 leading-snug break-words">
+                            {item.judul}
+                        </h3>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
                             <Badge variant="info">{formatEvidenceType(item.evidence_type)}</Badge>
                             {item.divisi?.nama && (
                                 <Badge variant="outline" className="gap-1">
@@ -252,21 +255,20 @@ export function PortfolioDetailModal({ item, onClose, allowDownload = false }: P
                             {typeof item.poin === 'number' && item.poin > 0 && (
                                 <Badge variant="success">+{item.poin} Poin</Badge>
                             )}
-                            {dateSource && (
-                                <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                                    <Calendar size={12} aria-hidden="true" />
+                        </div>
+
+                        {dateSource && (
+                            <p className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                                <Calendar size={13} aria-hidden="true" />
+                                <span>
                                     {new Date(dateSource).toLocaleDateString('id-ID', {
                                         day: 'numeric',
                                         month: 'long',
                                         year: 'numeric',
                                     })}
                                 </span>
-                            )}
-                        </div>
-
-                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 break-words">
-                            {item.judul}
-                        </h3>
+                            </p>
+                        )}
                     </div>
 
                     {item.deskripsi && (
@@ -274,7 +276,7 @@ export function PortfolioDetailModal({ item, onClose, allowDownload = false }: P
                             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                 Deskripsi Tugas
                             </p>
-                            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line break-words">
+                            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line break-words leading-relaxed">
                                 {item.deskripsi}
                             </p>
                         </div>
@@ -285,44 +287,52 @@ export function PortfolioDetailModal({ item, onClose, allowDownload = false }: P
                             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                 Catatan Karya
                             </p>
-                            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line break-words">
+                            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line break-words leading-relaxed">
                                 {item.evidence_note}
                             </p>
                         </div>
                     )}
 
                     {!item.deskripsi && !item.evidence_note && (
-                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                             Karya ini telah disetujui dan diverifikasi ke dalam portofolio anggota.
                         </p>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                        <Button type="button" variant="outline" onClick={onClose} className="rounded-xl">
+                    {/* Symmetrical mobile-first footer */}
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onClose}
+                            className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] rounded-xl"
+                        >
                             Tutup
                         </Button>
-                        {allowDownload && downloadUrl && (
-                            <a
-                                href={downloadUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 transition-colors"
-                            >
-                                <Download size={15} aria-hidden="true" />
-                                Unduh File
-                            </a>
-                        )}
-                        {safeExternalUrl(item.evidence_url) && (
-                            <a
-                                href={safeExternalUrl(item.evidence_url)!}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 text-white text-xs sm:text-sm font-bold hover:bg-brand-700 transition-colors"
-                            >
-                                {isDrive ? 'Buka di Google Drive' : 'Buka Tautan'}
-                                <ArrowUpRight size={15} aria-hidden="true" />
-                            </a>
-                        )}
+                        <div className="grid grid-cols-1 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+                            {allowDownload && downloadUrl && (
+                                <a
+                                    href={downloadUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex w-full sm:w-auto min-h-[44px] sm:min-h-[40px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 transition-colors"
+                                >
+                                    <Download size={15} aria-hidden="true" />
+                                    Unduh File
+                                </a>
+                            )}
+                            {safeExternalUrl(item.evidence_url) && (
+                                <a
+                                    href={safeExternalUrl(item.evidence_url)!}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex w-full sm:w-auto min-h-[44px] sm:min-h-[40px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 text-white text-xs sm:text-sm font-bold hover:bg-brand-700 transition-colors"
+                                >
+                                    {isDrive ? 'Buka di Google Drive' : 'Buka Tautan'}
+                                    <ArrowUpRight size={15} aria-hidden="true" />
+                                </a>
+                            )}
+                        </div>
                     </div>
                 </div>
             )}

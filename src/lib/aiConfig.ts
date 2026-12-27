@@ -17,6 +17,7 @@ export interface AiProviderPreset {
     badge: string
     baseUrl: string
     defaultModel: string
+    recommendedModels: string[]
     keyPlaceholder: string
     keyUrl: string
     keyCta: string
@@ -31,6 +32,13 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
         badge: 'OAuth 1-Klik · Gratis',
         baseUrl: 'https://openrouter.ai/api/v1',
         defaultModel: 'openrouter/free',
+        recommendedModels: [
+            'openrouter/free',
+            'google/gemini-2.0-flash-exp:free',
+            'meta-llama/llama-3.3-70b-instruct:free',
+            'deepseek/deepseek-chat-v3-0324:free',
+            'qwen/qwen3-235b-a22b:free',
+        ],
         keyPlaceholder: 'sk-or-v1-...',
         keyUrl: 'https://openrouter.ai/keys',
         keyCta: 'Buka OpenRouter Keys',
@@ -43,6 +51,7 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
         badge: 'Gratis & Mudah',
         baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
         defaultModel: 'gemini-2.5-flash',
+        recommendedModels: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'],
         keyPlaceholder: 'AIzaSy...',
         keyUrl: 'https://aistudio.google.com/apikey',
         keyCta: 'Ambil Kunci di Google AI Studio',
@@ -54,6 +63,7 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
         badge: 'Gratis & Cepat',
         baseUrl: 'https://api.groq.com/openai/v1',
         defaultModel: 'llama-3.3-70b-versatile',
+        recommendedModels: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'qwen/qwen3-32b', 'moonshotai/kimi-k2-instruct'],
         keyPlaceholder: 'gsk_...',
         keyUrl: 'https://console.groq.com/keys',
         keyCta: 'Ambil Kunci di Groq Console',
@@ -65,6 +75,7 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
         badge: 'Gratis & Super Cepat',
         baseUrl: 'https://api.cerebras.ai/v1',
         defaultModel: 'llama-3.3-70b',
+        recommendedModels: ['llama-3.3-70b', 'qwen-3-32b', 'llama3.1-8b'],
         keyPlaceholder: 'csk-...',
         keyUrl: 'https://cloud.cerebras.ai/',
         keyCta: 'Buka Cerebras Cloud',
@@ -76,6 +87,7 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
         badge: 'Gratis (Tier Eksperimen)',
         baseUrl: 'https://api.mistral.ai/v1',
         defaultModel: 'mistral-small-latest',
+        recommendedModels: ['mistral-small-latest', 'mistral-large-latest', 'codestral-latest'],
         keyPlaceholder: 'Masukkan API Key Mistral...',
         keyUrl: 'https://console.mistral.ai/api-keys',
         keyCta: 'Buka Mistral Console',
@@ -87,6 +99,7 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
         badge: 'Hemat',
         baseUrl: 'https://api.deepseek.com/v1',
         defaultModel: 'deepseek-chat',
+        recommendedModels: ['deepseek-chat', 'deepseek-reasoner'],
         keyPlaceholder: 'sk-...',
         keyUrl: 'https://platform.deepseek.com/api_keys',
         keyCta: 'Buka DeepSeek Platform',
@@ -98,6 +111,7 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
         badge: 'Berbayar',
         baseUrl: 'https://api.openai.com/v1',
         defaultModel: 'gpt-4o-mini',
+        recommendedModels: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'o4-mini'],
         keyPlaceholder: 'sk-proj-...',
         keyUrl: 'https://platform.openai.com/api-keys',
         keyCta: 'Buka OpenAI API Keys',
@@ -109,11 +123,46 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
         badge: 'OpenAI-Compatible',
         baseUrl: '',
         defaultModel: '',
+        recommendedModels: [],
         keyPlaceholder: 'Masukkan API Key...',
         keyUrl: '',
         keyCta: '',
         note: 'Bisa dipakai untuk Together, LiteLLM, atau gateway 9Router pribadi yang diakses via HTTPS.',
     },
+]
+
+export interface AiOutputPreferences {
+    tone: 'santri_ramah' | 'formal' | 'santai' | 'eksekutif'
+    format: 'otomatis' | 'poin' | 'langkah' | 'narasi'
+    length: 'singkat' | 'sedang' | 'detail'
+    custom_instructions: string
+}
+
+export const DEFAULT_AI_OUTPUT_PREFERENCES: AiOutputPreferences = {
+    tone: 'santri_ramah',
+    format: 'otomatis',
+    length: 'sedang',
+    custom_instructions: '',
+}
+
+export const AI_TONE_OPTIONS = [
+    { value: 'santri_ramah', label: 'Santri Ramah (Default)' },
+    { value: 'formal', label: 'Formal & Resmi' },
+    { value: 'santai', label: 'Santai & Lugas' },
+    { value: 'eksekutif', label: 'Eksekutif Analitis' },
+]
+
+export const AI_FORMAT_OPTIONS = [
+    { value: 'otomatis', label: 'Otomatis' },
+    { value: 'poin', label: 'Poin-Poin Ringkas' },
+    { value: 'langkah', label: 'Langkah Bernomor' },
+    { value: 'narasi', label: 'Narasi Paragraf' },
+]
+
+export const AI_LENGTH_OPTIONS = [
+    { value: 'singkat', label: 'Singkat (3-5 kalimat)' },
+    { value: 'sedang', label: 'Sedang (Seimbang)' },
+    { value: 'detail', label: 'Detail & Mendalam' },
 ]
 
 export interface AiProviderConnection {
@@ -124,6 +173,7 @@ export interface AiProviderConnection {
     base_url: string
     api_key_masked: string
     default_model: string
+    selected_models: string[]
     priority: number
     is_enabled: boolean
     status: 'active' | 'cooldown' | 'warning' | 'disabled'

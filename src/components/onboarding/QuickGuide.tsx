@@ -616,8 +616,8 @@ const GUIDE_TOPICS: GuideTopic[] = [
                 detail: 'Perevisi maupun anggota dapat melampirkan screenshot (atau tekan Ctrl+V di laptop). Gambar dikompresi otomatis ke WebP agar hemat kuota.',
             },
             {
-                heading: 'Balas Pesan & Pembersihan Otomatis',
-                detail: 'Gunakan ikon balas pada pesan tertentu agar konteks revisi jelas. Screenshot revisi dibersihkan otomatis setelah tugas ACC agar ruang penyimpanan tetap lega.',
+                heading: 'Balas Pesan & Retensi 2 Minggu',
+                detail: 'Gunakan ikon balas pada pesan tertentu agar konteks revisi jelas. Screenshot revisi disimpan terlebih dahulu dan dibersihkan otomatis setelah 14 hari (2 minggu) agar ruang penyimpanan tetap lega.',
             },
         ],
     },

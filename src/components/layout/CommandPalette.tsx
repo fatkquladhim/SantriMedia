@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-    Search, User, ClipboardList, Building2, Package,
+    Search, User, ClipboardList, Building2, Package, CalendarDays, Images, Moon,
     Compass, Clock, X, ArrowRight, CornerDownLeft
 } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
@@ -12,26 +12,96 @@ import { useAuthStore } from '@/stores/authStore'
 import { sidebarMenuConfig } from '@/config/sidebarMenu'
 import { filterSidebarMenu } from '@/lib/filterSidebarMenu'
 import { createPortal } from 'react-dom'
-import type { ApiDataResponse, DivisionSummary, InventoryApi, TaskApi, UserApi } from '@/types/api'
+import type { ApiDataResponse, DivisionSummary } from '@/types/api'
+
+interface SearchUserItem {
+    id: string
+    full_name?: string | null
+    email?: string | null
+    nomor_induk?: string | null
+    divisi?: { nama?: string | null } | null
+}
+
+interface SearchTaskItem {
+    id: string
+    judul: string
+    status?: string
+    deadline?: string | null
+    divisi?: { nama?: string | null } | null
+    assigned_user?: { full_name?: string | null } | null
+}
+
+interface SearchKaryaItem {
+    id: string
+    judul: string
+    evidence_type?: string | null
+    completed_at?: string | null
+    divisi?: { nama?: string | null } | null
+    assigned_user?: { full_name?: string | null } | null
+}
+
+interface SearchAgendaItem {
+    id: string
+    judul: string
+    kategori?: string | null
+    mulai_at?: string | null
+    lokasi?: string | null
+    divisi?: { nama?: string | null } | null
+}
+
+interface SearchIzinItem {
+    id: string
+    tujuan?: string | null
+    alasan?: string | null
+    status?: string | null
+    jam_keluar?: string | null
+    user?: { full_name?: string | null } | null
+}
+
+interface SearchEquipmentItem {
+    id: string
+    nama: string
+    kategori?: string | null
+    lokasi_penyimpanan?: string | null
+    kondisi?: string | null
+    jumlah?: number | null
+    jumlah_tersedia?: number | null
+}
 
 interface SearchResults {
-    users: Pick<UserApi, 'id' | 'full_name'>[]
-    tasks: Pick<TaskApi, 'id' | 'judul'>[]
+    users: SearchUserItem[]
+    tasks: SearchTaskItem[]
+    karya: SearchKaryaItem[]
+    agendas: SearchAgendaItem[]
+    izin: SearchIzinItem[]
     divisions: DivisionSummary[]
-    equipment: (Pick<InventoryApi, 'id' | 'nama'> & { kategori?: string; lokasi_penyimpanan?: string | null })[]
+    equipment: SearchEquipmentItem[]
 }
+
+type CategoryKey = 'all' | 'Menu' | 'Tugas' | 'Karya' | 'Agenda' | 'Inventaris' | 'Anggota' | 'Izin' | 'Divisi'
 
 interface SearchItem {
     id: string
-    group: string
+    group: Exclude<CategoryKey, 'all'> | 'Akses Cepat' | 'Terakhir Dicari'
     label: string
-    hint: string
+    subtitle?: string
+    badge?: string
     href: string
     icon: React.ComponentType<{ size?: number; className?: string }>
     score: number
 }
 
 const RECENT_KEY = 'sm_recent_searches_v1'
+
+const STATUS_ID: Record<string, string> = {
+    todo: 'Antrean',
+    in_progress: 'Dikerjakan',
+    review: 'Review',
+    done: 'Selesai',
+    pending: 'Menunggu',
+    approved: 'Disetujui',
+    rejected: 'Ditolak',
+}
 
 function loadRecentSearches(): { label: string; href: string }[] {
     if (typeof window === 'undefined') return []
@@ -49,9 +119,7 @@ function saveRecentSearch(entry: { label: string; href: string }) {
     try {
         const current = loadRecentSearches().filter((r) => r.href !== entry.href || r.label !== entry.label)
         localStorage.setItem(RECENT_KEY, JSON.stringify([entry, ...current].slice(0, 4)))
-    } catch {
-        // Abaikan kuota storage penuh.
-    }
+    } catch {}
 }
 
 function scoreMatch(text: string, query: string): number {
@@ -65,16 +133,23 @@ function scoreMatch(text: string, query: string): number {
     return 0
 }
 
+function shortDate(iso?: string | null): string {
+    if (!iso) return ''
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return ''
+    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
+}
+
 function HighlightedLabel({ label, query }: { label: string; query: string }) {
     const trimmed = query.trim()
-    if (!trimmed) return <span className="font-medium text-slate-800 dark:text-slate-100">{label}</span>
+    if (!trimmed) return <span className="font-semibold text-slate-800 dark:text-slate-100">{label}</span>
 
     const lowerLabel = label.toLowerCase()
     const lowerQuery = trimmed.toLowerCase()
     const matchIdx = lowerLabel.indexOf(lowerQuery)
 
     if (matchIdx < 0) {
-        return <span className="font-medium text-slate-800 dark:text-slate-100">{label}</span>
+        return <span className="font-semibold text-slate-800 dark:text-slate-100">{label}</span>
     }
 
     const before = label.slice(0, matchIdx)
@@ -82,7 +157,7 @@ function HighlightedLabel({ label, query }: { label: string; query: string }) {
     const after = label.slice(matchIdx + trimmed.length)
 
     return (
-        <span className="text-slate-700 dark:text-slate-300">
+        <span className="font-medium text-slate-700 dark:text-slate-300">
             {before}
             <mark className="bg-brand-100 dark:bg-brand-900/60 text-brand-800 dark:text-brand-200 font-bold rounded px-0.5">
                 {match}
@@ -96,6 +171,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
     const router = useRouter()
     const { user } = useAuthStore()
     const [query, setQuery] = useState('')
+    const [activeCategory, setActiveCategory] = useState<CategoryKey>('all')
     const [results, setResults] = useState<SearchResults | null>(null)
     const [isLoading, setIsLoading] = useState(false)
     const [activeIndex, setActiveIndex] = useState(0)
@@ -116,23 +192,23 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
             id: `quick-${m.id}`,
             group: 'Akses Cepat',
             label: m.label,
-            hint: 'Menu',
+            subtitle: 'Halaman cepat',
             href: m.href,
             icon: m.icon || Compass,
             score: 10,
         }))
     }, [accessibleMenuItems])
 
-    const suggestions = useMemo<SearchItem[]>(() => {
+    const allSuggestions = useMemo<SearchItem[]>(() => {
         const trimmed = query.trim()
         if (!trimmed) return []
 
         const menuHits: SearchItem[] = accessibleMenuItems
             .map((m) => ({
                 id: `menu-${m.id}`,
-                group: 'Menu',
+                group: 'Menu' as const,
                 label: m.label,
-                hint: 'Halaman',
+                subtitle: 'Halaman navigasi',
                 href: m.href,
                 icon: m.icon || Compass,
                 score: scoreMatch(m.label, trimmed),
@@ -140,65 +216,144 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
             .filter((m) => m.score > 0)
             .slice(0, 4)
 
-        const taskHits: SearchItem[] = (effectiveResults?.tasks ?? []).slice(0, 4).map((t) => ({
-            id: `task-${t.id}`,
-            group: 'Tugas',
-            label: t.judul,
-            hint: 'Buka chat tugas',
-            href: `/dashboard/tasks/${t.id}`,
-            icon: ClipboardList,
-            score: scoreMatch(t.judul, trimmed) || 40,
-        }))
+        const taskHits: SearchItem[] = (effectiveResults?.tasks ?? []).slice(0, 6).map((t) => {
+            const parts = [
+                t.divisi?.nama,
+                t.assigned_user?.full_name,
+                t.deadline ? `DL ${shortDate(t.deadline)}` : null,
+            ].filter(Boolean)
+            return {
+                id: `task-${t.id}`,
+                group: 'Tugas' as const,
+                label: t.judul,
+                subtitle: parts.join(' · ') || 'Ruang chat tugas',
+                badge: t.status ? (STATUS_ID[t.status] || t.status) : undefined,
+                href: `/dashboard/tasks/${t.id}`,
+                icon: ClipboardList,
+                score: scoreMatch(t.judul, trimmed) || 40,
+            }
+        })
 
-        const equipmentHits: SearchItem[] = (effectiveResults?.equipment ?? []).slice(0, 4).map((e) => ({
-            id: `alat-${e.id}`,
-            group: 'Inventaris',
-            label: e.nama,
-            hint: e.lokasi_penyimpanan ? e.lokasi_penyimpanan : 'Alat',
-            href: user?.baseRole === 'admin' ? '/dashboard/admin/inventaris' : '/dashboard/inventaris',
-            icon: Package,
-            score: scoreMatch(`${e.nama} ${e.kategori || ''} ${e.lokasi_penyimpanan || ''}`, trimmed) || 40,
-        }))
+        const karyaHits: SearchItem[] = (effectiveResults?.karya ?? []).slice(0, 5).map((k) => {
+            const parts = [
+                k.evidence_type,
+                k.divisi?.nama,
+                k.assigned_user?.full_name,
+                shortDate(k.completed_at),
+            ].filter(Boolean)
+            return {
+                id: `karya-${k.id}`,
+                group: 'Karya' as const,
+                label: k.judul,
+                subtitle: parts.join(' · ') || 'Galeri karya ACC',
+                badge: 'Karya',
+                href: '/dashboard/karya',
+                icon: Images,
+                score: scoreMatch(k.judul, trimmed) || 40,
+            }
+        })
 
-        const userHits: SearchItem[] = (effectiveResults?.users ?? []).slice(0, 4).map((u) => {
+        const agendaHits: SearchItem[] = (effectiveResults?.agendas ?? []).slice(0, 5).map((a) => {
+            const parts = [
+                shortDate(a.mulai_at),
+                a.lokasi,
+                a.divisi?.nama || 'Global',
+            ].filter(Boolean)
+            return {
+                id: `agenda-${a.id}`,
+                group: 'Agenda' as const,
+                label: a.judul,
+                subtitle: parts.join(' · ') || 'Kalender agenda',
+                badge: a.kategori || 'Agenda',
+                href: '/dashboard/kalender',
+                icon: CalendarDays,
+                score: scoreMatch(`${a.judul} ${a.lokasi || ''}`, trimmed) || 40,
+            }
+        })
+
+        const equipmentHits: SearchItem[] = (effectiveResults?.equipment ?? []).slice(0, 5).map((e) => {
+            const stok = typeof e.jumlah_tersedia === 'number' ? `Siap ${e.jumlah_tersedia}/${e.jumlah ?? 1}` : null
+            const parts = [e.kategori, stok, e.lokasi_penyimpanan].filter(Boolean)
+            return {
+                id: `alat-${e.id}`,
+                group: 'Inventaris' as const,
+                label: e.nama,
+                subtitle: parts.join(' · ') || 'Inventaris alat',
+                badge: e.kondisi && e.kondisi !== 'baik' ? e.kondisi.replace('_', ' ') : undefined,
+                href: user?.baseRole === 'admin' ? '/dashboard/admin/inventaris' : '/dashboard/inventaris',
+                icon: Package,
+                score: scoreMatch(`${e.nama} ${e.kategori || ''} ${e.lokasi_penyimpanan || ''}`, trimmed) || 40,
+            }
+        })
+
+        const userHits: SearchItem[] = (effectiveResults?.users ?? []).slice(0, 5).map((u) => {
             const name = u.full_name || 'Tanpa Nama'
+            const parts = [u.nomor_induk ? `NIS ${u.nomor_induk}` : null, u.divisi?.nama, u.email].filter(Boolean)
             return {
                 id: `user-${u.id}`,
                 label: name,
-                group: 'Anggota',
-                hint: 'Santri',
-                href: '/dashboard/admin/access',
+                group: 'Anggota' as const,
+                subtitle: parts.join(' · ') || 'Anggota aktif',
+                href: user?.baseRole === 'admin' ? '/dashboard/admin/access' : `/portfolio/${u.nomor_induk || u.id}`,
                 icon: User,
-                score: scoreMatch(name, trimmed) || 40,
+                score: scoreMatch(`${name} ${u.nomor_induk || ''}`, trimmed) || 40,
+            }
+        })
+
+        const izinHits: SearchItem[] = (effectiveResults?.izin ?? []).slice(0, 5).map((i) => {
+            const parts = [i.user?.full_name, i.alasan, shortDate(i.jam_keluar)].filter(Boolean)
+            return {
+                id: `izin-${i.id}`,
+                label: i.tujuan || 'Izin Malam',
+                group: 'Izin' as const,
+                subtitle: parts.join(' · ') || 'Pengajuan izin malam',
+                badge: i.status ? (STATUS_ID[i.status] || i.status) : undefined,
+                href: user?.baseRole === 'admin' ? '/dashboard/admin/izin' : '/dashboard/izin',
+                icon: Moon,
+                score: scoreMatch(`${i.tujuan || ''} ${i.alasan || ''}`, trimmed) || 40,
             }
         })
 
         const divisionHits: SearchItem[] = (effectiveResults?.divisions ?? []).slice(0, 3).map((d) => ({
             id: `divisi-${d.id}`,
-            group: 'Divisi',
+            group: 'Divisi' as const,
             label: d.nama,
-            hint: 'Divisi',
+            subtitle: 'Struktur divisi multimedia',
             href: '/dashboard/admin/divisi',
             icon: Building2,
             score: scoreMatch(d.nama, trimmed) || 40,
         }))
 
-        return [...menuHits, ...taskHits, ...equipmentHits, ...userHits, ...divisionHits]
+        return [...menuHits, ...taskHits, ...karyaHits, ...agendaHits, ...equipmentHits, ...userHits, ...izinHits, ...divisionHits]
     }, [query, accessibleMenuItems, effectiveResults, user?.baseRole])
 
+    const categoryCounts = useMemo(() => {
+        const counts = new Map<CategoryKey, number>()
+        counts.set('all', allSuggestions.length)
+        for (const item of allSuggestions) {
+            if (item.group !== 'Akses Cepat' && item.group !== 'Terakhir Dicari') {
+                counts.set(item.group, (counts.get(item.group) || 0) + 1)
+            }
+        }
+        return counts
+    }, [allSuggestions])
+
     const visibleItems = useMemo<SearchItem[]>(() => {
-        if (query.trim().length > 0) return suggestions
+        if (query.trim().length > 0) {
+            if (activeCategory === 'all') return allSuggestions
+            return allSuggestions.filter((item) => item.group === activeCategory)
+        }
         const recentItems: SearchItem[] = recent.map((r, idx) => ({
             id: `recent-${idx}`,
             group: 'Terakhir Dicari',
             label: r.label,
-            hint: 'Riwayat',
+            subtitle: 'Pencarian terakhir',
             href: r.href,
             icon: Clock,
             score: 0,
         }))
         return [...recentItems, ...quickAccessItems]
-    }, [query, suggestions, recent, quickAccessItems])
+    }, [query, activeCategory, allSuggestions, recent, quickAccessItems])
 
     const groupedItems = useMemo(() => {
         const groups: { name: string; items: (SearchItem & { flatIndex: number })[] }[] = []
@@ -275,8 +430,11 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
 
     if (!isOpen) return null
 
+    const availableTabs: CategoryKey[] = (['all', 'Tugas', 'Karya', 'Agenda', 'Inventaris', 'Anggota', 'Izin', 'Menu', 'Divisi'] as CategoryKey[])
+        .filter((k) => k === 'all' || (categoryCounts.get(k) || 0) > 0)
+
     return createPortal(
-        <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[10vh] sm:pt-[12vh] px-3 sm:px-4">
+        <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[6vh] sm:pt-[11vh] px-3 sm:px-4">
             <div
                 className="absolute inset-0 bg-slate-950/55 backdrop-blur-xs animate-in fade-in duration-150"
                 onClick={onClose}
@@ -287,45 +445,84 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                 role="dialog"
                 aria-modal="true"
                 aria-label="Pencarian cepat"
-                className="relative w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-[0_24px_64px_rgba(2,6,23,0.35)] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+                className="relative w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-[0_24px_64px_rgba(2,6,23,0.35)] overflow-hidden animate-in fade-in duration-150"
             >
-                <div className="flex items-center gap-3 px-4 sm:px-5 h-14 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-2.5 px-4 sm:px-5 h-14 border-b border-slate-100 dark:border-slate-800">
                     <Search className="text-brand-600 dark:text-brand-400 shrink-0" size={19} aria-hidden="true" />
                     <input
                         ref={inputRef}
                         type="text"
-                        aria-label="Cari menu, tugas, santri, atau alat"
-                        placeholder="Cari menu, tugas, santri, atau alat..."
+                        aria-label="Cari tugas, karya, agenda, alat, NIS, atau izin"
+                        placeholder="Cari tugas, karya, agenda, alat, NIS..."
                         className="w-full bg-transparent border-none outline-none text-[16px] sm:text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                         value={query}
-                        onChange={(e) => { setQuery(e.target.value); setActiveIndex(0) }}
+                        onChange={(e) => { setQuery(e.target.value); setActiveCategory('all'); setActiveIndex(0) }}
                     />
                     {query ? (
                         <button
                             type="button"
-                            onClick={() => { setQuery(''); inputRef.current?.focus() }}
+                            onClick={() => { setQuery(''); setActiveCategory('all'); inputRef.current?.focus() }}
                             aria-label="Bersihkan kata kunci"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                            className="h-10 w-10 sm:h-8 sm:w-8 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                         >
-                            <X size={16} aria-hidden="true" />
+                            <X size={17} aria-hidden="true" />
                         </button>
                     ) : (
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            aria-label="Tutup pencarian"
-                            className="min-h-[36px] sm:min-h-0 px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-                        >
-                            ESC
-                        </button>
+                        <>
+                            {/* Mobile: tombol ikon tutup (tanpa tulisan ESC) */}
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                aria-label="Tutup pencarian"
+                                className="sm:hidden h-10 w-10 flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                            >
+                                <X size={18} aria-hidden="true" />
+                            </button>
+                            {/* Desktop: petunjuk keyboard ESC */}
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                aria-label="Tutup pencarian"
+                                className="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer shrink-0"
+                            >
+                                ESC
+                            </button>
+                        </>
                     )}
                 </div>
 
-                <div className="max-h-[58vh] overflow-y-auto p-2 custom-scrollbar">
-                    {isLoading && suggestions.length === 0 ? (
+                {/* Filter Kategori Detail saat mengetik */}
+                {query.trim().length > 0 && availableTabs.length > 1 && (
+                    <div className="flex items-center gap-1.5 px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 overflow-x-auto no-scrollbar">
+                        {availableTabs.map((cat) => {
+                            const active = activeCategory === cat
+                            const count = categoryCounts.get(cat) || 0
+                            return (
+                                <button
+                                    key={cat}
+                                    type="button"
+                                    onClick={() => { setActiveCategory(cat); setActiveIndex(0) }}
+                                    className={`inline-flex items-center gap-1 shrink-0 min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                                        active
+                                            ? 'bg-brand-600 text-white'
+                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-slate-700'
+                                    }`}
+                                >
+                                    <span>{cat === 'all' ? 'Semua' : cat}</span>
+                                    <span className={`text-[10px] tabular-nums ${active ? 'text-white/80' : 'text-slate-400'}`}>
+                                        {count}
+                                    </span>
+                                </button>
+                            )
+                        })}
+                    </div>
+                )}
+
+                <div className="max-h-[60vh] overflow-y-auto p-2 custom-scrollbar">
+                    {isLoading && allSuggestions.length === 0 ? (
                         <div className="px-4 py-8 text-sm text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2.5">
                             <span className="w-4 h-4 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" aria-hidden="true" />
-                            Mencari data...
+                            Mencari tugas, karya, agenda, alat &amp; anggota...
                         </div>
                     ) : visibleItems.length === 0 ? (
                         <div className="px-4 py-8 text-center space-y-1">
@@ -333,7 +530,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                                 Tidak ada hasil untuk &ldquo;{query.trim()}&rdquo;
                             </p>
                             <p className="text-xs text-slate-500 dark:text-slate-400">
-                                Coba kata kunci lain seperti nama menu, judul tugas, atau nama alat.
+                                Coba cari judul tugas, karya, agenda, nama alat, NIS, atau tujuan izin malam.
                             </p>
                         </div>
                     ) : (
@@ -354,32 +551,43 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                                                 aria-selected={isActive}
                                                 onClick={() => handleSelect(item.label, item.href)}
                                                 onMouseEnter={() => setActiveIndex(item.flatIndex)}
-                                                className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left text-sm transition-colors cursor-pointer ${
+                                                className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
                                                     isActive
                                                         ? 'bg-brand-50 dark:bg-brand-950/60 text-brand-900 dark:text-brand-100'
                                                         : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70'
                                                 }`}
                                             >
-                                                <div className="flex items-center gap-3 min-w-0">
-                                                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                                                <div className="flex items-center gap-3 min-w-0 flex-1">
+                                                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
                                                         isActive
                                                             ? 'bg-white dark:bg-brand-900/60 border-brand-200 dark:border-brand-700 text-brand-600 dark:text-brand-300'
                                                             : 'bg-slate-50 dark:bg-slate-800 border-slate-200/70 dark:border-slate-700 text-slate-400 dark:text-slate-400'
                                                     }`}>
-                                                        <Icon size={15} aria-hidden="true" />
+                                                        <Icon size={16} aria-hidden="true" />
                                                     </span>
-                                                    <span className="truncate">
-                                                        {query.trim() ? (
-                                                            <HighlightedLabel label={item.label} query={query} />
-                                                        ) : (
-                                                            <span className="font-medium text-slate-800 dark:text-slate-100">{item.label}</span>
+                                                    <div className="min-w-0 flex-1">
+                                                        <div className="flex items-center gap-1.5 min-w-0">
+                                                            <span className="truncate text-sm">
+                                                                {query.trim() ? (
+                                                                    <HighlightedLabel label={item.label} query={query} />
+                                                                ) : (
+                                                                    <span className="font-semibold text-slate-800 dark:text-slate-100">{item.label}</span>
+                                                                )}
+                                                            </span>
+                                                            {item.badge && (
+                                                                <span className="shrink-0 rounded-md bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                                                                    {item.badge}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        {item.subtitle && (
+                                                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                                                {item.subtitle}
+                                                            </p>
                                                         )}
-                                                    </span>
+                                                    </div>
                                                 </div>
-                                                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 dark:text-slate-400 shrink-0">
-                                                    <span className="hidden sm:inline">{item.hint}</span>
-                                                    {isActive && <ArrowRight size={13} className="text-brand-600 dark:text-brand-400" aria-hidden="true" />}
-                                                </span>
+                                                <ArrowRight size={14} className={`shrink-0 transition-opacity ${isActive ? 'text-brand-600 dark:text-brand-400 opacity-100' : 'text-slate-300 opacity-60'}`} aria-hidden="true" />
                                             </button>
                                         )
                                     })}

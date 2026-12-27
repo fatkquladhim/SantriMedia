@@ -22,6 +22,7 @@ import { Select } from '@/components/ui/Select'
 import { Modal } from '@/components/ui/Modal'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { PageTipBanner } from '@/components/onboarding/QuickGuide'
+import { getHijriDate, getHijriMonthSpan, getPasaranJawa, getPasaranShort } from '@/lib/islamicJavaCalendar'
 import type {
     AgendaApi, AgendaCategory, ApiListResponse, DivisionSummary,
     IzinApi, KaryaItemApi, TaskApi
@@ -435,6 +436,12 @@ export default function KalenderAgendaPage() {
     )
 
     const monthTitle = format(currentMonth, 'MMMM yyyy', { locale: localeId })
+    const hijriMonthLabel = useMemo(
+        () => getHijriMonthSpan(startOfMonth(currentMonth), endOfMonth(currentMonth)),
+        [currentMonth]
+    )
+    const selectedDayHijri = useMemo(() => getHijriDate(selectedDate), [selectedDate])
+    const selectedDayPasaran = useMemo(() => getPasaranJawa(selectedDate), [selectedDate])
     const isLoading = loadingAgendas || loadingTasks || loadingKarya || loadingIzin
 
     // Hindari React hydration mismatch (#418) akibat perbedaan zona waktu server (UTC) vs browser (WIB).
@@ -557,13 +564,20 @@ export default function KalenderAgendaPage() {
                 message="Filter warna di bawah memudahkan Anda memisahkan Agenda Kegiatan, Mulai Tugas, Deadline, Tayang Sosmed, dan Izin Malam. Klik Ekspor .ics untuk menyimpan jadwal bulan ini ke Google Calendar HP."
             />
 
-            {/* Month Label + Color Filter Chips */}
+            {/* Month Label + Hijri Span + Color Filter Chips */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                    <h2 className="text-lg sm:text-xl font-bold text-slate-900 capitalize">{monthTitle}</h2>
-                    <Badge variant="outline" className="text-xs font-bold bg-white">
-                        {isLoading ? 'Memuat...' : `${monthEvents.length} agenda`}
-                    </Badge>
+                <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 capitalize">{monthTitle}</h2>
+                        <Badge variant="outline" className="text-xs font-bold bg-white">
+                            {isLoading ? 'Memuat...' : `${monthEvents.length} agenda`}
+                        </Badge>
+                    </div>
+                    {hijriMonthLabel && (
+                        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                            {hijriMonthLabel}
+                        </p>
+                    )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -604,27 +618,42 @@ export default function KalenderAgendaPage() {
                             const inMonth = isSameMonth(day, currentMonth)
                             const today = isToday(day)
                             const selected = isSameDay(day, selectedDate)
+                            const hijri = getHijriDate(day)
+                            const pasaran = getPasaranJawa(day)
 
                             return (
                                 <div
                                     key={day.toISOString()}
                                     onClick={() => setSelectedDate(day)}
-                                    className={`group min-h-[118px] p-2 transition-colors cursor-pointer ${
+                                    title={hijri ? `${format(day, 'EEEE', { locale: localeId })} ${pasaran}, ${hijri.formatted}` : pasaran}
+                                    className={`group min-h-[124px] p-2 transition-colors cursor-pointer ${
                                         inMonth ? 'bg-white' : 'bg-slate-50/50 text-slate-400'
                                     } ${selected ? 'ring-2 ring-inset ring-brand-500/40 bg-brand-50/20' : 'hover:bg-slate-50/70'}`}
                                 >
-                                    <div className="flex items-center justify-between mb-1.5">
-                                        <span
-                                            className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
-                                                today
-                                                    ? 'bg-brand-600 text-white'
-                                                    : inMonth
-                                                        ? 'text-slate-800'
-                                                        : 'text-slate-400'
-                                            }`}
-                                        >
-                                            {format(day, 'd')}
-                                        </span>
+                                    <div className="flex items-start justify-between gap-1 mb-1.5">
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                            <span
+                                                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                                                    today
+                                                        ? 'bg-brand-600 text-white'
+                                                        : inMonth
+                                                            ? 'text-slate-800'
+                                                            : 'text-slate-400'
+                                                }`}
+                                            >
+                                                {format(day, 'd')}
+                                            </span>
+                                            <div className="min-w-0 leading-tight">
+                                                <p className={`text-[10px] font-semibold truncate ${inMonth ? 'text-slate-500' : 'text-slate-400'}`}>
+                                                    {pasaran}
+                                                </p>
+                                                {hijri && (
+                                                    <p className={`text-[10px] truncate ${inMonth ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400'}`}>
+                                                        {hijri.compact}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
                                         <div className="flex items-center gap-1">
                                             {dayEvs.length > 0 && (
                                                 <span className="text-[11px] font-semibold text-slate-400">{dayEvs.length}</span>
@@ -688,13 +717,15 @@ export default function KalenderAgendaPage() {
                             const today = isToday(day)
                             const selected = isSameDay(day, selectedDate)
                             const uniqueDots = Array.from(new Set(dayEvs.map((e) => e.dotClass))).slice(0, 3)
+                            const hijri = getHijriDate(day)
+                            const pasaranShort = getPasaranShort(day)
 
                             return (
                                 <button
                                     key={day.toISOString()}
                                     type="button"
                                     onClick={() => setSelectedDate(day)}
-                                    className={`flex flex-col items-center justify-center min-h-[44px] rounded-xl transition-colors ${
+                                    className={`flex flex-col items-center justify-center min-h-[50px] py-1 rounded-xl transition-colors ${
                                         selected
                                             ? 'bg-brand-600 text-white'
                                             : today
@@ -705,6 +736,9 @@ export default function KalenderAgendaPage() {
                                     }`}
                                 >
                                     <span className="text-xs font-bold leading-none">{format(day, 'd')}</span>
+                                    <span className={`text-[9px] leading-none mt-1 font-medium ${selected ? 'text-white/85' : inMonth ? 'text-slate-400' : 'text-slate-300'}`}>
+                                        {hijri ? `${hijri.day}·${pasaranShort}` : pasaranShort}
+                                    </span>
                                     <div className="flex items-center gap-0.5 mt-1 h-1.5">
                                         {uniqueDots.map((dot, idx) => (
                                             <span key={idx} className={`h-1.5 w-1.5 rounded-full ${selected ? 'bg-white' : dot}`} />
@@ -717,15 +751,22 @@ export default function KalenderAgendaPage() {
                 </div>
 
                 <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 px-1">
-                        <h3 className="text-sm font-bold text-slate-800">
-                            Agenda {format(selectedDate, 'EEEE, dd MMMM yyyy', { locale: localeId })}
-                        </h3>
+                    <div className="flex items-start justify-between gap-2 px-1">
+                        <div className="min-w-0">
+                            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 leading-snug">
+                                {format(selectedDate, 'EEEE', { locale: localeId })} {selectedDayPasaran}, {format(selectedDate, 'dd MMMM yyyy', { locale: localeId })}
+                            </h3>
+                            {selectedDayHijri && (
+                                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                                    {selectedDayHijri.formatted}
+                                </p>
+                            )}
+                        </div>
                         {canManageAgenda && (
                             <button
                                 type="button"
                                 onClick={() => openCreateModal(selectedDate)}
-                                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-brand-700 bg-brand-50 hover:bg-brand-100 shrink-0"
+                                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold text-brand-700 bg-brand-50 hover:bg-brand-100 shrink-0"
                             >
                                 <Plus size={14} aria-hidden="true" /> Tambah
                             </button>
@@ -818,10 +859,15 @@ export default function KalenderAgendaPage() {
                                             activeEvent.kind === 'task_start' ? <PlayCircle size={14} className="text-brand-600" aria-hidden="true" /> :
                                                 <Clock size={14} className="text-rose-600" aria-hidden="true" />}
                                 <span>
-                                    {format(activeEvent.date, 'EEEE, dd MMMM yyyy · HH:mm', { locale: localeId })}
+                                    {format(activeEvent.date, 'EEEE', { locale: localeId })} {getPasaranJawa(activeEvent.date)}, {format(activeEvent.date, 'dd MMMM yyyy · HH:mm', { locale: localeId })}
                                     {activeEvent.endDate ? ` - ${format(activeEvent.endDate, 'HH:mm')}` : ''}
                                 </span>
                             </div>
+                            {getHijriDate(activeEvent.date) && (
+                                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                                    {getHijriDate(activeEvent.date)?.formatted}
+                                </p>
+                            )}
                             <h3 className="text-base font-bold text-slate-900">{activeEvent.title}</h3>
                             <p className="text-sm text-slate-600">{activeEvent.subtitle}</p>
                             {activeEvent.location && (
@@ -842,37 +888,41 @@ export default function KalenderAgendaPage() {
                                 </div>
                             )}
                         </div>
-                        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                            {activeEvent.rawAgenda && canEditAgenda(activeEvent.rawAgenda) && (
-                                <>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => setDeletingAgenda(activeEvent.rawAgenda!)}
-                                        className="text-rose-600 border-rose-200 hover:bg-rose-50 gap-1"
-                                    >
-                                        <Trash2 size={14} aria-hidden="true" /> Hapus
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => openEditModal(activeEvent.rawAgenda!)}
-                                        className="gap-1"
-                                    >
-                                        <Pencil size={14} aria-hidden="true" /> Edit
-                                    </Button>
-                                </>
-                            )}
-                            <Button type="button" variant="outline" size="sm" onClick={() => setActiveEvent(null)}>Tutup</Button>
-                            {activeEvent.href && (
-                                <Link href={activeEvent.href}>
-                                    <Button type="button" size="sm" className="bg-brand-600 hover:bg-brand-700 text-white rounded-xl gap-1.5">
-                                        Buka Halaman <ArrowUpRight size={14} aria-hidden="true" />
-                                    </Button>
-                                </Link>
-                            )}
+                        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
+                            <Button type="button" variant="outline" size="sm" onClick={() => setActiveEvent(null)} className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] rounded-xl">
+                                Tutup
+                            </Button>
+                            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+                                {activeEvent.rawAgenda && canEditAgenda(activeEvent.rawAgenda) && (
+                                    <>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => setDeletingAgenda(activeEvent.rawAgenda!)}
+                                            className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] rounded-xl text-rose-600 border-rose-200 hover:bg-rose-50 gap-1"
+                                        >
+                                            <Trash2 size={14} aria-hidden="true" /> Hapus
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => openEditModal(activeEvent.rawAgenda!)}
+                                            className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] rounded-xl gap-1"
+                                        >
+                                            <Pencil size={14} aria-hidden="true" /> Edit
+                                        </Button>
+                                    </>
+                                )}
+                                {activeEvent.href && (
+                                    <Link href={activeEvent.href} className="col-span-2 sm:col-span-1">
+                                        <Button type="button" size="sm" className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] bg-brand-600 hover:bg-brand-700 text-white rounded-xl gap-1.5">
+                                            Buka Halaman <ArrowUpRight size={14} aria-hidden="true" />
+                                        </Button>
+                                    </Link>
+                                )}
+                            </div>
                         </div>
                     </div>
                 )}

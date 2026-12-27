@@ -1,26 +1,32 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
-    AlertCircle, ArrowLeft, ArrowUp, Award, Bot, Check, CheckCircle2, Clock, Copy,
-    History, KeyRound, Loader2, Plus, Settings2, ShieldCheck, SquarePen, Trash2,
-    Users, Wrench, X, XCircle,
+    AlertCircle, ArrowLeft, ArrowUp, Award, Check, CheckCircle2, ChevronDown, Clock, Copy,
+    History, KeyRound, Layers, Loader2, Plus, Settings2, ShieldCheck, SlidersHorizontal,
+    SquarePen, Trash2, Users, Wrench, X, XCircle,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import {
+    AI_FORMAT_OPTIONS,
+    AI_LENGTH_OPTIONS,
+    AI_TONE_OPTIONS,
+    DEFAULT_AI_OUTPUT_PREFERENCES,
     type AiClientConfig,
     type AiCombo,
     type AiConversationSummary,
     type AiMessageRecord,
+    type AiOutputPreferences,
     type AiPendingAction,
     type AiProviderConnection,
     type AiUsedProviderMeta,
     buildAiRequestHeaders,
     loadAiClientConfig,
 } from '@/lib/aiConfig'
+import { KangAhmadMascot } from '@/components/onboarding/KangAhmadMascot'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
@@ -44,6 +50,7 @@ interface AiCapabilities {
     connected_providers_count?: number
     combos_count?: number
     retention_days?: number
+    ai_preferences?: AiOutputPreferences | null
     scope_summary: string
     tools: AiToolItem[]
     write_tools?: { name: string; description: string }[]
@@ -74,6 +81,16 @@ interface ChatApiResponse {
     used_provider?: AiUsedProviderMeta | null
     fallback_attempts?: { label: string; model: string; status: number; error: string }[]
     pending_actions?: AiPendingAction[]
+}
+
+interface ModelRouteChoice {
+    key: string
+    group: 'auto' | 'combo' | 'model'
+    label: string
+    sublabel: string
+    comboId?: string
+    providerConnectionId?: string
+    modelOverride?: string
 }
 
 function getCurrentMonthPeriod() {
@@ -121,6 +138,7 @@ export default function AiAssistantPage() {
         msgSeqRef.current += 1
         return `${prefix}-${msgSeqRef.current}`
     }
+
     const [activeConversationId, setActiveConversationId] = useState<string | null>(null)
     const [messages, setMessages] = useState<ChatMessage[]>([])
     const [actionsById, setActionsById] = useState<Record<string, AiPendingAction>>({})
@@ -129,12 +147,20 @@ export default function AiAssistantPage() {
 
     const [input, setInput] = useState('')
     const [isSending, setIsSending] = useState(false)
-    const [sendingLabel, setSendingLabel] = useState('Sedang menyusun jawaban...')
+    const [sendingLabel, setSendingLabel] = useState('Kang Ahmad sedang menyiapkan jawaban...')
     const [chatError, setChatError] = useState<string | null>(null)
     const [copiedId, setCopiedId] = useState<string | null>(null)
 
-    // 9Router route selection: 'auto' | 'combo:<id>' | 'provider:<id>'
-    const [selectedRoute, setSelectedRoute] = useState<string>('auto')
+    // Multi-model route picker
+    const [selectedRouteKey, setSelectedRouteKey] = useState<string>('auto')
+    const [isModelPickerOpen, setIsModelPickerOpen] = useState(false)
+
+    // Kang Ahmad Output Style Modal
+    const [isStyleModalOpen, setIsStyleModalOpen] = useState(false)
+    const [outputPrefs, setOutputPrefs] = useState<AiOutputPreferences>(DEFAULT_AI_OUTPUT_PREFERENCES)
+    const [prefsSynced, setPrefsSynced] = useState(false)
+    const [savingPrefs, setSavingPrefs] = useState(false)
+    const [prefsSavedNotice, setPrefsSavedNotice] = useState(false)
 
     // History Drawer / Panel
     const [isHistoryOpen, setIsHistoryOpen] = useState(false)
@@ -161,8 +187,8 @@ export default function AiAssistantPage() {
     )
 
     const caps = capRes?.data
-    const providers = (providersRes?.data || []).filter((p) => p.is_enabled)
-    const combos = combosRes?.data || []
+    const providers = useMemo(() => (providersRes?.data || []).filter((p) => p.is_enabled), [providersRes?.data])
+    const combos = useMemo(() => combosRes?.data || [], [combosRes?.data])
     const conversations = convsRes?.data || []
     const tools = caps?.tools || []
     const hasTools = tools.length > 0
@@ -173,6 +199,64 @@ export default function AiAssistantPage() {
     const { data: usersRes } = useApi<ApiListResponse<UserApi>>('/users?limit=100', { immediate: Boolean(user && canGrade) })
     const divisions = divisiRes?.data || []
     const members = (usersRes?.data || []).filter((u) => u.base_role === 'user')
+
+    // Build flat list of selectable routes (Auto + Combos + ALL selected_models across every connected provider)
+    const routeChoices = useMemo<ModelRouteChoice[]>(() => {
+        const defaultCombo = combos.find((c) => c.is_default)
+        const list: ModelRouteChoice[] = [
+            {
+                key: 'auto',
+                group: 'auto',
+                label: defaultCombo
+                    ? `Otomatis (${defaultCombo.name})`
+                    : providers.length > 0
+                        ? `Otomatis (${providers.length} Provider)`
+                        : caps?.server_key_configured
+                            ? 'Kang Ahmad · Server Default'
+                            : 'Atur Model LLM',
+                sublabel: defaultCombo
+                    ? `Fallback ${defaultCombo.steps.length} langkah`
+                    : 'Prioritas otomatis & failover limit',
+            },
+        ]
+
+        for (const c of combos) {
+            list.push({
+                key: `combo:${c.id}`,
+                group: 'combo',
+                label: c.name,
+                sublabel: `Combo · ${c.steps.length} langkah fallback`,
+                comboId: c.id,
+            })
+        }
+
+        for (const p of providers) {
+            const models = p.selected_models?.length > 0 ? p.selected_models : [p.default_model]
+            for (const m of models) {
+                list.push({
+                    key: `model:${p.id}::${m}`,
+                    group: 'model',
+                    label: m.split('/').pop() || m,
+                    sublabel: `${p.label} · ${m}`,
+                    providerConnectionId: p.id,
+                    modelOverride: m,
+                })
+            }
+        }
+
+        return list
+    }, [combos, providers, caps?.server_key_configured])
+
+    const activeRoute = routeChoices.find((r) => r.key === selectedRouteKey) || routeChoices[0]
+
+    useEffect(() => {
+        if (!caps?.ai_preferences || prefsSynced) return
+        const t = window.setTimeout(() => {
+            setOutputPrefs(caps.ai_preferences!)
+            setPrefsSynced(true)
+        }, 0)
+        return () => window.clearTimeout(t)
+    }, [caps?.ai_preferences, prefsSynced])
 
     useEffect(() => {
         const refreshCfg = () => setCfg(loadAiClientConfig())
@@ -222,14 +306,34 @@ export default function AiAssistantPage() {
     }, [isHistoryOpen])
 
     const getRoutePayload = useCallback(() => {
-        if (selectedRoute.startsWith('combo:')) {
-            return { combo_id: selectedRoute.slice(6) }
-        }
-        if (selectedRoute.startsWith('provider:')) {
-            return { provider_connection_id: selectedRoute.slice(9) }
+        if (activeRoute?.comboId) return { combo_id: activeRoute.comboId }
+        if (activeRoute?.providerConnectionId) {
+            return {
+                provider_connection_id: activeRoute.providerConnectionId,
+                model_override: activeRoute.modelOverride,
+            }
         }
         return {}
-    }, [selectedRoute])
+    }, [activeRoute])
+
+    const handleSaveOutputPrefs = async (e: React.FormEvent) => {
+        e.preventDefault()
+        setSavingPrefs(true)
+        try {
+            const res = await apiFetch<ApiDataResponse<AiOutputPreferences>>('/ai/preferences', {
+                method: 'PUT',
+                body: JSON.stringify(outputPrefs),
+            })
+            if (res.data) setOutputPrefs(res.data)
+            setPrefsSavedNotice(true)
+            window.setTimeout(() => setPrefsSavedNotice(false), 2000)
+            setIsStyleModalOpen(false)
+        } catch (err) {
+            setChatError(getApiErrorMessage(err, 'Gagal menyimpan gaya output Kang Ahmad.'))
+        } finally {
+            setSavingPrefs(false)
+        }
+    }
 
     const openConversation = async (convId: string) => {
         setLoadingConvId(convId)
@@ -310,15 +414,14 @@ export default function AiAssistantPage() {
         const text = (textOverride ?? input).trim()
         if (!text || isSending) return
         setChatError(null)
-        const tempUserId = nextLocalId('u')
-        const userMsg: ChatMessage = { id: tempUserId, role: 'user', content: text }
+        const userMsg: ChatMessage = { id: nextLocalId('u'), role: 'user', content: text }
         const historyPayload = activeConversationId
             ? []
             : messages.slice(-6).map((m) => ({ role: m.role, content: m.content }))
 
         setMessages((prev) => [...prev, userMsg])
         if (!textOverride) setInput('')
-        setSendingLabel('Memproses pesan dan mengecek data...')
+        setSendingLabel('Kang Ahmad sedang mengecek data & menyusun jawaban...')
         setIsSending(true)
 
         try {
@@ -351,14 +454,14 @@ export default function AiAssistantPage() {
                 {
                     id: nextLocalId('a'),
                     role: 'assistant',
-                    content: data?.reply || 'Maaf, belum ada jawaban dari AI.',
+                    content: data?.reply || 'Maaf, belum ada jawaban dari Kang Ahmad.',
                     usedProvider: data?.used_provider || null,
                     fallbackCount: data?.fallback_attempts?.length || 0,
                     pendingActionIds: newActions.map((a) => a.id),
                 },
             ])
         } catch (err) {
-            setChatError(getApiErrorMessage(err, 'Gagal menghubungi Asisten AI.'))
+            setChatError(getApiErrorMessage(err, 'Gagal menghubungi Kang Ahmad AI.'))
         } finally {
             setIsSending(false)
         }
@@ -418,7 +521,7 @@ export default function AiAssistantPage() {
             ...prev,
             { id: nextLocalId('u'), role: 'user', content: 'Jalankan Deteksi Anomali Inventaris sekarang.' },
         ])
-        setSendingLabel('Memindai data peminjaman & kondisi alat...')
+        setSendingLabel('Kang Ahmad sedang memindai peminjaman & kondisi alat...')
         setIsSending(true)
         try {
             const res = await apiFetch<ApiDataResponse<Record<string, unknown>>>('/ai/inventory-anomaly', {
@@ -461,7 +564,7 @@ export default function AiAssistantPage() {
                 content: `Rekomendasi Bagi Tugas${divName ? ` (${divName})` : ''}: ${desc}`,
             },
         ])
-        setSendingLabel('Menganalisis beban kerja anggota divisi...')
+        setSendingLabel('Kang Ahmad sedang menganalisis beban kerja anggota divisi...')
         setIsSending(true)
         try {
             const res = await apiFetch<ApiDataResponse<Record<string, unknown>>>('/ai/task-dispatch', {
@@ -506,7 +609,7 @@ export default function AiAssistantPage() {
                 content: `Analisis Evaluasi & Grade untuk ${memberName} periode ${periode}.`,
             },
         ])
-        setSendingLabel('Menghitung performa & rekomendasi grade...')
+        setSendingLabel('Kang Ahmad sedang menghitung performa & rekomendasi grade...')
         setIsSending(true)
         try {
             const res = await apiFetch<ApiDataResponse<Record<string, unknown>>>(
@@ -603,7 +706,7 @@ export default function AiAssistantPage() {
                 )}
 
                 {isPending && (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-1">
                         <Button
                             type="button"
                             size="sm"
@@ -611,7 +714,7 @@ export default function AiAssistantPage() {
                             onClick={() => handleConfirmAction(action.id)}
                             className="rounded-xl min-h-[44px] gap-1.5"
                         >
-                            <Check size={14} aria-hidden="true" /> Konfirmasi &amp; Jalankan
+                            <Check size={14} aria-hidden="true" /> Konfirmasi
                         </Button>
                         <Button
                             type="button"
@@ -738,7 +841,7 @@ export default function AiAssistantPage() {
         <div className="flex flex-col h-full min-h-0">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-slate-800">
                 <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Riwayat Percakapan</h2>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Riwayat Kang Ahmad</h2>
                     <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
                         <Clock size={11} aria-hidden="true" /> Otomatis terhapus 30 hari sejak dibuat
                     </p>
@@ -826,6 +929,9 @@ export default function AiAssistantPage() {
         </div>
     )
 
+    const comboChoices = routeChoices.filter((r) => r.group === 'combo')
+    const modelChoices = routeChoices.filter((r) => r.group === 'model')
+
     return (
         <div className="flex-1 flex min-h-0 w-full gap-4">
             {/* Desktop History Sidebar */}
@@ -849,7 +955,7 @@ export default function AiAssistantPage() {
 
             {/* Main Chat Canvas */}
             <div className="flex-1 flex flex-col min-h-0 min-w-0 max-w-3xl mx-auto w-full">
-                {/* Top Strip with 9Router Quick Route Switcher */}
+                {/* Top Strip with Multi-Model Picker & Kang Ahmad Output Settings */}
                 <div className="shrink-0 flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/70 dark:border-slate-800/80">
                     <div className="flex items-center gap-1.5 min-w-0 flex-1">
                         <Link
@@ -868,49 +974,24 @@ export default function AiAssistantPage() {
                             <History size={18} aria-hidden="true" />
                         </button>
 
-                        <div className="min-w-0 flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setIsModelPickerOpen(true)}
+                            className="inline-flex items-center gap-2 min-w-0 max-w-[210px] sm:max-w-[290px] h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-brand-400 px-2.5 text-left transition-colors cursor-pointer"
+                            title="Pilih model LLM atau Combo Fallback"
+                        >
                             <span
                                 className={`h-2 w-2 rounded-full shrink-0 ${isAiReady ? 'bg-emerald-500' : 'bg-amber-500'}`}
                                 aria-hidden="true"
                             />
-                            <select
-                                aria-label="Pilih rute atau Combo LLM"
-                                value={selectedRoute}
-                                onChange={(e) => setSelectedRoute(e.target.value)}
-                                className="max-w-[190px] sm:max-w-[260px] h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 truncate cursor-pointer"
-                            >
-                                <option value="auto">
-                                    {combos.some((c) => c.is_default)
-                                        ? `Otomatis (${combos.find((c) => c.is_default)?.name})`
-                                        : providers.length > 0
-                                            ? `Otomatis (${providers.length} Provider)`
-                                            : caps?.server_key_configured
-                                                ? 'Server Default'
-                                                : 'Belum Ada Provider'}
-                                </option>
-                                {combos.length > 0 && (
-                                    <optgroup label="Combo Fallback (9Router)">
-                                        {combos.map((c) => (
-                                            <option key={c.id} value={`combo:${c.id}`}>
-                                                Combo: {c.name} ({c.steps.length})
-                                            </option>
-                                        ))}
-                                    </optgroup>
-                                )}
-                                {providers.length > 0 && (
-                                    <optgroup label="Provider Terhubung">
-                                        {providers.map((p) => (
-                                            <option key={p.id} value={`provider:${p.id}`}>
-                                                {p.label} ({p.default_model.split('/').pop()})
-                                            </option>
-                                        ))}
-                                    </optgroup>
-                                )}
-                            </select>
-                        </div>
+                            <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                                {activeRoute?.label || 'Kang Ahmad AI'}
+                            </span>
+                            <ChevronDown size={14} className="text-slate-400 shrink-0 ml-auto" aria-hidden="true" />
+                        </button>
 
                         {caps?.role_label && (
-                            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+                            <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
                                 <ShieldCheck size={12} className="text-emerald-500" aria-hidden="true" />
                                 {caps.role_label}
                             </span>
@@ -918,6 +999,16 @@ export default function AiAssistantPage() {
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => setIsStyleModalOpen(true)}
+                            aria-label="Atur gaya output Kang Ahmad"
+                            title="Atur gaya & format output Kang Ahmad"
+                            className="inline-flex h-10 items-center gap-1.5 px-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                            <SlidersHorizontal size={15} aria-hidden="true" />
+                            <span className="hidden sm:inline">Gaya Output</span>
+                        </button>
                         {messages.length > 0 && (
                             <button
                                 type="button"
@@ -931,8 +1022,8 @@ export default function AiAssistantPage() {
                         )}
                         <Link
                             href="/dashboard/settings?tab=ai"
-                            aria-label="Setelan Router & Provider LLM"
-                            title="Setelan Provider & Combo LLM"
+                            aria-label="Setelan Router & Model LLM"
+                            title="Setelan Provider & Multi-Model LLM"
                             className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:text-brand-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-brand-400 dark:hover:bg-slate-800 transition-colors"
                         >
                             <Settings2 size={17} aria-hidden="true" />
@@ -940,24 +1031,31 @@ export default function AiAssistantPage() {
                     </div>
                 </div>
 
+                {prefsSavedNotice && (
+                    <div className="shrink-0 mt-2 rounded-xl border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                        <CheckCircle2 size={14} aria-hidden="true" />
+                        <span>Gaya &amp; format output Kang Ahmad diperbarui.</span>
+                    </div>
+                )}
+
                 {/* Conversation Canvas */}
                 <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-0.5 py-4">
                     {messages.length === 0 ? (
                         <div className="min-h-full flex flex-col">
                             <div className="my-auto w-full max-w-xl mx-auto flex flex-col items-center text-center space-y-5 py-4">
-                                <div className="h-12 w-12 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-sm shadow-brand-600/25">
-                                    <Bot size={24} aria-hidden="true" />
-                                </div>
+                                <KangAhmadMascot size="md" waving className="ring-brand-200 dark:ring-brand-800" />
 
                                 <div className="space-y-1.5 px-2">
                                     <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-                                        Halo, {firstName}. Ada yang bisa dibantu?
+                                        Assalamu&apos;alaikum, {firstName}! Aku Kang Ahmad.
                                     </h1>
                                     <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                                        {caps?.scope_summary || 'Percakapan dibatasi aman sesuai hak akses akun Anda.'}
+                                        {caps?.scope_summary || 'Siap bantu cek data, bikin agenda, hingga kelola tugas sesuai izin akunmu.'}
                                     </p>
                                     <p className="text-[11px] text-slate-400">
-                                        Riwayat chat tersimpan aman dan otomatis terhapus 30 hari sejak dibuat.
+                                        {modelChoices.length > 0
+                                            ? `${modelChoices.length} model siap dipilih · Riwayat chat otomatis terhapus 30 hari sejak dibuat.`
+                                            : 'Riwayat chat tersimpan aman dan otomatis terhapus 30 hari sejak dibuat.'}
                                     </p>
                                 </div>
 
@@ -965,10 +1063,10 @@ export default function AiAssistantPage() {
                                     <div className="w-full rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/30 p-3.5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                         <div className="space-y-0.5">
                                             <p className="text-xs font-bold text-amber-900 dark:text-amber-300">
-                                                Tautkan Provider LLM (OAuth / API Key)
+                                                Tautkan Provider LLM untuk Kang Ahmad
                                             </p>
                                             <p className="text-xs text-amber-800/90 dark:text-amber-200/80">
-                                                Hubungkan OpenRouter 1-klik, Gemini, atau Groq dan susun Combo fallback di Setelan AI.
+                                                Hubungkan OpenRouter 1-klik, Gemini, atau Groq dan pilih beberapa model di Setelan AI.
                                             </p>
                                         </div>
                                         <Link
@@ -1036,10 +1134,11 @@ export default function AiAssistantPage() {
                                     </div>
                                 ) : (
                                     <div key={m.id} className="flex items-start gap-2.5 sm:gap-3">
-                                        <div className="h-7 w-7 rounded-full bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 border border-brand-200/70 dark:border-brand-800/60 flex items-center justify-center shrink-0 mt-0.5">
-                                            <Bot size={15} aria-hidden="true" />
-                                        </div>
+                                        <KangAhmadMascot size="xs" waving={false} className="h-7 w-7 mt-0.5 ring-1 ring-brand-200 dark:ring-brand-800" />
                                         <div className="flex-1 min-w-0 space-y-2.5">
+                                            <p className="text-[11px] font-bold text-brand-700 dark:text-brand-400 leading-none">
+                                                Kang Ahmad
+                                            </p>
                                             {m.toolKind ? (
                                                 renderToolCard(m)
                                             ) : (
@@ -1121,7 +1220,7 @@ export default function AiAssistantPage() {
                     {isToolMenuOpen && hasTools && (
                         <div className="absolute bottom-full left-0 mb-2 w-full sm:w-80 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl p-1.5 z-30 animate-in fade-in slide-in-from-bottom-2 duration-150">
                             <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                                Alat Analisis Sesuai Peran
+                                Alat Analisis Kang Ahmad
                             </div>
                             {tools.map((tool) => {
                                 const meta = toolMeta(tool.id)
@@ -1165,7 +1264,7 @@ export default function AiAssistantPage() {
                                     void sendMessage()
                                 }
                             }}
-                            placeholder="Tanya data, minta buat tugas/agenda, atau ajukan izin..."
+                            placeholder="Tanya Kang Ahmad, minta buat tugas/agenda, atau ajukan izin..."
                             className="w-full resize-none bg-transparent px-1.5 py-0.5 text-[16px] sm:text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none max-h-36"
                         />
 
@@ -1186,18 +1285,19 @@ export default function AiAssistantPage() {
                                         <span>Alat</span>
                                     </button>
                                 )}
-                                <Link
-                                    href="/dashboard/settings?tab=ai"
-                                    className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 truncate px-1.5"
+                                <button
+                                    type="button"
+                                    onClick={() => setIsModelPickerOpen(true)}
+                                    className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 truncate px-1.5 cursor-pointer"
                                 >
-                                    Kelola Provider &amp; Combo
-                                </Link>
+                                    Ganti Model ({modelChoices.length || 1})
+                                </button>
                             </div>
 
                             <button
                                 type="submit"
                                 disabled={!input.trim() || isSending}
-                                aria-label="Kirim pesan"
+                                aria-label="Kirim pesan ke Kang Ahmad"
                                 className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 transition-all cursor-pointer ${
                                     input.trim() && !isSending
                                         ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-sm'
@@ -1211,6 +1311,169 @@ export default function AiAssistantPage() {
                 </div>
             </div>
 
+            {/* Modal: Pilih Model & Combo (Multi-Model Selector) */}
+            <Modal
+                isOpen={isModelPickerOpen}
+                onClose={() => setIsModelPickerOpen(false)}
+                title="Pilih Model LLM & Combo"
+                description="Pilih mode otomatis, Combo fallback, atau model spesifik yang telah Anda aktifkan."
+                size="md"
+            >
+                <div className="space-y-4">
+                    {/* Otomatis */}
+                    <button
+                        type="button"
+                        onClick={() => { setSelectedRouteKey('auto'); setIsModelPickerOpen(false) }}
+                        className={cn(
+                            'w-full text-left rounded-xl border p-3 flex items-center justify-between gap-2 transition-colors cursor-pointer',
+                            selectedRouteKey === 'auto'
+                                ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/40'
+                                : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        )}
+                    >
+                        <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">{routeChoices[0]?.label}</p>
+                            <p className="text-[11px] text-slate-500">{routeChoices[0]?.sublabel}</p>
+                        </div>
+                        {selectedRouteKey === 'auto' && <Check size={16} className="text-brand-600 shrink-0" aria-hidden="true" />}
+                    </button>
+
+                    {comboChoices.length > 0 && (
+                        <div className="space-y-1.5">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                                <Layers size={12} aria-hidden="true" /> Combo Fallback
+                            </p>
+                            <div className="space-y-1.5">
+                                {comboChoices.map((choice) => {
+                                    const active = selectedRouteKey === choice.key
+                                    return (
+                                        <button
+                                            key={choice.key}
+                                            type="button"
+                                            onClick={() => { setSelectedRouteKey(choice.key); setIsModelPickerOpen(false) }}
+                                            className={cn(
+                                                'w-full text-left rounded-xl border p-3 flex items-center justify-between gap-2 transition-colors cursor-pointer',
+                                                active
+                                                    ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/40'
+                                                    : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                                            )}
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{choice.label}</p>
+                                                <p className="text-[11px] text-slate-500 truncate">{choice.sublabel}</p>
+                                            </div>
+                                            {active && <Check size={16} className="text-brand-600 shrink-0" aria-hidden="true" />}
+                                        </button>
+                                    )
+                                })}
+                            </div>
+                        </div>
+                    )}
+
+                    {modelChoices.length > 0 ? (
+                        <div className="space-y-1.5">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                Model Tersedia ({modelChoices.length})
+                            </p>
+                            <div className="space-y-1.5 max-h-64 overflow-y-auto custom-scrollbar pr-0.5">
+                                {modelChoices.map((choice) => {
+                                    const active = selectedRouteKey === choice.key
+                                    return (
+                                        <button
+                                            key={choice.key}
+                                            type="button"
+                                            onClick={() => { setSelectedRouteKey(choice.key); setIsModelPickerOpen(false) }}
+                                            className={cn(
+                                                'w-full text-left rounded-xl border p-3 flex items-center justify-between gap-2 transition-colors cursor-pointer',
+                                                active
+                                                    ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/40'
+                                                    : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                                            )}
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{choice.label}</p>
+                                                <p className="text-[11px] font-mono text-slate-500 truncate">{choice.sublabel}</p>
+                                            </div>
+                                            {active && <Check size={16} className="text-brand-600 shrink-0" aria-hidden="true" />}
+                                        </button>
+                                    )
+                                })}
+                            </div>
+                        </div>
+                    ) : (
+                        <p className="text-xs text-slate-500 text-center py-3">
+                            Belum ada model pribadi aktif. Tambahkan provider &amp; pilih beberapa model di Setelan AI.
+                        </p>
+                    )}
+
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                        <Link
+                            href="/dashboard/settings?tab=ai"
+                            className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-bold text-brand-600 hover:underline"
+                        >
+                            <Settings2 size={14} aria-hidden="true" /> Tambah Model di Setelan
+                        </Link>
+                        <Button type="button" variant="outline" onClick={() => setIsModelPickerOpen(false)} className="rounded-xl min-h-[44px]">
+                            Tutup
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
+
+            {/* Modal: Atur Gaya & Format Output Kang Ahmad */}
+            <Modal
+                isOpen={isStyleModalOpen}
+                onClose={() => setIsStyleModalOpen(false)}
+                title="Gaya & Format Output Kang Ahmad"
+                description="Atur nada bicara, format jawaban, dan instruksi khusus sesuai keputusan Anda."
+                size="md"
+            >
+                <form onSubmit={handleSaveOutputPrefs} className="space-y-4">
+                    <Select
+                        label="Gaya Bahasa"
+                        value={outputPrefs.tone}
+                        onChange={(e) => setOutputPrefs((p) => ({ ...p, tone: e.target.value as AiOutputPreferences['tone'] }))}
+                        options={AI_TONE_OPTIONS}
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Select
+                            label="Format Output"
+                            value={outputPrefs.format}
+                            onChange={(e) => setOutputPrefs((p) => ({ ...p, format: e.target.value as AiOutputPreferences['format'] }))}
+                            options={AI_FORMAT_OPTIONS}
+                        />
+                        <Select
+                            label="Panjang Jawaban"
+                            value={outputPrefs.length}
+                            onChange={(e) => setOutputPrefs((p) => ({ ...p, length: e.target.value as AiOutputPreferences['length'] }))}
+                            options={AI_LENGTH_OPTIONS}
+                        />
+                    </div>
+                    <div className="space-y-1.5">
+                        <label htmlFor="chat-custom-rules" className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
+                            Instruksi Khusus (Opsional)
+                        </label>
+                        <textarea
+                            id="chat-custom-rules"
+                            rows={3}
+                            maxLength={600}
+                            value={outputPrefs.custom_instructions}
+                            onChange={(e) => setOutputPrefs((p) => ({ ...p, custom_instructions: e.target.value }))}
+                            placeholder="Contoh: Selalu tampilkan ringkasan 1 kalimat di atas, sertakan tanggal & prioritas..."
+                            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 text-[16px] sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        />
+                    </div>
+                    <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+                        <Button type="button" variant="outline" onClick={() => setIsStyleModalOpen(false)} className="w-full sm:w-auto min-h-[44px] rounded-xl">
+                            Batal
+                        </Button>
+                        <Button type="submit" isLoading={savingPrefs} className="w-full sm:w-auto min-h-[44px] rounded-xl">
+                            Simpan Pengaturan
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
+
             {/* Modal: Rekomendasi Bagi Tugas */}
             <Modal
                 isOpen={activeToolModal === 'task-dispatch'}
@@ -1220,7 +1483,7 @@ export default function AiAssistantPage() {
             >
                 <form onSubmit={runTaskDispatch} className="space-y-4">
                     <p className="text-xs text-slate-500">
-                        AI akan membandingkan beban tugas aktif anggota divisi dan menampilkan rekomendasinya langsung di chat.
+                        Kang Ahmad akan membandingkan beban tugas aktif anggota divisi dan menampilkan rekomendasinya langsung di chat.
                     </p>
                     {user.baseRole === 'admin' && (
                         <Select
@@ -1243,11 +1506,11 @@ export default function AiAssistantPage() {
                             className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 text-[16px] sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                         />
                     </div>
-                    <div className="flex justify-end gap-2">
-                        <Button type="button" variant="outline" onClick={() => setActiveToolModal(null)} className="rounded-xl">
+                    <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                        <Button type="button" variant="outline" onClick={() => setActiveToolModal(null)} className="w-full sm:w-auto min-h-[44px] rounded-xl">
                             Batal
                         </Button>
-                        <Button type="submit" disabled={!dispatchDesc.trim()} className="rounded-xl">
+                        <Button type="submit" disabled={!dispatchDesc.trim()} className="w-full sm:w-auto min-h-[44px] rounded-xl">
                             Analisis di Chat
                         </Button>
                     </div>
@@ -1263,7 +1526,7 @@ export default function AiAssistantPage() {
             >
                 <form onSubmit={runGradeRecommend} className="space-y-4">
                     <p className="text-xs text-slate-500">
-                        AI menghitung rekomendasi skor teknis dan catatan evaluasi bulanan lalu menampilkannya langsung di chat.
+                        Kang Ahmad menghitung rekomendasi skor teknis dan catatan evaluasi bulanan lalu menampilkannya langsung di chat.
                     </p>
                     <Select
                         label="Anggota"
@@ -1280,11 +1543,11 @@ export default function AiAssistantPage() {
                         onChange={(e) => setGradePeriode(e.target.value)}
                         required
                     />
-                    <div className="flex justify-end gap-2">
-                        <Button type="button" variant="outline" onClick={() => setActiveToolModal(null)} className="rounded-xl">
+                    <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                        <Button type="button" variant="outline" onClick={() => setActiveToolModal(null)} className="w-full sm:w-auto min-h-[44px] rounded-xl">
                             Batal
                         </Button>
-                        <Button type="submit" disabled={!gradeUserId} className="rounded-xl">
+                        <Button type="submit" disabled={!gradeUserId} className="w-full sm:w-auto min-h-[44px] rounded-xl">
                             Analisis di Chat
                         </Button>
                     </div>
@@ -1297,7 +1560,7 @@ export default function AiAssistantPage() {
                 onConfirm={handleClearAllConversations}
                 tone="danger"
                 title="Hapus semua riwayat percakapan?"
-                description="Seluruh riwayat percakapan AI pada akun Anda akan dihapus permanen."
+                description="Seluruh riwayat percakapan Kang Ahmad pada akun Anda akan dihapus permanen."
                 confirmLabel="Hapus Semua"
             />
         </div>

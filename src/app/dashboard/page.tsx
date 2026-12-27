@@ -4,11 +4,13 @@ import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
+import { getHijriDate, getPasaranJawa } from '@/lib/islamicJavaCalendar'
 import {
     ClipboardList, Moon, Package, Award, ArrowRight, Users,
     Calendar, ShieldCheck, Activity, Plus, AlertCircle, CheckCircle2, Clock,
-    UserCheck, Shield, Bot
+    UserCheck, Shield, Bot, Search, ChevronLeft, ChevronRight, UserPlus
 } from 'lucide-react'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Badge } from '@/components/ui/Badge'
@@ -33,7 +35,6 @@ const STATUS_STYLE: Record<string, string> = {
     cancelled: 'bg-rose-100 text-rose-600',
 }
 
-/** Label Indonesia untuk enum status tugas; nilai enum tetap untuk API & filter. */
 const STATUS_LABEL: Record<string, string> = {
     todo: 'Antrean',
     in_progress: 'Dikerjakan',
@@ -54,7 +55,9 @@ interface TaskForm {
 interface TeamMember {
     id: string
     full_name: string | null
+    nomor_induk?: string | null
     divisi_id: string | null
+    divisi?: { id: string; nama: string } | null
     avatar_url?: string | null
     last_seen_at?: string | null
 }
@@ -68,6 +71,7 @@ interface DashboardTask {
     id: string
     judul: string
     assigned_to: string | null
+    divisi_id?: string | null
     status: string
     priority: string
     deadline: string | null
@@ -82,11 +86,15 @@ interface DashboardStat {
     bg: string
 }
 
+type WorkloadFilter = 'all' | 'active' | 'overdue' | 'idle'
+
+const MEMBERS_PER_PAGE = 10
+const UNASSIGNED_PER_PAGE = 6
+
 interface AddTaskModalProps {
     isAdmin: boolean
     userDivisionId: string
     divisions: Division[]
-    members: TeamMember[]
     onClose: () => void
     onCreated: () => void
     onError: (message: string) => void
@@ -96,13 +104,11 @@ function AddTaskModal({
     isAdmin,
     userDivisionId,
     divisions,
-    members,
     onClose,
     onCreated,
     onError,
 }: AddTaskModalProps) {
     const [isSubmitting, setIsSubmitting] = useState(false)
-    // Draf form diisolasi di komponen modal agar ketikan tidak memicu re-render tabel dashboard.
     const [form, setForm] = useState<TaskForm>(() => {
         const defaults: TaskForm = {
             judul: '',
@@ -127,6 +133,12 @@ function AddTaskModal({
         }
     })
 
+    const assignableUrl = form.divisi_id
+        ? `/users?divisi_id=${encodeURIComponent(form.divisi_id)}&limit=100`
+        : ''
+    const { data: assignableRes } = useApi<ApiListResponse<TeamMember>>(assignableUrl, { immediate: Boolean(assignableUrl) })
+    const assignableMembers = assignableRes?.data || []
+
     useEffect(() => {
         const timer = window.setTimeout(() => {
             try {
@@ -135,11 +147,6 @@ function AddTaskModal({
         }, 250)
         return () => window.clearTimeout(timer)
     }, [form])
-
-    const assignableMembers = useMemo(
-        () => members.filter((member) => member.divisi_id === form.divisi_id),
-        [members, form.divisi_id]
-    )
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -194,11 +201,119 @@ function AddTaskModal({
                     <textarea id="dashboard-task-desc" className="mt-1.5 w-full min-h-[80px] p-3 rounded-lg border border-slate-200 text-[16px] sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 resize-none"
                         placeholder="Instruksi detail..." value={form.deskripsi} onChange={e => setForm({ ...form, deskripsi: e.target.value })} />
                 </div>
-                <div className="flex justify-end gap-3 pt-2">
-                    <Button type="button" variant="outline" onClick={onClose}>Batal</Button>
-                    <Button type="submit" isLoading={isSubmitting}>Simpan Tugas</Button>
+                <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+                    <Button type="button" variant="outline" onClick={onClose} className="w-full sm:w-auto min-h-[44px] rounded-xl">Batal</Button>
+                    <Button type="submit" isLoading={isSubmitting} className="w-full sm:w-auto min-h-[44px] rounded-xl">Simpan Tugas</Button>
                 </div>
             </form>
+        </Modal>
+    )
+}
+
+interface AssignMemberModalProps {
+    task: DashboardTask | null
+    isAdmin: boolean
+    divisions: Division[]
+    onClose: () => void
+    onAssign: (taskId: string, userId: string) => Promise<void>
+}
+
+function AssignMemberModal({ task, isAdmin, divisions, onClose, onAssign }: AssignMemberModalProps) {
+    const [search, setSearch] = useState('')
+    const [divFilter, setDivFilter] = useState(task?.divisi_id || '')
+    const [assigningId, setAssigningId] = useState<string | null>(null)
+    const debouncedSearch = useDebouncedValue(search, 220)
+
+    const queryUrl = useMemo(() => {
+        if (!task) return ''
+        const params = new URLSearchParams({ limit: '20' })
+        if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim())
+        if (isAdmin && divFilter) params.set('divisi_id', divFilter)
+        return `/users?${params.toString()}`
+    }, [task, debouncedSearch, isAdmin, divFilter])
+
+    const { data: candidatesRes, isLoading } = useApi<ApiListResponse<TeamMember>>(queryUrl, { immediate: Boolean(queryUrl) })
+    const candidates = candidatesRes?.data || []
+
+    if (!task) return null
+
+    const handlePick = async (memberId: string) => {
+        setAssigningId(memberId)
+        try {
+            await onAssign(task.id, memberId)
+            onClose()
+        } finally {
+            setAssigningId(null)
+        }
+    }
+
+    return (
+        <Modal
+            isOpen
+            onClose={onClose}
+            title="Tugaskan ke Anggota"
+            description={`Pilih penerima untuk tugas: ${task.judul}`}
+            size="md"
+        >
+            <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="relative">
+                        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                        <input
+                            type="text"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Cari nama atau NIS..."
+                            className="w-full h-11 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[16px] sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        />
+                    </div>
+                    {isAdmin && (
+                        <Select
+                            value={divFilter}
+                            onChange={(e) => setDivFilter(e.target.value)}
+                            options={[
+                                { value: '', label: 'Semua Divisi' },
+                                ...divisions.map((d) => ({ value: d.id, label: d.nama })),
+                            ]}
+                        />
+                    )}
+                </div>
+
+                <div className="max-h-72 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                    {isLoading ? (
+                        <p className="py-8 text-center text-xs text-slate-500">Mencari anggota...</p>
+                    ) : candidates.length === 0 ? (
+                        <p className="py-8 text-center text-xs text-slate-500">Tidak ada anggota yang cocok.</p>
+                    ) : candidates.map((m) => (
+                        <div key={m.id} className="flex items-center justify-between gap-3 p-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <UserAvatar src={m.avatar_url} name={m.full_name} size="sm" />
+                                <div className="min-w-0">
+                                    <p className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">{m.full_name}</p>
+                                    <p className="text-[11px] text-slate-500 truncate">
+                                        {m.divisi?.nama || 'Anggota'}{m.nomor_induk ? ` · ${m.nomor_induk}` : ''}
+                                    </p>
+                                </div>
+                            </div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                isLoading={assigningId === m.id}
+                                onClick={() => handlePick(m.id)}
+                                className="rounded-xl min-h-[40px] shrink-0"
+                            >
+                                Pilih
+                            </Button>
+                        </div>
+                    ))}
+                </div>
+
+                <div className="flex justify-end pt-1">
+                    <Button type="button" variant="outline" onClick={onClose} className="w-full sm:w-auto min-h-[44px] rounded-xl">
+                        Tutup
+                    </Button>
+                </div>
+            </div>
         </Modal>
     )
 }
@@ -210,8 +325,39 @@ export default function DashboardOverview() {
     const isSDM = hasAnyPermission('sdm')
     const isStafAlat = hasAnyPermission('staf_alat')
     const isStafKantor = hasAnyPermission('staf_kantor')
+    const showTeamMonitor = Boolean(isAdmin || isKetua)
 
-    const { data: tasksData, isLoading: isTasksLoading, fetchData: fetchTasks } = useApi<ApiListResponse<TaskApi>>('/tasks?status=todo,in_progress,review&limit=1', { immediate: false })
+    // Scalable member monitor state (supports hundreds/thousands of members cleanly)
+    const [memberSearch, setMemberSearch] = useState('')
+    const [memberDivisiId, setMemberDivisiId] = useState('')
+    const [workloadFilter, setWorkloadFilter] = useState<WorkloadFilter>('all')
+    const [memberPage, setMemberPage] = useState(1)
+    const [unassignedPage, setUnassignedPage] = useState(1)
+    const [assigningTask, setAssigningTask] = useState<DashboardTask | null>(null)
+    const debouncedMemberSearch = useDebouncedValue(memberSearch, 250)
+
+    const teamEndpoint = useMemo(() => {
+        if (!showTeamMonitor) return ''
+        const params = new URLSearchParams({
+            page: String(memberPage),
+            limit: String(MEMBERS_PER_PAGE),
+        })
+        if (debouncedMemberSearch.trim()) params.set('search', debouncedMemberSearch.trim())
+        if (isAdmin && memberDivisiId) params.set('divisi_id', memberDivisiId)
+        return `/users?${params.toString()}`
+    }, [showTeamMonitor, memberPage, debouncedMemberSearch, isAdmin, memberDivisiId])
+
+    const tasksMonitorEndpoint = useMemo(() => {
+        if (!showTeamMonitor) return ''
+        const params = new URLSearchParams({
+            status: 'todo,in_progress,review',
+            limit: '200',
+        })
+        if (isAdmin && memberDivisiId) params.set('divisi_id', memberDivisiId)
+        return `/tasks?${params.toString()}`
+    }, [showTeamMonitor, isAdmin, memberDivisiId])
+
+    const { data: tasksCountData, isLoading: isTasksLoading, fetchData: fetchTasks } = useApi<ApiListResponse<TaskApi>>('/tasks?status=todo,in_progress,review&limit=1', { immediate: false })
     const { data: profilesData, isLoading: isProfilesLoading, fetchData: fetchProfiles } = useApi<ApiListResponse<UserApi>>('/users?limit=1', { immediate: false })
     const { data: invData, isLoading: isInvLoading, fetchData: fetchInv } = useApi<ApiListResponse<InventoryApi>>('/inventaris?is_available=false&limit=1', { immediate: false })
     const { data: izinData, isLoading: isIzinLoading, fetchData: fetchIzin } = useApi<ApiListResponse<IzinApi>>(
@@ -220,12 +366,12 @@ export default function DashboardOverview() {
     )
     const { data: myTasks } = useApi<ApiListResponse<DashboardTask>>(
         user?.id ? `/tasks?assigned_to=${user.id}&status=todo,in_progress,review` : '',
-        { immediate: !!user?.id && !isAdmin && !isKetua }
+        { immediate: !!user?.id && !showTeamMonitor }
     )
 
-    const { data: teamData, isLoading: isTeamLoading } = useApi<ApiListResponse<TeamMember>>('/users?limit=100', { immediate: !!isKetua })
-    const { data: divisiData, fetchData: fetchDivisi } = useApi<ApiListResponse<DivisionSummary>>('/divisi', { immediate: false })
-    const { data: allTasksData, isLoading: isAllTasksLoading, fetchData: refreshTasks } = useApi<ApiListResponse<DashboardTask>>('/tasks?status=todo,in_progress,review&limit=100', { immediate: !!isKetua })
+    const { data: teamData, isLoading: isTeamLoading } = useApi<ApiListResponse<TeamMember>>(teamEndpoint, { immediate: Boolean(teamEndpoint) })
+    const { data: divisiData, fetchData: fetchDivisi } = useApi<ApiListResponse<DivisionSummary>>('/divisi', { immediate: Boolean(user && isAdmin) })
+    const { data: allTasksData, isLoading: isAllTasksLoading, fetchData: refreshTasks } = useApi<ApiListResponse<DashboardTask>>(tasksMonitorEndpoint, { immediate: Boolean(tasksMonitorEndpoint) })
 
     const isLoading = isTasksLoading || isProfilesLoading || isInvLoading || isIzinLoading
     const [isModalOpen, setIsModalOpen] = useState(false)
@@ -237,28 +383,32 @@ export default function DashboardOverview() {
         [izinData?.data, nowMs]
     )
 
-    const todayLabel = useMemo(
-        () => new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
-        []
-    )
+    const todayMeta = useMemo(() => {
+        const d = new Date()
+        const masehi = d.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+        const pasaran = getPasaranJawa(d)
+        const hijri = getHijriDate(d)?.formatted || ''
+        return { masehi, pasaran, hijri }
+    }, [])
 
     useEffect(() => {
         if (!user) return
-        // Ketua divisi sudah mengambil /tasks?limit=100; hindari panggilan ganda /tasks?limit=1.
-        if (isAdmin && !isKetua) fetchTasks()
+        if (isAdmin && !showTeamMonitor) fetchTasks()
         if (isAdmin || isStafAlat) fetchInv()
         if (isAdmin || isSDM) fetchProfiles()
         if (isStafKantor || isAdmin) fetchIzin()
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user?.id])
 
-    const members: TeamMember[] = teamData?.data || []
+    const members: TeamMember[] = useMemo(() => teamData?.data || [], [teamData?.data])
+    const totalMembers = teamData?.pagination?.total ?? members.length
+    const totalMemberPages = Math.max(1, Math.ceil(totalMembers / MEMBERS_PER_PAGE))
     const divisions: Division[] = divisiData?.data || []
     const allTasks: DashboardTask[] = useMemo(() => allTasksData?.data || [], [allTasksData?.data])
 
     const memberTasksMap = useMemo(() => {
         const map: Record<string, DashboardTask[]> = {}
-        allTasks.forEach(t => {
+        allTasks.forEach((t) => {
             if (t.assigned_to && t.status !== 'done') {
                 if (!map[t.assigned_to]) map[t.assigned_to] = []
                 map[t.assigned_to].push(t)
@@ -267,9 +417,27 @@ export default function DashboardOverview() {
         return map
     }, [allTasks])
 
+    const filteredMembers = useMemo(() => {
+        return members.filter((m) => {
+            const list = memberTasksMap[m.id] || []
+            if (workloadFilter === 'active') return list.length > 0
+            if (workloadFilter === 'idle') return list.length === 0
+            if (workloadFilter === 'overdue') {
+                return list.some((t) => t.deadline && isPast(new Date(t.deadline)) && t.status !== 'done')
+            }
+            return true
+        })
+    }, [members, memberTasksMap, workloadFilter])
+
     const unassignedTasks = useMemo(
-        () => allTasks.filter(t => !t.assigned_to && t.status === 'todo'),
+        () => allTasks.filter((t) => !t.assigned_to && t.status === 'todo'),
         [allTasks]
+    )
+    const totalUnassignedPages = Math.max(1, Math.ceil(unassignedTasks.length / UNASSIGNED_PER_PAGE))
+    const safeUnassignedPage = Math.min(unassignedPage, totalUnassignedPages)
+    const pagedUnassignedTasks = useMemo(
+        () => unassignedTasks.slice((safeUnassignedPage - 1) * UNASSIGNED_PER_PAGE, safeUnassignedPage * UNASSIGNED_PER_PAGE),
+        [unassignedTasks, safeUnassignedPage]
     )
 
     if (!user) return null
@@ -301,17 +469,19 @@ export default function DashboardOverview() {
         } catch (err: unknown) { showNotif(getApiErrorMessage(err, 'Gagal mengambil tugas'), 'error') }
     }
 
+    const activeTasksTotal = allTasksData?.pagination?.total ?? tasksCountData?.pagination?.total ?? 0
+
     const getStats = (): DashboardStat[] => {
         const myActiveTasks = (myTasks?.data || []).length
         if (isAdmin) return [
-            { title: 'Anggota Aktif', value: profilesData?.pagination?.total || 0, href: '/dashboard/admin/access', icon: Users, color: 'text-brand-600', bg: 'bg-brand-50' },
-            { title: 'Tugas Aktif', value: tasksData?.pagination?.total || 0, href: '/dashboard/tasks', icon: ClipboardList, color: 'text-violet-600', bg: 'bg-violet-50' },
+            { title: 'Anggota Aktif', value: profilesData?.pagination?.total || totalMembers || 0, href: '/dashboard/admin/access', icon: Users, color: 'text-brand-600', bg: 'bg-brand-50' },
+            { title: 'Tugas Aktif', value: activeTasksTotal, href: '/dashboard/tasks', icon: ClipboardList, color: 'text-violet-600', bg: 'bg-violet-50' },
             { title: 'Alat Keluar', value: invData?.pagination?.total || 0, href: '/dashboard/admin/inventaris', icon: Package, color: 'text-amber-600', bg: 'bg-amber-50' },
             { title: 'Izin Aktif', value: activeIzinList.length, href: '/dashboard/admin/izin', icon: Moon, color: 'text-rose-600', bg: 'bg-rose-50' },
         ]
         const stats: DashboardStat[] = []
         if (isSDM) stats.push({ title: 'Anggota Aktif', value: profilesData?.pagination?.total || 0, href: '/dashboard/sdm', icon: Users, color: 'text-brand-600', bg: 'bg-brand-50' })
-        if (isKetua) stats.push({ title: 'Tugas Divisi', value: tasksData?.pagination?.total || 0, href: '/dashboard/tasks', icon: ClipboardList, color: 'text-violet-600', bg: 'bg-violet-50' })
+        if (isKetua) stats.push({ title: 'Tugas Divisi', value: activeTasksTotal, href: '/dashboard/tasks', icon: ClipboardList, color: 'text-violet-600', bg: 'bg-violet-50' })
         if (isStafAlat) stats.push({ title: 'Alat Keluar', value: invData?.pagination?.total || 0, href: '/dashboard/admin/inventaris', icon: Package, color: 'text-amber-600', bg: 'bg-amber-50' })
         if (isStafKantor) stats.push({ title: 'Izin Aktif', value: activeIzinList.length, href: '/dashboard/approval/izin', icon: Moon, color: 'text-rose-600', bg: 'bg-rose-50' })
         if (stats.length === 0) return [
@@ -340,13 +510,20 @@ export default function DashboardOverview() {
                             isStafKantor ? 'Administrasi' :
                             isKetua ? 'Dashboard Proyek' : 'Ahlan wa Sahlan'}
                     </h1>
-                    <p className="text-slate-500 font-medium text-xs sm:text-sm flex items-center gap-1.5">
-                        <Calendar size={15} className="text-slate-400 shrink-0" aria-hidden="true" />
-                        {todayLabel}
+                    <p className="text-slate-500 font-medium text-xs sm:text-sm flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="inline-flex items-center gap-1.5">
+                            <Calendar size={15} className="text-slate-400 shrink-0" aria-hidden="true" />
+                            {todayMeta.masehi} ({todayMeta.pasaran})
+                        </span>
+                        {todayMeta.hijri && (
+                            <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                                · {todayMeta.hijri}
+                            </span>
+                        )}
                     </p>
                 </div>
-                {isKetua && (
-                    <Button className="flex items-center gap-2 w-fit" onClick={openTaskModal}>
+                {showTeamMonitor && (
+                    <Button className="flex items-center gap-2 w-fit min-h-[44px]" onClick={openTaskModal}>
                         <Plus size={18} aria-hidden="true" /> Tambah Tugas
                     </Button>
                 )}
@@ -376,40 +553,94 @@ export default function DashboardOverview() {
                 })}
             </div>
 
-            {isKetua && (
+            {/* SCALABLE TEAM WORKLOAD MONITOR (siap ratusan - ribuan anggota dengan server pagination + filter) */}
+            {showTeamMonitor && (
                 <div className="space-y-6">
                     <Card>
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2 text-base">
-                                <Users size={18} className="text-brand-600 shrink-0" aria-hidden="true" /> Anggota &amp; Tugas Mereka
-                            </CardTitle>
+                        <CardHeader className="space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <CardTitle className="flex items-center gap-2 text-base">
+                                    <Users size={18} className="text-brand-600 shrink-0" aria-hidden="true" />
+                                    Anggota &amp; Tugas Mereka
+                                    <Badge variant="outline" className="text-xs font-bold">{totalMembers} anggota</Badge>
+                                </CardTitle>
+                                <Link href="/dashboard/tasks" className="text-xs font-bold text-brand-600 hover:underline inline-flex items-center gap-1">
+                                    Papan Tugas <ArrowRight size={13} aria-hidden="true" />
+                                </Link>
+                            </div>
+
+                            {/* Toolbar Pencarian & Filter */}
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <div className="relative">
+                                    <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                                    <input
+                                        type="text"
+                                        aria-label="Cari nama atau NIS anggota"
+                                        placeholder="Cari nama atau NIS..."
+                                        value={memberSearch}
+                                        onChange={(e) => { setMemberSearch(e.target.value); setMemberPage(1) }}
+                                        className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[16px] sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                                    />
+                                </div>
+                                {isAdmin ? (
+                                    <Select
+                                        value={memberDivisiId}
+                                        onChange={(e) => { setMemberDivisiId(e.target.value); setMemberPage(1) }}
+                                        options={[
+                                            { value: '', label: 'Semua Divisi' },
+                                            ...divisions.map((d) => ({ value: d.id, label: d.nama })),
+                                        ]}
+                                    />
+                                ) : (
+                                    <div className="hidden sm:block" />
+                                )}
+                                <Select
+                                    value={workloadFilter}
+                                    onChange={(e) => setWorkloadFilter(e.target.value as WorkloadFilter)}
+                                    options={[
+                                        { value: 'all', label: 'Semua Beban Kerja' },
+                                        { value: 'active', label: 'Ada Tugas Aktif' },
+                                        { value: 'overdue', label: 'Ada Deadline Terlambat' },
+                                        { value: 'idle', label: 'Luang (0 Tugas)' },
+                                    ]}
+                                />
+                            </div>
                         </CardHeader>
+
                         <CardContent className="p-0">
-                            <div className="md:hidden divide-y divide-slate-100">
+                            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
                                 {isTeamLoading ? (
                                     <p className="py-8 text-center text-xs text-slate-500">Memuat daftar anggota...</p>
-                                ) : members.length === 0 ? (
-                                    <p className="py-8 text-center text-xs text-slate-500">Belum ada anggota di divisi ini.</p>
-                                ) : members.map((m) => {
+                                ) : filteredMembers.length === 0 ? (
+                                    <p className="py-8 text-center text-xs text-slate-500">Tidak ada anggota yang cocok dengan filter ini.</p>
+                                ) : filteredMembers.map((m) => {
                                     const memberTasks = memberTasksMap[m.id] || []
                                     return (
                                         <div key={m.id} className="p-3.5 space-y-2">
-                                            <div className="flex items-center gap-2.5">
-                                                <UserAvatar src={m.avatar_url} name={m.full_name} size="sm" />
-                                                <div className="min-w-0">
-                                                    <span className="font-bold text-sm text-slate-900 truncate block">{m.full_name}</span>
-                                                    <PresenceBadge userId={m.id} lastSeenAt={m.last_seen_at} compact />
+                                            <div className="flex items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2.5 min-w-0">
+                                                    <UserAvatar src={m.avatar_url} name={m.full_name} size="sm" />
+                                                    <div className="min-w-0">
+                                                        <span className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate block">{m.full_name}</span>
+                                                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                                                            {m.divisi?.nama && <span className="truncate">{m.divisi.nama}</span>}
+                                                            <PresenceBadge userId={m.id} lastSeenAt={m.last_seen_at} compact />
+                                                        </div>
+                                                    </div>
                                                 </div>
+                                                <Badge variant="outline" className="text-[11px] shrink-0">
+                                                    {memberTasks.length} tugas
+                                                </Badge>
                                             </div>
                                             {memberTasks.length === 0 ? (
-                                                <p className="text-xs text-slate-500 italic pl-10">Tidak ada tugas aktif</p>
+                                                <p className="text-xs text-slate-500 italic pl-10">Luang (tidak ada tugas aktif)</p>
                                             ) : (
                                                 <div className="space-y-1.5 pl-10">
                                                     {memberTasks.slice(0, 2).map((t) => {
                                                         const isOverdue = t.deadline && isPast(new Date(t.deadline)) && t.status !== 'done'
                                                         return (
-                                                            <Link key={t.id} href={`/dashboard/tasks/${t.id}`} className="block rounded-xl bg-slate-50 p-2.5 space-y-1 hover:bg-brand-50/40 transition-colors">
-                                                                <p className="text-xs font-semibold text-slate-800 truncate">{t.judul}</p>
+                                                            <Link key={t.id} href={`/dashboard/tasks/${t.id}`} className="block rounded-xl bg-slate-50 dark:bg-slate-800/70 p-2.5 space-y-1 hover:bg-brand-50/40 transition-colors">
+                                                                <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">{t.judul}</p>
                                                                 <div className="flex flex-wrap items-center gap-1.5">
                                                                     <Badge className={`text-[11px] ${STATUS_STYLE[t.status] || 'bg-slate-100 text-slate-600'}`}>
                                                                         {STATUS_LABEL[t.status] || t.status.replace('_', ' ')}
@@ -434,318 +665,367 @@ export default function DashboardOverview() {
                                     )
                                 })}
                             </div>
+
                             <div className="hidden md:block">
-                            <Table className="min-w-[600px]">
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Nama Anggota</TableHead>
-                                        <TableHead>Tugas</TableHead>
-                                        <TableHead>Deadline</TableHead>
-                                        <TableHead>Status Deadline</TableHead>
-                                        <TableHead>Status Tugas</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {isTeamLoading ? (
-                                        <TableRow><TableCell colSpan={5} className="text-center py-8 text-slate-500">Memuat daftar anggota...</TableCell></TableRow>
-                                    ) : members.length === 0 ? (
-                                        <TableRow><TableCell colSpan={5} className="text-center py-8 text-slate-500">Belum ada anggota di divisi ini.</TableCell></TableRow>
-                                    ) : members.flatMap(m => {
-                                        const memberTasks = memberTasksMap[m.id] || []
-                                        if (memberTasks.length === 0) return [(
-                                            <TableRow key={m.id} className="bg-slate-50/40">
-                                                <TableCell className="font-semibold text-slate-800">
-                                                    <div className="flex items-center gap-2">
-                                                        <UserAvatar src={m.avatar_url} name={m.full_name} size="xs" />
-                                                        <div className="min-w-0">
-                                                            <div className="truncate">{m.full_name}</div>
-                                                            <PresenceBadge userId={m.id} lastSeenAt={m.last_seen_at} compact />
-                                                        </div>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell colSpan={4} className="text-xs text-slate-500 italic">Tidak ada tugas aktif</TableCell>
-                                            </TableRow>
-                                        )]
-                                        return memberTasks.map((t, idx) => {
-                                            const isOverdue = t.deadline && isPast(new Date(t.deadline)) && t.status !== 'done'
-                                            return (
-                                                <TableRow key={t.id}>
-                                                    {idx === 0 && (
-                                                        <TableCell rowSpan={memberTasks.length} className="font-semibold text-slate-800 align-top pt-4">
-                                                            <div className="flex items-center gap-2">
-                                                                <UserAvatar src={m.avatar_url} name={m.full_name} size="xs" />
-                                                                <div className="min-w-0">
-                                                                    <div className="truncate">{m.full_name}</div>
+                                <Table className="min-w-[640px]">
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Nama Anggota</TableHead>
+                                            <TableHead>Tugas Aktif</TableHead>
+                                            <TableHead>Deadline</TableHead>
+                                            <TableHead>Status Deadline</TableHead>
+                                            <TableHead>Status Tugas</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {isTeamLoading ? (
+                                            <TableRow><TableCell colSpan={5} className="text-center py-8 text-slate-500">Memuat daftar anggota...</TableCell></TableRow>
+                                        ) : filteredMembers.length === 0 ? (
+                                            <TableRow><TableCell colSpan={5} className="text-center py-8 text-slate-500">Tidak ada anggota yang cocok dengan filter ini.</TableCell></TableRow>
+                                        ) : filteredMembers.flatMap((m) => {
+                                            const memberTasks = memberTasksMap[m.id] || []
+                                            if (memberTasks.length === 0) return [(
+                                                <TableRow key={m.id} className="bg-slate-50/40 dark:bg-slate-900/40">
+                                                    <TableCell className="font-semibold text-slate-800 dark:text-slate-100">
+                                                        <div className="flex items-center gap-2">
+                                                            <UserAvatar src={m.avatar_url} name={m.full_name} size="xs" />
+                                                            <div className="min-w-0">
+                                                                <div className="truncate">{m.full_name}</div>
+                                                                <div className="flex items-center gap-1.5 text-[11px] font-normal text-slate-500">
+                                                                    {m.divisi?.nama && <span>{m.divisi.nama}</span>}
                                                                     <PresenceBadge userId={m.id} lastSeenAt={m.last_seen_at} compact />
                                                                 </div>
                                                             </div>
-                                                        </TableCell>
-                                                    )}
-                                                    <TableCell className="text-sm text-slate-700 max-w-[200px] truncate">{t.judul}</TableCell>
-                                                    <TableCell className="text-xs text-slate-500">
-                                                        {t.deadline ? format(new Date(t.deadline), 'dd MMM yyyy', { locale: localeId }) : '-'}
+                                                        </div>
                                                     </TableCell>
-                                                    <TableCell>
-                                                        {!t.deadline ? <span className="text-xs text-slate-400">-</span>
-                                                            : isOverdue ? <Badge className="bg-rose-100 text-rose-700 text-xs">Terlambat</Badge>
-                                                            : <Badge className="bg-emerald-100 text-emerald-700 text-xs">Tepat Waktu</Badge>}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <Badge className={`text-xs ${STATUS_STYLE[t.status] || 'bg-slate-100 text-slate-600'}`}>
-                                                            {STATUS_LABEL[t.status] || t.status.replace('_', ' ')}
-                                                        </Badge>
-                                                    </TableCell>
+                                                    <TableCell colSpan={4} className="text-xs text-slate-500 italic">Luang (tidak ada tugas aktif)</TableCell>
                                                 </TableRow>
-                                            )
-                                        })
-                                    })}
-                                </TableBody>
-                            </Table>
+                                            )]
+                                            return memberTasks.slice(0, 3).map((t, idx) => {
+                                                const isOverdue = t.deadline && isPast(new Date(t.deadline)) && t.status !== 'done'
+                                                const span = Math.min(memberTasks.length, 3)
+                                                return (
+                                                    <TableRow key={t.id}>
+                                                        {idx === 0 && (
+                                                            <TableCell rowSpan={span} className="font-semibold text-slate-800 dark:text-slate-100 align-top pt-4">
+                                                                <div className="flex items-center gap-2">
+                                                                    <UserAvatar src={m.avatar_url} name={m.full_name} size="xs" />
+                                                                    <div className="min-w-0">
+                                                                        <div className="truncate">{m.full_name}</div>
+                                                                        <div className="flex items-center gap-1.5 text-[11px] font-normal text-slate-500">
+                                                                            {m.divisi?.nama && <span>{m.divisi.nama}</span>}
+                                                                            <PresenceBadge userId={m.id} lastSeenAt={m.last_seen_at} compact />
+                                                                        </div>
+                                                                        {memberTasks.length > 3 && (
+                                                                            <span className="text-[10px] font-semibold text-brand-600">
+                                                                                +{memberTasks.length - 3} tugas lainnya
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            </TableCell>
+                                                        )}
+                                                        <TableCell className="text-sm text-slate-700 dark:text-slate-200 max-w-[220px] truncate">
+                                                            <Link href={`/dashboard/tasks/${t.id}`} className="hover:text-brand-600 hover:underline">
+                                                                {t.judul}
+                                                            </Link>
+                                                        </TableCell>
+                                                        <TableCell className="text-xs text-slate-500">
+                                                            {t.deadline ? format(new Date(t.deadline), 'dd MMM yyyy', { locale: localeId }) : '-'}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {!t.deadline ? <span className="text-xs text-slate-400">-</span>
+                                                                : isOverdue ? <Badge className="bg-rose-100 text-rose-700 text-xs">Terlambat</Badge>
+                                                                : <Badge className="bg-emerald-100 text-emerald-700 text-xs">Tepat Waktu</Badge>}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            <Badge className={`text-xs ${STATUS_STYLE[t.status] || 'bg-slate-100 text-slate-600'}`}>
+                                                                {STATUS_LABEL[t.status] || t.status.replace('_', ' ')}
+                                                            </Badge>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                )
+                                            })
+                                        })}
+                                    </TableBody>
+                                </Table>
                             </div>
+
+                            {/* Server-side Pagination Controls */}
+                            {totalMembers > MEMBERS_PER_PAGE && (
+                                <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                                    <span>
+                                        Halaman <strong className="text-slate-800 dark:text-slate-200">{memberPage}</strong> dari {totalMemberPages} ({totalMembers} anggota)
+                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={memberPage <= 1 || isTeamLoading}
+                                            onClick={() => setMemberPage((p) => Math.max(1, p - 1))}
+                                            className="rounded-xl min-h-[40px] gap-1"
+                                        >
+                                            <ChevronLeft size={14} aria-hidden="true" /> Sebelumnya
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={memberPage >= totalMemberPages || isTeamLoading}
+                                            onClick={() => setMemberPage((p) => Math.min(totalMemberPages, p + 1))}
+                                            className="rounded-xl min-h-[40px] gap-1"
+                                        >
+                                            Berikutnya <ChevronRight size={14} aria-hidden="true" />
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
 
+                    {/* TUGAS BELUM DITUGASKAN (ringan: pagination 6/halaman + modal picker ber-pencarian) */}
                     <Card>
-                        <CardHeader>
+                        <CardHeader className="flex flex-row items-center justify-between gap-2">
                             <CardTitle className="flex items-center gap-2 text-base">
                                 <ClipboardList size={18} className="text-amber-600 shrink-0" aria-hidden="true" />
                                 Tugas Belum Ditugaskan
                                 {unassignedTasks.length > 0 && <Badge className="bg-amber-100 text-amber-700 ml-1">{unassignedTasks.length}</Badge>}
                             </CardTitle>
+                            <Link href="/dashboard/tasks" className="text-xs font-bold text-brand-600 hover:underline shrink-0">
+                                Semua Tugas
+                            </Link>
                         </CardHeader>
                         <CardContent className="p-0">
-                            <div className="md:hidden divide-y divide-slate-100">
-                                {isAllTasksLoading ? (
-                                    <p className="py-8 text-center text-xs text-slate-500">Memuat daftar tugas...</p>
-                                ) : unassignedTasks.length === 0 ? (
-                                    <p className="py-6 text-center text-xs text-slate-500">Semua tugas sudah memiliki penanggung jawab.</p>
-                                ) : unassignedTasks.map((t) => (
-                                    <div key={t.id} className="p-3.5 space-y-2.5">
-                                        <div>
-                                            <p className="font-semibold text-sm text-slate-800">{t.judul}</p>
-                                            <p className="text-xs text-slate-500 mt-0.5">
-                                                Deadline: {t.deadline ? format(new Date(t.deadline), 'dd MMM yyyy', { locale: localeId }) : '-'}
-                                            </p>
-                                        </div>
-                                        <div className="flex flex-col gap-2">
-                                            <select
-                                                aria-label={`Tugaskan ${t.judul} ke anggota`}
-                                                className="min-h-[44px] w-full text-[16px] border border-slate-200 rounded-xl px-3 py-2 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                                                defaultValue=""
-                                                onChange={(e) => { if (e.target.value) assignTask(t.id, e.target.value) }}
-                                            >
-                                                <option value="" disabled>Tugaskan ke anggota...</option>
-                                                {members.map(m => <option key={m.id} value={m.id}>{m.full_name}</option>)}
-                                            </select>
-                                            {!isAdmin && (
-                                                <Button type="button" size="sm" variant="outline" onClick={() => claimTask(t.id)} className="w-full min-h-[44px] text-xs rounded-xl">
-                                                    Ambil &amp; Kerjakan
+                            {isAllTasksLoading ? (
+                                <p className="py-8 text-center text-xs text-slate-500">Memuat daftar tugas...</p>
+                            ) : pagedUnassignedTasks.length === 0 ? (
+                                <p className="py-6 text-center text-xs text-slate-500">Semua tugas sudah memiliki penanggung jawab.</p>
+                            ) : (
+                                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                                    {pagedUnassignedTasks.map((t) => (
+                                        <div key={t.id} className="p-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                            <div className="min-w-0">
+                                                <Link href={`/dashboard/tasks/${t.id}`} className="font-semibold text-sm text-slate-800 dark:text-slate-100 hover:text-brand-600 truncate block">
+                                                    {t.judul}
+                                                </Link>
+                                                <p className="text-xs text-slate-500 mt-0.5">
+                                                    Deadline: {t.deadline ? format(new Date(t.deadline), 'dd MMM yyyy', { locale: localeId }) : 'Tanpa deadline'}
+                                                </p>
+                                            </div>
+                                            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => {
+                                                        if (!divisiData && isAdmin) fetchDivisi()
+                                                        setAssigningTask(t)
+                                                    }}
+                                                    className="min-h-[44px] sm:min-h-[38px] rounded-xl text-xs gap-1.5"
+                                                >
+                                                    <UserPlus size={14} aria-hidden="true" /> Tugaskan
                                                 </Button>
-                                            )}
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                            <div className="hidden md:block">
-                            <Table className="min-w-[520px]">
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Judul Tugas</TableHead>
-                                        <TableHead>Deadline</TableHead>
-                                        <TableHead className="text-right">Tugaskan ke</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {isAllTasksLoading ? (
-                                        <TableRow><TableCell colSpan={3} className="text-center py-8 text-slate-500">Memuat daftar tugas...</TableCell></TableRow>
-                                    ) : unassignedTasks.length === 0 ? (
-                                        <TableRow><TableCell colSpan={3} className="text-center py-6 text-slate-500">Semua tugas sudah memiliki penanggung jawab.</TableCell></TableRow>
-                                    ) : unassignedTasks.map(t => (
-                                        <TableRow key={t.id}>
-                                            <TableCell className="font-medium text-slate-800">{t.judul}</TableCell>
-                                            <TableCell className="text-xs text-slate-500">
-                                                {t.deadline ? format(new Date(t.deadline), 'dd MMM yyyy', { locale: localeId }) : '-'}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <div className="flex flex-wrap items-center justify-end gap-2">
-                                                    <select
-                                                        aria-label={`Tugaskan ${t.judul} ke anggota`}
-                                                        className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                                                        defaultValue=""
-                                                        onChange={(e) => { if (e.target.value) assignTask(t.id, e.target.value) }}
+                                                {!isAdmin && (
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() => claimTask(t.id)}
+                                                        className="min-h-[44px] sm:min-h-[38px] rounded-xl text-xs"
                                                     >
-                                                        <option value="" disabled>Pilih anggota...</option>
-                                                        {members.map(m => <option key={m.id} value={m.id}>{m.full_name}</option>)}
-                                                    </select>
-                                                    {!isAdmin && (
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="outline"
-                                                            onClick={() => claimTask(t.id)}
-                                                            className="h-8 text-xs rounded-lg"
-                                                        >
-                                                            Ambil &amp; Kerjakan
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
+                                                        Ambil Sendiri
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        </div>
                                     ))}
-                                </TableBody>
-                            </Table>
-                            </div>
+                                </div>
+                            )}
+
+                            {unassignedTasks.length > UNASSIGNED_PER_PAGE && (
+                                <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500">
+                                    <span>Hal {safeUnassignedPage}/{totalUnassignedPages}</span>
+                                    <div className="flex items-center gap-1.5">
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={safeUnassignedPage <= 1}
+                                            onClick={() => setUnassignedPage((p) => Math.max(1, p - 1))}
+                                            className="rounded-xl min-h-[38px]"
+                                        >
+                                            <ChevronLeft size={14} aria-hidden="true" />
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={safeUnassignedPage >= totalUnassignedPages}
+                                            onClick={() => setUnassignedPage((p) => Math.min(totalUnassignedPages, p + 1))}
+                                            className="rounded-xl min-h-[38px]"
+                                        >
+                                            <ChevronRight size={14} aria-hidden="true" />
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 </div>
             )}
 
-            {!isKetua && (
-                <div className={`grid gap-6 ${isAdmin ? 'lg:grid-cols-2' : 'lg:grid-cols-4'}`}>
-                    {!isAdmin && (
-                        <div className="lg:col-span-2 space-y-5">
-                            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-                                <Link href="/dashboard/tasks" prefetch={true} className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-3 text-center hover:border-brand-300 transition-colors shadow-xs">
-                                    <ClipboardList size={18} className="text-brand-600" aria-hidden="true" />
-                                    <span className="text-xs font-semibold text-slate-700">Papan Tugas</span>
-                                </Link>
-                                <Link href="/dashboard/izin" prefetch={true} className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-3 text-center hover:border-brand-300 transition-colors shadow-xs">
-                                    <Moon size={18} className="text-violet-600" aria-hidden="true" />
-                                    <span className="text-xs font-semibold text-slate-700">Ajukan Izin</span>
-                                </Link>
-                                <Link href="/dashboard/inventaris" prefetch={true} className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-3 text-center hover:border-brand-300 transition-colors shadow-xs">
-                                    <Package size={18} className="text-amber-600" aria-hidden="true" />
-                                    <span className="text-xs font-semibold text-slate-700">Pinjam Alat</span>
-                                </Link>
-                            </div>
+            {/* AGENDA ANGGOTA BIASA */}
+            {!showTeamMonitor && (
+                <div className={`grid gap-6 ${isStafKantor ? 'lg:grid-cols-4' : 'lg:grid-cols-2'}`}>
+                    <div className="lg:col-span-2 space-y-5">
+                        <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                            <Link href="/dashboard/tasks" prefetch={true} className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-3 text-center hover:border-brand-300 transition-colors shadow-xs">
+                                <ClipboardList size={18} className="text-brand-600" aria-hidden="true" />
+                                <span className="text-xs font-semibold text-slate-700">Papan Tugas</span>
+                            </Link>
+                            <Link href="/dashboard/izin" prefetch={true} className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-3 text-center hover:border-brand-300 transition-colors shadow-xs">
+                                <Moon size={18} className="text-violet-600" aria-hidden="true" />
+                                <span className="text-xs font-semibold text-slate-700">Ajukan Izin</span>
+                            </Link>
+                            <Link href="/dashboard/inventaris" prefetch={true} className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-3 text-center hover:border-brand-300 transition-colors shadow-xs">
+                                <Package size={18} className="text-amber-600" aria-hidden="true" />
+                                <span className="text-xs font-semibold text-slate-700">Pinjam Alat</span>
+                            </Link>
+                        </div>
 
-                            <div className="space-y-3">
-                                <div className="flex items-center justify-between px-1">
-                                    <div className="flex items-center gap-2.5">
-                                        <div className="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-xs shrink-0">
-                                            <ClipboardList size={18} aria-hidden="true" />
-                                        </div>
-                                        <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Agenda Saya</h3>
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between px-1">
+                                <div className="flex items-center gap-2.5">
+                                    <div className="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-xs shrink-0">
+                                        <ClipboardList size={18} aria-hidden="true" />
                                     </div>
-                                    {(myTasks?.data || []).length > 0 && (
-                                        <Link href="/dashboard/tasks" prefetch={true}
-                                            className="text-xs font-bold text-brand-600 hover:underline flex items-center gap-1">
-                                            Lihat semua <ArrowRight size={13} aria-hidden="true" />
-                                        </Link>
-                                    )}
+                                    <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Agenda Saya</h3>
                                 </div>
-                                <div className="space-y-2.5">
-                                    {(myTasks?.data || []).length === 0 ? (
-                                        <div className="py-8 px-4 border border-dashed border-slate-200 dark:border-slate-700 rounded-2xl text-center bg-white dark:bg-slate-900/80 space-y-3">
-                                            <div className="space-y-1">
-                                                <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Belum ada tugas aktif</p>
-                                                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
-                                                    Cek antrean tugas divisimu di Papan Tugas untuk mulai berkarya dan mengumpulkan poin.
-                                                </p>
-                                            </div>
-                                            <Link href="/dashboard/tasks" prefetch={true} className="inline-block">
-                                                <Button type="button" size="sm" className="rounded-xl gap-1.5">
-                                                    Buka Papan Tugas <ArrowRight size={14} aria-hidden="true" />
-                                                </Button>
-                                            </Link>
+                                {(myTasks?.data || []).length > 0 && (
+                                    <Link href="/dashboard/tasks" prefetch={true}
+                                        className="text-xs font-bold text-brand-600 hover:underline flex items-center gap-1">
+                                        Lihat semua <ArrowRight size={13} aria-hidden="true" />
+                                    </Link>
+                                )}
+                            </div>
+                            <div className="space-y-2.5">
+                                {(myTasks?.data || []).length === 0 ? (
+                                    <div className="py-8 px-4 border border-dashed border-slate-200 dark:border-slate-700 rounded-2xl text-center bg-white dark:bg-slate-900/80 space-y-3">
+                                        <div className="space-y-1">
+                                            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Belum ada tugas aktif</p>
+                                            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+                                                Cek antrean tugas divisimu di Papan Tugas untuk mulai berkarya dan mengumpulkan poin.
+                                            </p>
                                         </div>
-                                    ) : (myTasks?.data || []).map((task) => {
-                                        const isOverdue = task.deadline && isPast(new Date(task.deadline))
-                                        return (
-                                            <Link key={task.id} href="/dashboard/tasks" className="p-3.5 rounded-2xl border border-slate-200/80 bg-white shadow-xs hover:border-brand-300 transition-colors flex items-center gap-3">
-                                                <div className="flex-1 min-w-0">
-                                                    <p className="font-bold text-slate-800 text-sm truncate">{task.judul}</p>
-                                                    <div className="flex items-center gap-3 mt-1">
-                                                        <span className="text-xs font-medium text-slate-500 flex items-center gap-1">
-                                                            <Clock size={11} aria-hidden="true" />
-                                                            {task.deadline
-                                                                ? format(new Date(task.deadline), 'dd MMM yyyy', { locale: localeId })
-                                                                : 'Tanpa deadline'}
-                                                        </span>
-                                                        {isOverdue && task.status !== 'done' && (
-                                                            <span className="text-xs font-bold text-rose-600 uppercase">Terlambat</span>
-                                                        )}
-                                                    </div>
+                                        <Link href="/dashboard/tasks" prefetch={true} className="inline-block">
+                                            <Button type="button" size="sm" className="rounded-xl gap-1.5">
+                                                Buka Papan Tugas <ArrowRight size={14} aria-hidden="true" />
+                                            </Button>
+                                        </Link>
+                                    </div>
+                                ) : (myTasks?.data || []).map((task) => {
+                                    const isOverdue = task.deadline && isPast(new Date(task.deadline))
+                                    return (
+                                        <Link key={task.id} href={`/dashboard/tasks/${task.id}`} className="p-3.5 rounded-2xl border border-slate-200/80 bg-white shadow-xs hover:border-brand-300 transition-colors flex items-center gap-3">
+                                            <div className="flex-1 min-w-0">
+                                                <p className="font-bold text-slate-800 text-sm truncate">{task.judul}</p>
+                                                <div className="flex items-center gap-3 mt-1">
+                                                    <span className="text-xs font-medium text-slate-500 flex items-center gap-1">
+                                                        <Clock size={11} aria-hidden="true" />
+                                                        {task.deadline
+                                                            ? format(new Date(task.deadline), 'dd MMM yyyy', { locale: localeId })
+                                                            : 'Tanpa deadline'}
+                                                    </span>
+                                                    {isOverdue && task.status !== 'done' && (
+                                                        <span className="text-xs font-bold text-rose-600 uppercase">Terlambat</span>
+                                                    )}
                                                 </div>
-                                                <Badge className={`text-xs shrink-0 ${
-                                                    task.status === 'todo' ? 'bg-slate-100 text-slate-600' :
-                                                    task.status === 'in_progress' ? 'bg-brand-100 text-brand-700' :
-                                                    task.status === 'review' ? 'bg-amber-100 text-amber-700' :
-                                                    'bg-emerald-100 text-emerald-700'
-                                                }`}>{STATUS_LABEL[task.status] || task.status.replace('_', ' ')}</Badge>
-                                            </Link>
-                                        )
-                                    })}
-                                </div>
+                                            </div>
+                                            <Badge className={`text-xs shrink-0 ${STATUS_STYLE[task.status] || 'bg-slate-100 text-slate-600'}`}>
+                                                {STATUS_LABEL[task.status] || task.status.replace('_', ' ')}
+                                            </Badge>
+                                        </Link>
+                                    )
+                                })}
                             </div>
                         </div>
-                    )}
+                    </div>
+                </div>
+            )}
 
-                    {(isAdmin || isStafKantor) && (
-                        <div className={isAdmin ? 'min-w-0' : 'lg:col-span-2 min-w-0'}>
-                            <div className="rounded-2xl p-5 sm:p-6 flex flex-col gap-5 bg-slate-900 text-white shadow-md h-full">
+            {/* KOLOM BAWAH: MONITORING IZIN AKTIF & PINTASAN ADMIN (selalu tampil rapi untuk Admin/Staf Kantor) */}
+            {(isAdmin || isStafKantor) && (
+                <div className={`grid gap-6 ${isAdmin ? 'lg:grid-cols-2' : 'grid-cols-1'}`}>
+                    <div className="min-w-0">
+                        <div className="rounded-2xl p-5 sm:p-6 flex flex-col gap-4 bg-slate-900 text-white shadow-md h-full">
+                            <div className="flex items-center justify-between gap-2">
                                 <h3 className="text-base sm:text-lg font-bold flex items-center gap-2.5">
                                     <Activity className="text-brand-400 shrink-0" size={20} aria-hidden="true" /> Monitoring Izin Aktif
                                 </h3>
-                                <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
-                                    {activeIzinList.length === 0 ? (
-                                        <p className="text-center py-6 text-sm text-slate-400">Tidak ada santri yang sedang izin malam.</p>
-                                    ) : activeIzinList.map((izin) => (
-                                        <div key={izin.id} className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-2">
-                                            <div className="flex items-center gap-2.5 min-w-0">
-                                                <UserAvatar src={izin.user?.avatar_url} name={izin.user?.full_name} size="sm" className="border-white/20 bg-brand-500/20 text-white" />
-                                                <p className="font-bold text-sm truncate">{izin.user?.full_name}</p>
-                                            </div>
-                                            <Badge className="bg-brand-500/20 text-brand-300 border-none shrink-0">Aktif</Badge>
-                                        </div>
-                                    ))}
-                                </div>
-                                <Link href="/dashboard/approval/izin" prefetch={true}
-                                    className="mt-auto w-full min-h-[44px] bg-white/10 hover:bg-white/20 text-white rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2">
-                                    Kelola Persetujuan Izin <ArrowRight size={16} aria-hidden="true" />
-                                </Link>
+                                <Badge className="bg-white/10 text-brand-300 border-none">{activeIzinList.length}</Badge>
                             </div>
+                            <div className="space-y-2 max-h-[240px] overflow-y-auto pr-1 custom-scrollbar">
+                                {activeIzinList.length === 0 ? (
+                                    <p className="text-center py-6 text-sm text-slate-400">Tidak ada santri yang sedang izin malam.</p>
+                                ) : activeIzinList.slice(0, 12).map((izin) => (
+                                    <div key={izin.id} className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <UserAvatar src={izin.user?.avatar_url} name={izin.user?.full_name} size="sm" className="border-white/20 bg-brand-500/20 text-white" />
+                                            <div className="min-w-0">
+                                                <p className="font-bold text-sm truncate">{izin.user?.full_name}</p>
+                                                {izin.tujuan && <p className="text-[11px] text-slate-400 truncate">{izin.tujuan}</p>}
+                                            </div>
+                                        </div>
+                                        <Badge className="bg-brand-500/20 text-brand-300 border-none shrink-0">Aktif</Badge>
+                                    </div>
+                                ))}
+                            </div>
+                            <Link href={isAdmin ? '/dashboard/admin/izin' : '/dashboard/approval/izin'} prefetch={true}
+                                className="mt-auto w-full min-h-[44px] bg-white/10 hover:bg-white/20 text-white rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2">
+                                Kelola Persetujuan Izin <ArrowRight size={16} aria-hidden="true" />
+                            </Link>
                         </div>
-                    )}
+                    </div>
 
                     {isAdmin && (
-                        <div className="min-w-0 rounded-2xl bg-white border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-col gap-4">
-                            <h3 className="text-base sm:text-lg font-bold text-slate-900">Pintasan Cepat Admin</h3>
+                        <div className="min-w-0 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col gap-4">
+                            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">Pintasan Cepat Admin</h3>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                <Link href="/dashboard/admin/registrations" prefetch={true} className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200/80 hover:border-brand-300 hover:bg-brand-50/30 transition-all">
+                                <Link href="/dashboard/admin/registrations" prefetch={true} className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 hover:border-brand-300 hover:bg-brand-50/30 transition-all">
                                     <div className="h-9 w-9 shrink-0 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
                                         <UserCheck size={18} aria-hidden="true" />
                                     </div>
                                     <div className="min-w-0">
-                                        <p className="text-sm font-bold text-slate-800 truncate">Persetujuan Daftar</p>
+                                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">Persetujuan Daftar</p>
                                         <p className="text-xs text-slate-500 truncate">Verifikasi anggota baru</p>
                                     </div>
                                 </Link>
-                                <Link href="/dashboard/admin/access" prefetch={true} className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200/80 hover:border-brand-300 hover:bg-brand-50/30 transition-all">
+                                <Link href="/dashboard/admin/access" prefetch={true} className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 hover:border-brand-300 hover:bg-brand-50/30 transition-all">
                                     <div className="h-9 w-9 shrink-0 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center">
                                         <Shield size={18} aria-hidden="true" />
                                     </div>
                                     <div className="min-w-0">
-                                        <p className="text-sm font-bold text-slate-800 truncate">Manajemen Akses</p>
+                                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">Manajemen Akses</p>
                                         <p className="text-xs text-slate-500 truncate">Role, izin &amp; reset akun</p>
                                     </div>
                                 </Link>
-                                <Link href="/dashboard/admin/izin" prefetch={true} className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200/80 hover:border-brand-300 hover:bg-brand-50/30 transition-all">
+                                <Link href="/dashboard/kalender" prefetch={true} className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 hover:border-brand-300 hover:bg-brand-50/30 transition-all">
                                     <div className="h-9 w-9 shrink-0 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center">
-                                        <Moon size={18} aria-hidden="true" />
+                                        <Calendar size={18} aria-hidden="true" />
                                     </div>
                                     <div className="min-w-0">
-                                        <p className="text-sm font-bold text-slate-800 truncate">Monitor Izin Global</p>
-                                        <p className="text-xs text-slate-500 truncate">Pantau seluruh izin malam</p>
+                                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">Kalender Agenda</p>
+                                        <p className="text-xs text-slate-500 truncate">Masehi, Hijriyah &amp; Jawa</p>
                                     </div>
                                 </Link>
-                                <Link href="/dashboard/admin/ai" prefetch={true} className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200/80 hover:border-brand-300 hover:bg-brand-50/30 transition-all">
+                                <Link href="/dashboard/ai" prefetch={true} className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 hover:border-brand-300 hover:bg-brand-50/30 transition-all">
                                     <div className="h-9 w-9 shrink-0 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
                                         <Bot size={18} aria-hidden="true" />
                                     </div>
                                     <div className="min-w-0">
-                                        <p className="text-sm font-bold text-slate-800 truncate">Panel AI Agent</p>
-                                        <p className="text-xs text-slate-500 truncate">Dispatcher, grading &amp; anomali</p>
+                                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">Kang Ahmad AI</p>
+                                        <p className="text-xs text-slate-500 truncate">Multi-model &amp; aksi cepat</p>
                                     </div>
                                 </Link>
                             </div>
@@ -759,13 +1039,22 @@ export default function DashboardOverview() {
                     isAdmin={isAdmin}
                     userDivisionId={user.divisiId || ''}
                     divisions={divisions}
-                    members={members}
                     onClose={() => setIsModalOpen(false)}
                     onCreated={() => {
                         showNotif('Tugas berhasil ditambahkan')
                         refreshTasks()
                     }}
                     onError={(msg) => showNotif(msg, 'error')}
+                />
+            )}
+
+            {assigningTask && (
+                <AssignMemberModal
+                    task={assigningTask}
+                    isAdmin={isAdmin}
+                    divisions={divisions}
+                    onClose={() => setAssigningTask(null)}
+                    onAssign={assignTask}
                 />
             )}
         </div>

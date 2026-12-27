@@ -41,13 +41,13 @@ export function FloatingAssistantDock() {
             >
                 <Link
                     href="/dashboard/ai"
-                    aria-label="Buka Asisten AI Santri Media"
-                    title="Asisten AI Santri Media"
+                    aria-label="Chat dengan Kang Ahmad AI"
+                    title="Kang Ahmad AI"
                     className="group pointer-events-auto relative flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-brand-600 hover:bg-brand-700 text-white shadow-[0_8px_24px_rgba(2,132,199,0.38)] border border-brand-400/50 transition-all duration-200 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
                 >
                     <Bot size={20} aria-hidden="true" />
                     <span className="pointer-events-none hidden lg:block absolute right-14 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
-                        Asisten AI
+                        Kang Ahmad AI
                     </span>
                 </Link>
 

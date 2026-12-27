@@ -66,7 +66,7 @@ export function Modal({
                 aria-labelledby={titleId}
                 className={`
                 relative w-full ${sizes[size]} max-h-[90dvh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl shadow-[0_24px_70px_rgba(2,6,23,0.45)] border-t sm:border border-slate-200/90 dark:border-slate-700/80
-                flex flex-col animate-in slide-in-from-bottom-6 sm:slide-in-from-bottom-0 sm:zoom-in-95 fade-in duration-200 overflow-hidden
+                flex flex-col animate-in fade-in duration-150 overflow-hidden
             `}>
                 {/* Mobile bottom-sheet grab handle */}
                 <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">

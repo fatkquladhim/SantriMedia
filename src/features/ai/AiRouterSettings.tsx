@@ -3,18 +3,24 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
-    ArrowDown, ArrowRight, ArrowUp, ExternalLink,
-    KeyRound, Layers, Link2, Loader2, Play, Plus, Power, RefreshCw, Trash2, Edit3,
+    ArrowDown, ArrowRight, ArrowUp, Check, ExternalLink,
+    KeyRound, Layers, Link2, Loader2, Play, Plus, Power, RefreshCw,
+    Search, SlidersHorizontal, Trash2, Edit3, X,
 } from 'lucide-react'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import {
+    AI_FORMAT_OPTIONS,
+    AI_LENGTH_OPTIONS,
     AI_PROVIDER_PRESETS,
+    AI_TONE_OPTIONS,
+    DEFAULT_AI_OUTPUT_PREFERENCES,
     consumeOpenRouterVerifier,
     getPresetById,
     startOpenRouterOAuthFlow,
     type AiCombo,
     type AiComboStep,
+    type AiOutputPreferences,
     type AiProviderConnection,
     type AiProviderId,
 } from '@/lib/aiConfig'
@@ -56,6 +62,7 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
         isLoading: loadingCombos,
         fetchData: reloadCombos,
     } = useApi<ApiDataResponse<AiCombo[]>>('/ai/combos', { immediate: true })
+    const { data: prefsRes } = useApi<ApiDataResponse<AiOutputPreferences>>('/ai/preferences', { immediate: true })
 
     const providers = providersRes?.data || []
     const combos = combosRes?.data || []
@@ -64,14 +71,30 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
     const [connectingOAuth, setConnectingOAuth] = useState(false)
     const oauthHandledRef = useRef(false)
 
-    // Provider Modal state
+    // Kang Ahmad Output Preferences state
+    const [prefs, setPrefs] = useState<AiOutputPreferences>(DEFAULT_AI_OUTPUT_PREFERENCES)
+    const [prefsSynced, setPrefsSynced] = useState(false)
+    const [savingPrefs, setSavingPrefs] = useState(false)
+
+    useEffect(() => {
+        if (!prefsRes?.data || prefsSynced) return
+        const t = window.setTimeout(() => {
+            setPrefs(prefsRes.data)
+            setPrefsSynced(true)
+        }, 0)
+        return () => window.clearTimeout(t)
+    }, [prefsRes, prefsSynced])
+
+    // Provider Modal state (multi-model per provider)
     const [isProviderModalOpen, setIsProviderModalOpen] = useState(false)
     const [editingProviderId, setEditingProviderId] = useState<string | null>(null)
     const [formProviderId, setFormProviderId] = useState<AiProviderId>('gemini')
     const [formLabel, setFormLabel] = useState('Google Gemini')
     const [formBaseUrl, setFormBaseUrl] = useState(getPresetById('gemini').baseUrl)
     const [formApiKey, setFormApiKey] = useState('')
-    const [formModel, setFormModel] = useState(getPresetById('gemini').defaultModel)
+    const [formSelectedModels, setFormSelectedModels] = useState<string[]>([getPresetById('gemini').defaultModel])
+    const [customModelInput, setCustomModelInput] = useState('')
+    const [modelSearch, setModelSearch] = useState('')
     const [savingProvider, setSavingProvider] = useState(false)
     const [loadedModels, setLoadedModels] = useState<AiModelOption[]>([])
     const [loadingModels, setLoadingModels] = useState(false)
@@ -101,7 +124,6 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
         if (!verifier) return
         oauthHandledRef.current = true
 
-        // Bersihkan query ?code dari URL agar tidak terproses ulang saat refresh
         params.delete('code')
         const nextQuery = params.toString()
         const cleanUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`
@@ -144,7 +166,9 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
         setFormLabel(preset.name)
         setFormBaseUrl(preset.baseUrl)
         setFormApiKey('')
-        setFormModel(preset.defaultModel)
+        setFormSelectedModels(preset.defaultModel ? [preset.defaultModel] : [])
+        setCustomModelInput('')
+        setModelSearch('')
         setLoadedModels([])
         setIsProviderModalOpen(true)
     }
@@ -155,7 +179,11 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
         setFormLabel(conn.label)
         setFormBaseUrl(conn.base_url)
         setFormApiKey('')
-        setFormModel(conn.default_model)
+        setFormSelectedModels(
+            conn.selected_models?.length > 0 ? conn.selected_models : [conn.default_model]
+        )
+        setCustomModelInput('')
+        setModelSearch('')
         setLoadedModels([])
         setIsProviderModalOpen(true)
     }
@@ -168,9 +196,30 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
         }
         if (id !== 'custom') {
             setFormBaseUrl(preset.baseUrl)
-            setFormModel(preset.defaultModel)
+            setFormSelectedModels(preset.defaultModel ? [preset.defaultModel] : [])
         }
         setLoadedModels([])
+    }
+
+    const toggleSelectedModel = (modelId: string) => {
+        const clean = modelId.trim()
+        if (!clean) return
+        setFormSelectedModels((prev) => {
+            if (prev.includes(clean)) {
+                return prev.filter((m) => m !== clean)
+            }
+            if (prev.length >= 15) return prev
+            return [...prev, clean]
+        })
+    }
+
+    const addCustomModel = () => {
+        const clean = customModelInput.trim()
+        if (!clean) return
+        if (!formSelectedModels.includes(clean) && formSelectedModels.length < 15) {
+            setFormSelectedModels((prev) => [...prev, clean])
+        }
+        setCustomModelInput('')
     }
 
     const handleLoadModelsInModal = async () => {
@@ -182,7 +231,7 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
             } else {
                 res = await apiFetch<ApiDataResponse<AiModelOption[]>>('/ai/models', {
                     method: 'POST',
-                    body: JSON.stringify({ base_url: formBaseUrl, api_key: formApiKey, model: formModel }),
+                    body: JSON.stringify({ base_url: formBaseUrl, api_key: formApiKey, model: formSelectedModels[0] || '' }),
                 })
             }
             setLoadedModels(res.data || [])
@@ -195,6 +244,10 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
 
     const handleSaveProvider = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (formSelectedModels.length === 0) {
+            onFeedback({ type: 'error', message: 'Pilih minimal 1 model untuk provider ini.' })
+            return
+        }
         setSavingProvider(true)
         onFeedback(null)
         try {
@@ -206,11 +259,15 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                     label: formLabel.trim(),
                     base_url: formBaseUrl.trim(),
                     api_key: formApiKey.trim() || undefined,
-                    default_model: formModel.trim(),
+                    default_model: formSelectedModels[0],
+                    selected_models: formSelectedModels,
                 }),
             })
             setIsProviderModalOpen(false)
-            onFeedback({ type: 'success', message: `Koneksi "${formLabel.trim()}" tersimpan terenkripsi dan sinkron di semua perangkat.` })
+            onFeedback({
+                type: 'success',
+                message: `Koneksi "${formLabel.trim()}" (${formSelectedModels.length} model) tersimpan terenkripsi.`,
+            })
             reloadProviders()
         } catch (err) {
             onFeedback({ type: 'error', message: getApiErrorMessage(err, 'Gagal menyimpan koneksi provider.') })
@@ -344,19 +401,40 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
         }
     }
 
+    const handleSavePreferences = async (e: React.FormEvent) => {
+        e.preventDefault()
+        setSavingPrefs(true)
+        onFeedback(null)
+        try {
+            const res = await apiFetch<ApiDataResponse<AiOutputPreferences>>('/ai/preferences', {
+                method: 'PUT',
+                body: JSON.stringify(prefs),
+            })
+            if (res.data) setPrefs(res.data)
+            onFeedback({ type: 'success', message: 'Gaya & format output Kang Ahmad berhasil disimpan.' })
+        } catch (err) {
+            onFeedback({ type: 'error', message: getApiErrorMessage(err, 'Gagal menyimpan preferensi output Kang Ahmad.') })
+        } finally {
+            setSavingPrefs(false)
+        }
+    }
+
     const selectedPreset = getPresetById(formProviderId)
     const providerMap = new Map(providers.map((p) => [p.id, p]))
+    const filteredLoadedModels = loadedModels.filter((m) =>
+        !modelSearch.trim() || m.id.toLowerCase().includes(modelSearch.trim().toLowerCase()) || m.name.toLowerCase().includes(modelSearch.trim().toLowerCase())
+    )
 
     return (
         <div className="space-y-6">
-            {/* Header & Status */}
+            {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-slate-800">
                 <div>
                     <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                        Router Multi-LLM &amp; Combo Fallback
+                        Pengaturan Kang Ahmad AI (Multi-LLM &amp; Multi-Model)
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                        Tautkan lebih dari satu provider LLM (sinkron di HP &amp; Laptop). Saat provider utama kena limit (429), sistem otomatis pindah ke cadangan berikutnya.
+                        Tautkan banyak provider dan pilih lebih dari satu model per provider agar bisa langsung diganti di halaman chat.
                         {serverKeyReady ? ' Kunci bawaan server tetap aktif sebagai cadangan terakhir.' : ''}
                     </p>
                 </div>
@@ -364,7 +442,7 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                     href="/dashboard/ai"
                     className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-bold text-brand-600 hover:underline shrink-0"
                 >
-                    Buka Chat Asisten AI <ArrowRight size={13} aria-hidden="true" />
+                    Buka Chat Kang Ahmad <ArrowRight size={13} aria-hidden="true" />
                 </Link>
             </div>
 
@@ -378,7 +456,7 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                         <Badge variant="success" className="text-[10px]">Tanpa Copy-Paste Key</Badge>
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        Login dengan akun OpenRouter (Google/GitHub) untuk langsung menautkan puluhan model gratis sekaligus. Kunci disimpan terenkripsi AES-256-GCM.
+                        Login dengan akun OpenRouter (Google/GitHub) untuk menautkan puluhan model gratis sekaligus. Kunci disimpan terenkripsi AES-256-GCM.
                     </p>
                 </div>
                 <Button
@@ -400,7 +478,7 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                             1. Daftar Koneksi Provider ({providers.length})
                         </h3>
                         <p className="text-xs text-slate-500">
-                            Urutan dari atas ke bawah menjadi prioritas failover otomatis jika belum memilih Combo.
+                            Tiap provider dapat mengaktifkan hingga 15 model sekaligus yang langsung muncul di pemilih model chat.
                         </p>
                     </div>
                     <Button
@@ -445,6 +523,7 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                     <div className="space-y-2.5">
                         {providers.map((conn, idx) => {
                             const pill = statusPill(conn.status)
+                            const modelsList = conn.selected_models?.length > 0 ? conn.selected_models : [conn.default_model]
                             return (
                                 <div
                                     key={conn.id}
@@ -454,7 +533,7 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                                         <span className="h-8 w-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
                                             #{idx + 1}
                                         </span>
-                                        <div className="min-w-0 flex-1 space-y-1">
+                                        <div className="min-w-0 flex-1 space-y-1.5">
                                             <div className="flex flex-wrap items-center gap-1.5">
                                                 <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                                                     {conn.label}
@@ -465,10 +544,28 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                                                 <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                                                     {conn.auth_type === 'oauth_pkce' ? 'OAuth' : 'API Key'}
                                                 </span>
+                                                <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300">
+                                                    {modelsList.length} model
+                                                </span>
                                             </div>
-                                            <p className="text-xs font-mono text-slate-600 dark:text-slate-300 truncate">
-                                                {conn.default_model} · {conn.api_key_masked}
-                                            </p>
+                                            <div className="flex flex-wrap items-center gap-1">
+                                                {modelsList.slice(0, 4).map((m, mIdx) => (
+                                                    <span
+                                                        key={m}
+                                                        className={cn(
+                                                            'text-[10px] font-mono px-1.5 py-0.5 rounded-md border',
+                                                            mIdx === 0
+                                                                ? 'border-brand-300 bg-brand-50/70 text-brand-800 dark:border-brand-700 dark:bg-brand-950/40 dark:text-brand-200 font-bold'
+                                                                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                                                        )}
+                                                    >
+                                                        {m.split('/').pop()}
+                                                    </span>
+                                                ))}
+                                                {modelsList.length > 4 && (
+                                                    <span className="text-[10px] text-slate-400">+{modelsList.length - 4} lainnya</span>
+                                                )}
+                                            </div>
                                             {conn.last_error && (
                                                 <p className="text-[11px] text-rose-600 dark:text-rose-400 break-words">
                                                     Terakhir gagal: {conn.last_error}
@@ -553,7 +650,7 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                             2. Combo Fallback ({combos.length})
                         </h3>
                         <p className="text-xs text-slate-500">
-                            Gabungkan beberapa provider + model dalam satu rantai (misal: Gemini Flash -&gt; Groq Llama -&gt; OpenRouter Free).
+                            Gabungkan beberapa provider + model dalam satu rantai otomatis saat terkena limit.
                         </p>
                     </div>
                     <Button
@@ -623,7 +720,64 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                 )}
             </section>
 
-            {/* MODAL TAMBAH / EDIT PROVIDER */}
+            {/* SECTION 3: GAYA & FORMAT OUTPUT KANG AHMAD */}
+            <section className="space-y-3 pt-4 border-t border-slate-200/70 dark:border-slate-800">
+                <div>
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <SlidersHorizontal size={16} className="text-brand-600" aria-hidden="true" />
+                        3. Gaya &amp; Format Output Kang Ahmad
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                        Sesuaikan nada bicara, struktur jawaban, dan instruksi khusus Kang Ahmad sesuai keputusan Anda.
+                    </p>
+                </div>
+
+                <form onSubmit={handleSavePreferences} className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <Select
+                            label="Gaya Bahasa"
+                            value={prefs.tone}
+                            onChange={(e) => setPrefs((p) => ({ ...p, tone: e.target.value as AiOutputPreferences['tone'] }))}
+                            options={AI_TONE_OPTIONS}
+                        />
+                        <Select
+                            label="Format Output"
+                            value={prefs.format}
+                            onChange={(e) => setPrefs((p) => ({ ...p, format: e.target.value as AiOutputPreferences['format'] }))}
+                            options={AI_FORMAT_OPTIONS}
+                        />
+                        <Select
+                            label="Panjang Jawaban"
+                            value={prefs.length}
+                            onChange={(e) => setPrefs((p) => ({ ...p, length: e.target.value as AiOutputPreferences['length'] }))}
+                            options={AI_LENGTH_OPTIONS}
+                        />
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <label htmlFor="kang-ahmad-custom-rules" className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
+                            Instruksi Khusus Kang Ahmad <span className="font-normal text-slate-400">(Opsional, maks 600 karakter)</span>
+                        </label>
+                        <textarea
+                            id="kang-ahmad-custom-rules"
+                            rows={3}
+                            maxLength={600}
+                            value={prefs.custom_instructions}
+                            onChange={(e) => setPrefs((p) => ({ ...p, custom_instructions: e.target.value }))}
+                            placeholder="Contoh: Selalu awali dengan ringkasan 1 kalimat, tampilkan deadline dengan jelas, hindari istilah asing..."
+                            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 text-[16px] sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        />
+                    </div>
+
+                    <div className="flex justify-end">
+                        <Button type="submit" isLoading={savingPrefs} className="rounded-xl min-h-[44px]">
+                            Simpan Gaya Output Kang Ahmad
+                        </Button>
+                    </div>
+                </form>
+            </section>
+
+            {/* MODAL TAMBAH / EDIT PROVIDER (MULTI-MODEL) */}
             <Modal
                 isOpen={isProviderModalOpen}
                 onClose={() => setIsProviderModalOpen(false)}
@@ -685,55 +839,156 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                         />
                     </div>
 
-                    <div className="grid sm:grid-cols-2 gap-3">
-                        <Input
-                            label="Base URL (HTTPS)"
-                            value={formBaseUrl}
-                            onChange={(e) => setFormBaseUrl(e.target.value)}
-                            placeholder="https://..."
-                            required
-                        />
-                        <div className="space-y-1.5">
-                            <div className="flex items-end gap-2">
-                                <div className="flex-1 min-w-0">
-                                    <Input
-                                        label="Model Default"
-                                        value={formModel}
-                                        onChange={(e) => setFormModel(e.target.value)}
-                                        placeholder={selectedPreset.defaultModel || 'nama-model'}
-                                        required
+                    <Input
+                        label="Base URL (HTTPS)"
+                        value={formBaseUrl}
+                        onChange={(e) => setFormBaseUrl(e.target.value)}
+                        placeholder="https://..."
+                        required
+                    />
+
+                    {/* Multi-Model Picker Section */}
+                    <div className="space-y-2.5 rounded-xl border border-slate-200 dark:border-slate-700 p-3.5 bg-slate-50/50 dark:bg-slate-900/50">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                                    Model Aktif ({formSelectedModels.length}/15)
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                    Pilih lebih dari 1 model agar semuanya tersedia di halaman chat. Model pertama menjadi default.
+                                </p>
+                            </div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={handleLoadModelsInModal}
+                                isLoading={loadingModels}
+                                className="rounded-xl shrink-0 min-h-[38px] gap-1.5"
+                            >
+                                <RefreshCw size={13} aria-hidden="true" /> Muat Daftar Model
+                            </Button>
+                        </div>
+
+                        {/* Selected chips */}
+                        {formSelectedModels.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                                {formSelectedModels.map((m, idx) => (
+                                    <span
+                                        key={m}
+                                        className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 text-white px-2.5 py-1 text-[11px] font-mono font-semibold"
+                                    >
+                                        <span>{idx === 0 ? '★ ' : ''}{m}</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleSelectedModel(m)}
+                                            aria-label={`Hapus model ${m}`}
+                                            className="hover:bg-white/20 rounded p-0.5 cursor-pointer"
+                                        >
+                                            <X size={12} aria-hidden="true" />
+                                        </button>
+                                    </span>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* Recommended preset chips */}
+                        {selectedPreset.recommendedModels.length > 0 && (
+                            <div className="space-y-1">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Rekomendasi Cepat</p>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {selectedPreset.recommendedModels.map((rec) => {
+                                        const active = formSelectedModels.includes(rec)
+                                        return (
+                                            <button
+                                                key={rec}
+                                                type="button"
+                                                onClick={() => toggleSelectedModel(rec)}
+                                                className={cn(
+                                                    'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-mono transition-colors cursor-pointer',
+                                                    active
+                                                        ? 'border-brand-500 bg-brand-50 text-brand-800 dark:bg-brand-950/50 dark:text-brand-200 font-bold'
+                                                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-brand-300'
+                                                )}
+                                            >
+                                                {active && <Check size={11} aria-hidden="true" />}
+                                                <span>{rec}</span>
+                                            </button>
+                                        )
+                                    })}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Manual model ID adder */}
+                        <div className="flex items-center gap-2">
+                            <input
+                                type="text"
+                                value={customModelInput}
+                                onChange={(e) => setCustomModelInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault()
+                                        addCustomModel()
+                                    }
+                                }}
+                                placeholder="Atau ketik ID model lain lalu klik Tambah..."
+                                className="flex-1 min-w-0 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-[16px] sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                            />
+                            <Button type="button" size="sm" variant="outline" onClick={addCustomModel} className="rounded-xl min-h-[40px] shrink-0">
+                                + Tambah
+                            </Button>
+                        </div>
+
+                        {/* Loaded live models checklist */}
+                        {loadedModels.length > 0 && (
+                            <div className="space-y-2 pt-2 border-t border-slate-200/70 dark:border-slate-700">
+                                <div className="relative">
+                                    <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                                    <input
+                                        type="text"
+                                        value={modelSearch}
+                                        onChange={(e) => setModelSearch(e.target.value)}
+                                        placeholder={`Cari dari ${loadedModels.length} model tersedia...`}
+                                        className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[16px] sm:text-xs"
                                     />
                                 </div>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={handleLoadModelsInModal}
-                                    isLoading={loadingModels}
-                                    className="rounded-xl shrink-0 min-h-[42px]"
-                                >
-                                    <RefreshCw size={14} aria-hidden="true" /> Muat
-                                </Button>
+                                <div className="max-h-44 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950">
+                                    {filteredLoadedModels.slice(0, 60).map((m) => {
+                                        const checked = formSelectedModels.includes(m.id)
+                                        return (
+                                            <button
+                                                key={m.id}
+                                                type="button"
+                                                onClick={() => toggleSelectedModel(m.id)}
+                                                className={cn(
+                                                    'w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors cursor-pointer',
+                                                    checked ? 'bg-brand-50/70 dark:bg-brand-950/30 font-bold text-brand-800 dark:text-brand-200' : 'hover:bg-slate-50 dark:hover:bg-slate-900'
+                                                )}
+                                            >
+                                                <span className="font-mono truncate">
+                                                    {m.is_free ? '[Gratis] ' : ''}{m.id}
+                                                </span>
+                                                <span className={cn(
+                                                    'h-4 w-4 rounded border flex items-center justify-center shrink-0',
+                                                    checked ? 'bg-brand-600 border-brand-600 text-white' : 'border-slate-300 dark:border-slate-600'
+                                                )}>
+                                                    {checked && <Check size={11} aria-hidden="true" />}
+                                                </span>
+                                            </button>
+                                        )
+                                    })}
+                                </div>
                             </div>
-                            {loadedModels.length > 0 && (
-                                <Select
-                                    value={formModel}
-                                    onChange={(e) => setFormModel(e.target.value)}
-                                    options={loadedModels.map((m) => ({
-                                        value: m.id,
-                                        label: `${m.is_free ? '[Gratis] ' : ''}${m.id}`,
-                                    }))}
-                                    placeholder="Pilih model tersedia..."
-                                />
-                            )}
-                        </div>
+                        )}
                     </div>
 
-                    <div className="flex justify-end gap-2 pt-2">
-                        <Button type="button" variant="outline" onClick={() => setIsProviderModalOpen(false)} className="rounded-xl">
+                    <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+                        <Button type="button" variant="outline" onClick={() => setIsProviderModalOpen(false)} className="w-full sm:w-auto min-h-[44px] rounded-xl">
                             Batal
                         </Button>
-                        <Button type="submit" isLoading={savingProvider} className="rounded-xl">
-                            Simpan Koneksi
+                        <Button type="submit" isLoading={savingProvider} disabled={formSelectedModels.length === 0} className="w-full sm:w-auto min-h-[44px] rounded-xl">
+                            Simpan Koneksi ({formSelectedModels.length} Model)
                         </Button>
                     </div>
                 </form>
@@ -772,47 +1027,63 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                             </Button>
                         </div>
 
-                        {comboSteps.map((step, idx) => (
-                            <div
-                                key={idx}
-                                className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 bg-slate-50/60 dark:bg-slate-900/60"
-                            >
-                                <Select
-                                    label={`Langkah #${idx + 1} Provider`}
-                                    value={step.provider_connection_id}
-                                    onChange={(e) => {
-                                        const nextId = e.target.value
-                                        const nextProv = providerMap.get(nextId)
-                                        setComboSteps((prev) =>
-                                            prev.map((s, i) =>
-                                                i === idx
-                                                    ? { provider_connection_id: nextId, model: nextProv?.default_model || s.model }
-                                                    : s
-                                            )
-                                        )
-                                    }}
-                                    options={providers.map((p) => ({ value: p.id, label: p.label }))}
-                                />
-                                <Input
-                                    label="Model"
-                                    value={step.model}
-                                    onChange={(e) => {
-                                        const val = e.target.value
-                                        setComboSteps((prev) => prev.map((s, i) => (i === idx ? { ...s, model: val } : s)))
-                                    }}
-                                    required
-                                />
-                                <button
-                                    type="button"
-                                    disabled={comboSteps.length <= 1}
-                                    onClick={() => setComboSteps((prev) => prev.filter((_, i) => i !== idx))}
-                                    aria-label={`Hapus langkah ${idx + 1}`}
-                                    className="h-10 w-10 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 disabled:opacity-35 flex items-center justify-center cursor-pointer"
+                        {comboSteps.map((step, idx) => {
+                            const stepProv = providerMap.get(step.provider_connection_id)
+                            const provModels = stepProv?.selected_models?.length ? stepProv.selected_models : (stepProv ? [stepProv.default_model] : [])
+                            return (
+                                <div
+                                    key={idx}
+                                    className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 bg-slate-50/60 dark:bg-slate-900/60"
                                 >
-                                    <Trash2 size={15} aria-hidden="true" />
-                                </button>
-                            </div>
-                        ))}
+                                    <Select
+                                        label={`Langkah #${idx + 1} Provider`}
+                                        value={step.provider_connection_id}
+                                        onChange={(e) => {
+                                            const nextId = e.target.value
+                                            const nextProv = providerMap.get(nextId)
+                                            setComboSteps((prev) =>
+                                                prev.map((s, i) =>
+                                                    i === idx
+                                                        ? { provider_connection_id: nextId, model: nextProv?.default_model || s.model }
+                                                        : s
+                                                )
+                                            )
+                                        }}
+                                        options={providers.map((p) => ({ value: p.id, label: p.label }))}
+                                    />
+                                    {provModels.length > 1 ? (
+                                        <Select
+                                            label="Model"
+                                            value={provModels.includes(step.model) ? step.model : provModels[0]}
+                                            onChange={(e) => {
+                                                const val = e.target.value
+                                                setComboSteps((prev) => prev.map((s, i) => (i === idx ? { ...s, model: val } : s)))
+                                            }}
+                                            options={provModels.map((m) => ({ value: m, label: m }))}
+                                        />
+                                    ) : (
+                                        <Input
+                                            label="Model"
+                                            value={step.model}
+                                            onChange={(e) => {
+                                                const val = e.target.value
+                                                setComboSteps((prev) => prev.map((s, i) => (i === idx ? { ...s, model: val } : s)))
+                                            }}
+                                            required
+                                        />
+                                    )}
+                                    <button
+                                        type="button"
+                                        disabled={comboSteps.length <= 1}
+                                        onClick={() => setComboSteps((prev) => prev.filter((_, i) => i !== idx))}
+                                        aria-label={`Hapus langkah ${idx + 1}`}
+                                        className="h-10 w-10 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 disabled:opacity-35 flex items-center justify-center cursor-pointer"
+                                    >
+                                        <Trash2 size={15} aria-hidden="true" />
+                                    </button>
+                                </div>
+                            )
+                        })}
                     </div>
 
                     <label className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
@@ -822,14 +1093,14 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                             onChange={(e) => setComboIsDefault(e.target.checked)}
                             className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                         />
-                        <span>Jadikan Combo default saat membuka Asisten AI.</span>
+                        <span>Jadikan Combo default saat membuka Kang Ahmad AI.</span>
                     </label>
 
-                    <div className="flex justify-end gap-2 pt-2">
-                        <Button type="button" variant="outline" onClick={() => setIsComboModalOpen(false)} className="rounded-xl">
+                    <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+                        <Button type="button" variant="outline" onClick={() => setIsComboModalOpen(false)} className="w-full sm:w-auto min-h-[44px] rounded-xl">
                             Batal
                         </Button>
-                        <Button type="submit" isLoading={savingCombo} disabled={comboSteps.length === 0} className="rounded-xl">
+                        <Button type="submit" isLoading={savingCombo} disabled={comboSteps.length === 0} className="w-full sm:w-auto min-h-[44px] rounded-xl">
                             Simpan Combo
                         </Button>
                     </div>

@@ -28,6 +28,7 @@ import { Select } from '@/components/ui/Select'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { PresenceBadge } from '@/components/presence/PresenceBadge'
 import { DriveFilePickerModal } from '@/components/drive/DriveFilePickerModal'
+import { DriveMediaPreview } from '@/components/drive/DriveMediaPreview'
 import { safeExternalUrl } from '@/lib/safeUrl'
 import type { ApiDataResponse, DriveFileApi, TaskApi, TaskCommentApi } from '@/types/api'
 
@@ -740,16 +741,14 @@ export default function TaskWorkspacePage() {
                             </div>
 
                             {driveEmbedUrl ? (
-                                <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-video min-h-[260px]">
-                                    <iframe
-                                        src={driveEmbedUrl}
-                                        title={`Pratinjau ${task.judul}`}
-                                        className="w-full h-full border-0"
-                                        sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-                                        referrerPolicy="no-referrer"
-                                        allow="autoplay"
-                                    />
-                                </div>
+                                <DriveMediaPreview
+                                    key={task.evidence_url || task.id}
+                                    url={task.evidence_url}
+                                    embedUrl={driveEmbedUrl}
+                                    title={`Pratinjau ${task.judul}`}
+                                    mediaType={task.evidence_type}
+                                    ctaLabel="Buka Pratinjau Hasil"
+                                />
                             ) : isDirectImg ? (
                                 <button
                                     type="button"

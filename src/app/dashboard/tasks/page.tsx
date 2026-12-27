@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { TabNav, useUrlTab, type TabItem } from '@/components/ui/TabNav'
 import { DriveFilePickerModal } from '@/components/drive/DriveFilePickerModal'
+import { DriveMediaPreview } from '@/components/drive/DriveMediaPreview'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
 import {
     getGoogleDriveEmbedUrl,
@@ -1088,16 +1089,14 @@ function KanbanView() {
                             <p className="text-xs font-semibold text-emerald-700">File terpilih: {evidenceFileName}</p>
                         )}
                         {previewEmbed ? (
-                            <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-video">
-                                <iframe
-                                    src={previewEmbed}
-                                    title="Pratinjau Google Drive"
-                                    className="w-full h-full border-0"
-                                    sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-                                    referrerPolicy="no-referrer"
-                                    allow="autoplay"
-                                />
-                            </div>
+                            <DriveMediaPreview
+                                key={evidenceUrl}
+                                url={evidenceUrl}
+                                embedUrl={previewEmbed}
+                                title="Pratinjau Google Drive"
+                                mediaType={evidenceType}
+                                ctaLabel="Pratinjau File Drive"
+                            />
                         ) : previewIsImg ? (
                             <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 max-h-56 flex items-center justify-center">
                                 <img src={evidenceUrl} alt="Pratinjau karya" className="max-h-56 w-auto object-contain" />
