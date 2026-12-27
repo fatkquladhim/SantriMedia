@@ -1,7 +1,15 @@
-// Konfigurasi LLM Universal (BYOK) untuk Asisten Santri Media.
-// Mendukung seluruh penyedia OpenAI-compatible HTTPS (Gemini, Groq, OpenRouter, OpenAI, DeepSeek, Custom).
+// Konfigurasi LLM Multi-Provider ala 9Router untuk Asisten Santri Media.
+// Mendukung OpenRouter OAuth PKCE 1-Klik, Multi-Provider Vault di server, dan Combo Fallback.
 
-export type AiProviderId = 'gemini' | 'groq' | 'openrouter' | 'openai' | 'deepseek' | 'custom'
+export type AiProviderId =
+    | 'openrouter'
+    | 'gemini'
+    | 'groq'
+    | 'cerebras'
+    | 'mistral'
+    | 'deepseek'
+    | 'openai'
+    | 'custom'
 
 export interface AiProviderPreset {
     id: AiProviderId
@@ -13,9 +21,22 @@ export interface AiProviderPreset {
     keyUrl: string
     keyCta: string
     note: string
+    supportsOAuth?: boolean
 }
 
 export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
+    {
+        id: 'openrouter',
+        name: 'OpenRouter',
+        badge: 'OAuth 1-Klik · Gratis',
+        baseUrl: 'https://openrouter.ai/api/v1',
+        defaultModel: 'openrouter/free',
+        keyPlaceholder: 'sk-or-v1-...',
+        keyUrl: 'https://openrouter.ai/keys',
+        keyCta: 'Buka OpenRouter Keys',
+        note: 'Bisa langsung login 1-klik lewat OAuth OpenRouter tanpa copy-paste API Key, tersedia puluhan model gratis.',
+        supportsOAuth: true,
+    },
     {
         id: 'gemini',
         name: 'Google Gemini',
@@ -24,8 +45,8 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
         defaultModel: 'gemini-2.5-flash',
         keyPlaceholder: 'AIzaSy...',
         keyUrl: 'https://aistudio.google.com/apikey',
-        keyCta: 'Ambil Kunci Gratis di Google AI Studio',
-        note: 'Cukup login akun Gmail, buat API Key gratis dalam 1 menit.',
+        keyCta: 'Ambil Kunci di Google AI Studio',
+        note: 'Login akun Gmail, buat API Key gratis dalam 1 menit. Mendukung tool calling dengan sangat baik.',
     },
     {
         id: 'groq',
@@ -35,19 +56,41 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
         defaultModel: 'llama-3.3-70b-versatile',
         keyPlaceholder: 'gsk_...',
         keyUrl: 'https://console.groq.com/keys',
-        keyCta: 'Ambil Kunci Gratis di Groq Console',
-        note: 'Respon sangat cepat, gratis untuk pemakaian harian.',
+        keyCta: 'Ambil Kunci di Groq Console',
+        note: 'Kecepatan respon sangat tinggi, cocok jadi provider utama atau cadangan fallback.',
     },
     {
-        id: 'openrouter',
-        name: 'OpenRouter',
-        badge: 'Banyak Model Gratis',
-        baseUrl: 'https://openrouter.ai/api/v1',
-        defaultModel: 'openrouter/free',
-        keyPlaceholder: 'sk-or-v1-...',
-        keyUrl: 'https://openrouter.ai/keys',
-        keyCta: 'Ambil Kunci Gratis di OpenRouter',
-        note: 'Akses puluhan model gratis dan berbayar dari satu akun.',
+        id: 'cerebras',
+        name: 'Cerebras',
+        badge: 'Gratis & Super Cepat',
+        baseUrl: 'https://api.cerebras.ai/v1',
+        defaultModel: 'llama-3.3-70b',
+        keyPlaceholder: 'csk-...',
+        keyUrl: 'https://cloud.cerebras.ai/',
+        keyCta: 'Buka Cerebras Cloud',
+        note: 'Kuota harian gratis besar dengan inferensi ultra-cepat.',
+    },
+    {
+        id: 'mistral',
+        name: 'Mistral AI',
+        badge: 'Gratis (Tier Eksperimen)',
+        baseUrl: 'https://api.mistral.ai/v1',
+        defaultModel: 'mistral-small-latest',
+        keyPlaceholder: 'Masukkan API Key Mistral...',
+        keyUrl: 'https://console.mistral.ai/api-keys',
+        keyCta: 'Buka Mistral Console',
+        note: 'Pilihan cadangan yang stabil dengan dukungan Bahasa Indonesia baik.',
+    },
+    {
+        id: 'deepseek',
+        name: 'DeepSeek',
+        badge: 'Hemat',
+        baseUrl: 'https://api.deepseek.com/v1',
+        defaultModel: 'deepseek-chat',
+        keyPlaceholder: 'sk-...',
+        keyUrl: 'https://platform.deepseek.com/api_keys',
+        keyCta: 'Buka DeepSeek Platform',
+        note: 'Model penalaran dan penulisan ekonomis untuk pemakaian rutin.',
     },
     {
         id: 'openai',
@@ -61,28 +104,133 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
         note: 'Cocok jika sudah memiliki saldo OpenAI API.',
     },
     {
-        id: 'deepseek',
-        name: 'DeepSeek',
-        badge: 'Hemat',
-        baseUrl: 'https://api.deepseek.com/v1',
-        defaultModel: 'deepseek-chat',
-        keyPlaceholder: 'sk-...',
-        keyUrl: 'https://platform.deepseek.com/api_keys',
-        keyCta: 'Buka DeepSeek Platform',
-        note: 'Model penalaran & penulisan Bahasa Indonesia yang ekonomis.',
-    },
-    {
         id: 'custom',
-        name: 'Provider Kustom',
+        name: 'Custom / 9Router',
         badge: 'OpenAI-Compatible',
         baseUrl: '',
         defaultModel: '',
         keyPlaceholder: 'Masukkan API Key...',
         keyUrl: '',
         keyCta: '',
-        note: 'Untuk Together, Mistral, Cerebras, atau endpoint HTTPS OpenAI-compatible lainnya.',
+        note: 'Bisa dipakai untuk Together, LiteLLM, atau gateway 9Router pribadi yang diakses via HTTPS.',
     },
 ]
+
+export interface AiProviderConnection {
+    id: string
+    provider_id: AiProviderId
+    label: string
+    auth_type: 'api_key' | 'oauth_pkce'
+    base_url: string
+    api_key_masked: string
+    default_model: string
+    priority: number
+    is_enabled: boolean
+    status: 'active' | 'cooldown' | 'warning' | 'disabled'
+    cooldown_until: string | null
+    last_error: string | null
+    last_used_at: string | null
+}
+
+export interface AiComboStep {
+    provider_connection_id: string
+    model: string
+}
+
+export interface AiCombo {
+    id: string
+    name: string
+    steps: AiComboStep[]
+    is_default: boolean
+}
+
+export interface AiConversationSummary {
+    id: string
+    title: string
+    last_message_at: string
+    created_at: string
+    expires_at: string
+}
+
+export interface AiPendingAction {
+    id: string
+    tool_name: string
+    summary: string
+    arguments: Record<string, unknown>
+    status: 'pending' | 'executed' | 'cancelled' | 'expired' | 'failed'
+    result?: Record<string, unknown> | null
+    expires_at: string
+    created_at: string
+    resolved_at?: string | null
+}
+
+export interface AiUsedProviderMeta {
+    id?: string | null
+    provider_id?: string
+    label?: string
+    model?: string
+    is_server_fallback?: boolean
+}
+
+export interface AiMessageRecord {
+    id: string
+    role: 'user' | 'assistant' | 'tool'
+    content: string
+    metadata?: {
+        used_provider?: AiUsedProviderMeta | null
+        fallback_attempts?: { label: string; model: string; status: number; error: string }[]
+        pending_action_ids?: string[]
+        executed_action_id?: string
+        tool_name?: string
+    }
+    created_at: string
+}
+
+// ===================== OPENROUTER OAUTH PKCE HELPERS =====================
+
+const OR_PKCE_VERIFIER_KEY = 'sm_openrouter_pkce_verifier'
+
+function toBase64Url(bytes: Uint8Array): string {
+    let binary = ''
+    for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i])
+    }
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
+}
+
+export async function startOpenRouterOAuthFlow(callbackPath = '/dashboard/settings?tab=ai'): Promise<void> {
+    if (typeof window === 'undefined' || !window.crypto?.subtle) {
+        throw new Error('Browser tidak mendukung Web Crypto PKCE.')
+    }
+    const randomBytes = new Uint8Array(32)
+    window.crypto.getRandomValues(randomBytes)
+    const codeVerifier = toBase64Url(randomBytes)
+
+    const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(codeVerifier))
+    const codeChallenge = toBase64Url(new Uint8Array(digest))
+
+    sessionStorage.setItem(OR_PKCE_VERIFIER_KEY, codeVerifier)
+    const callbackUrl = `${window.location.origin}${callbackPath}`
+    const authUrl = new URL('https://openrouter.ai/auth')
+    authUrl.searchParams.set('callback_url', callbackUrl)
+    authUrl.searchParams.set('code_challenge', codeChallenge)
+    authUrl.searchParams.set('code_challenge_method', 'S256')
+
+    window.location.assign(authUrl.toString())
+}
+
+export function consumeOpenRouterVerifier(): string | null {
+    if (typeof window === 'undefined') return null
+    try {
+        const val = sessionStorage.getItem(OR_PKCE_VERIFIER_KEY)
+        if (val) sessionStorage.removeItem(OR_PKCE_VERIFIER_KEY)
+        return val
+    } catch {
+        return null
+    }
+}
+
+// ===================== LEGACY BYOK STORAGE (BACKWARD COMPAT) =====================
 
 const CONFIG_STORAGE_KEY = 'sm_ai_byok_config_v1'
 const SESSION_KEY_STORAGE = 'sm_ai_byok_key_v1'
@@ -98,15 +246,17 @@ export interface AiClientConfig {
 
 export function detectProviderFromUrl(baseUrl: string): AiProviderId {
     const lower = (baseUrl || '').toLowerCase()
+    if (lower.includes('openrouter.ai')) return 'openrouter'
     if (lower.includes('generativelanguage.googleapis.com')) return 'gemini'
     if (lower.includes('api.groq.com')) return 'groq'
-    if (lower.includes('openrouter.ai')) return 'openrouter'
+    if (lower.includes('api.cerebras.ai')) return 'cerebras'
+    if (lower.includes('api.mistral.ai')) return 'mistral'
     if (lower.includes('api.openai.com')) return 'openai'
     if (lower.includes('api.deepseek.com')) return 'deepseek'
     return 'custom'
 }
 
-export function getPresetById(id: AiProviderId): AiProviderPreset {
+export function getPresetById(id: AiProviderId | string): AiProviderPreset {
     return AI_PROVIDER_PRESETS.find((p) => p.id === id) || AI_PROVIDER_PRESETS[0]
 }
 

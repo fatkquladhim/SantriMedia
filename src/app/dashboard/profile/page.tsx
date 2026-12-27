@@ -7,7 +7,7 @@ import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import {
     Star, CheckCircle2, ArrowUpRight,
     Camera, Save, Loader2, AlertCircle, Edit3,
-    FolderOpen, Link2, Copy, Check, Unplug, KeyRound, ChevronDown, ChevronUp, Trash2, ExternalLink, PlayCircle, Play
+    FolderOpen, Link2, Copy, Check, Unplug, KeyRound, ChevronDown, ChevronUp, Trash2, ExternalLink, PlayCircle, Play, Maximize2
 } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -48,6 +48,7 @@ export default function ProfilePage() {
     const [showDriveSetup, setShowDriveSetup] = useState(false)
     const [showDriveGuide, setShowDriveGuide] = useState(false)
     const [isPlayingTutorialVideo, setIsPlayingTutorialVideo] = useState(false)
+    const [isTutorialModalOpen, setIsTutorialModalOpen] = useState(false)
     const [tutorialThumbFailed, setTutorialThumbFailed] = useState(false)
     const [driveClientId, setDriveClientId] = useState('')
     const [driveClientSecret, setDriveClientSecret] = useState('')
@@ -307,7 +308,9 @@ export default function ProfilePage() {
                                 onClick={() => {
                                     setShowDriveSetup(true)
                                     setShowDriveGuide(true)
-                                    document.getElementById('google-drive')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                                    window.setTimeout(() => {
+                                        document.getElementById('google-drive')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                                    }, 60)
                                 }}
                                 className="w-full sm:w-fit rounded-xl gap-1.5"
                             >
@@ -438,7 +441,7 @@ export default function ProfilePage() {
             )}
 
             <div className="grid md:grid-cols-2 gap-4 items-start">
-                <div id="google-drive" className="min-w-0 overflow-hidden bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3.5">
+                <div id="google-drive" className="scroll-mt-20 min-w-0 overflow-hidden bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3.5">
                     <div className="flex items-start gap-3">
                         <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
                             <FolderOpen size={18} aria-hidden="true" />
@@ -545,11 +548,13 @@ export default function ProfilePage() {
                                     <div className="space-y-3 pt-1">
                                         {driveTutorialEmbedUrl ? (
                                             <div className="space-y-2">
-                                                <div className="relative aspect-video w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-950">
+                                                <div className="relative isolate aspect-video w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-950">
                                                     {isPlayingTutorialVideo ? (
                                                         <iframe
                                                             src={driveTutorialEmbedUrl}
                                                             title="Video Tutorial Menautkan Google Drive"
+                                                            width={1280}
+                                                            height={720}
                                                             className="absolute inset-0 w-full h-full border-0"
                                                             referrerPolicy="no-referrer"
                                                             allow="autoplay; fullscreen"
@@ -559,7 +564,7 @@ export default function ProfilePage() {
                                                         <button
                                                             type="button"
                                                             onClick={() => setIsPlayingTutorialVideo(true)}
-                                                            className="group relative w-full h-full flex flex-col items-center justify-center bg-slate-900 text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                                                            className="group absolute inset-0 w-full h-full flex flex-col items-center justify-center p-4 text-center bg-slate-900 dark:bg-slate-950 text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                                                             aria-label="Putar Video Tutorial Menautkan Google Drive"
                                                         >
                                                             {!tutorialThumbFailed && getGoogleDriveThumbnailUrl(GOOGLE_DRIVE_TUTORIAL_VIDEO_URL, 1280) && (
@@ -567,28 +572,38 @@ export default function ProfilePage() {
                                                                 <img
                                                                     src={getGoogleDriveThumbnailUrl(GOOGLE_DRIVE_TUTORIAL_VIDEO_URL, 1280) || ''}
                                                                     alt="Sampul Video Tutorial Google Drive"
+                                                                    width={1280}
+                                                                    height={720}
                                                                     onError={() => setTutorialThumbFailed(true)}
-                                                                    className="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-300"
+                                                                    className="absolute inset-0 w-full h-full object-cover object-center opacity-80 group-hover:scale-105 transition-transform duration-300"
                                                                 />
                                                             )}
-                                                            <span className="absolute inset-0 bg-slate-950/35 group-hover:bg-slate-950/25 transition-colors" aria-hidden="true" />
+                                                            <span className="absolute inset-0 bg-slate-950/40 group-hover:bg-slate-950/30 transition-colors" aria-hidden="true" />
                                                             <span className="relative z-10 h-14 w-14 rounded-full bg-brand-600/95 group-hover:bg-brand-500 text-white flex items-center justify-center shadow-lg transition-transform group-hover:scale-105">
                                                                 <Play size={24} className="ml-0.5 fill-current" aria-hidden="true" />
                                                             </span>
-                                                            <span className="relative z-10 mt-2.5 px-3 py-1 rounded-full bg-slate-950/75 text-[11px] font-bold tracking-wide text-white">
+                                                            <span className="relative z-10 mt-2.5 px-3 py-1 rounded-full bg-slate-950/80 text-[11px] font-bold tracking-wide text-white">
                                                                 Putar Tutorial (3 Menit)
                                                             </span>
                                                         </button>
                                                     )}
                                                 </div>
-                                                <div className="flex justify-end">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setIsTutorialModalOpen(true)}
+                                                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                                                    >
+                                                        <Maximize2 size={13} aria-hidden="true" />
+                                                        Perbesar Video
+                                                    </button>
                                                     <a
                                                         href={GOOGLE_DRIVE_TUTORIAL_VIDEO_URL}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 dark:text-brand-400 hover:underline"
+                                                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-brand-700 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/40 transition-colors"
                                                     >
-                                                        Buka layar penuh di Drive <ExternalLink size={12} aria-hidden="true" />
+                                                        Buka di Drive <ExternalLink size={12} aria-hidden="true" />
                                                     </a>
                                                 </div>
                                             </div>
@@ -776,6 +791,43 @@ export default function ProfilePage() {
                     )
                 })()}
             </div>
+
+            <Modal
+                isOpen={isTutorialModalOpen}
+                onClose={() => setIsTutorialModalOpen(false)}
+                title="Video Tutorial Google Drive API"
+                size="xl"
+            >
+                <div className="space-y-3">
+                    {driveTutorialEmbedUrl && (
+                        <div className="relative isolate aspect-video w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-950">
+                            <iframe
+                                src={driveTutorialEmbedUrl}
+                                title="Video Tutorial Menautkan Google Drive (Layar Lebar)"
+                                width={1280}
+                                height={720}
+                                className="absolute inset-0 w-full h-full border-0"
+                                referrerPolicy="no-referrer"
+                                allow="autoplay; fullscreen"
+                                allowFullScreen
+                            />
+                        </div>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Putar ponsel ke posisi mendatar (landscape) untuk melihat teks Google Cloud Console lebih jelas.
+                        </p>
+                        <a
+                            href={GOOGLE_DRIVE_TUTORIAL_VIDEO_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-brand-700 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/40 hover:bg-brand-100 transition-colors"
+                        >
+                            Buka di Google Drive <ExternalLink size={13} aria-hidden="true" />
+                        </a>
+                    </div>
+                </div>
+            </Modal>
 
             <Modal isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)} title="Perbarui Profil" size="lg">
                 <form onSubmit={handleUpdateProfile} className="space-y-6 py-2">
