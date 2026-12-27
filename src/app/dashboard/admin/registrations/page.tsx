@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { useAuthStore } from '@/stores/authStore'
-import { UserCheck, UserX, RotateCcw, Search, MailCheck, MailWarning, AlertCircle, CheckCircle2, Trash2, Copy, Check } from 'lucide-react'
+import { UserCheck, UserX, RotateCcw, Search, MailCheck, MailWarning, AlertCircle, CheckCircle2, Trash2, Copy, Check, Send } from 'lucide-react'
 
 type Status = 'pending' | 'active' | 'rejected'
 
@@ -84,6 +84,7 @@ export default function RegistrationsPage() {
             const res = await apiFetch<ApiDataResponse<{
                 email: string
                 email_sent: boolean
+                verified_by_admin?: boolean
                 nomor_induk: string
             }>>(`/admin/registrations/${id}/approve`, { method: 'POST' })
             const d = res.data || {}
@@ -96,16 +97,37 @@ export default function RegistrationsPage() {
                 `Email: ${d.email}`,
                 `Silakan masuk langsung dengan email & kata sandi (atau akun Google) di: ${loginUrl}`,
             ].join('\n')
+            const verifiedNote = d.verified_by_admin ? ' Email diverifikasi otomatis oleh Admin.' : ''
             setNotice({
                 type: 'ok',
                 text: d.email_sent
-                    ? `${d.email} disetujui (NIS: ${d.nomor_induk}) dan email pemberitahuan terkirim.`
-                    : `${d.email} disetujui dan aktif (NIS: ${d.nomor_induk}). Anggota sudah bisa langsung login dengan email & kata sandi (atau Google).`,
+                    ? `${d.email} disetujui (NIS: ${d.nomor_induk}) dan email pemberitahuan terkirim.${verifiedNote}`
+                    : `${d.email} disetujui dan aktif (NIS: ${d.nomor_induk}).${verifiedNote} Anggota sudah bisa langsung login dengan email & kata sandi (atau Google).`,
                 waMessage,
             })
             load()
         } catch (err: unknown) {
             setNotice({ type: 'err', text: getApiErrorMessage(err, 'Gagal menyetujui.') })
+        } finally {
+            setBusyId(null)
+        }
+    }
+
+    const resendVerification = async (id: string) => {
+        setBusyId(id)
+        setNotice(null)
+        try {
+            const res = await apiFetch<ApiDataResponse<{ email: string; sent: boolean; reason?: string | null }> & { message?: string }>(
+                `/admin/registrations/${id}/resend-verification`,
+                { method: 'POST' }
+            )
+            const sent = res.data?.sent
+            setNotice({
+                type: sent ? 'ok' : 'err',
+                text: res.message || (sent ? 'Email verifikasi berhasil dikirim ulang.' : 'Email verifikasi gagal dikirim.'),
+            })
+        } catch (err: unknown) {
+            setNotice({ type: 'err', text: getApiErrorMessage(err, 'Gagal mengirim ulang email verifikasi.') })
         } finally {
             setBusyId(null)
         }
@@ -170,7 +192,7 @@ export default function RegistrationsPage() {
     if (!user || !isAdmin) return null
 
     return (
-        <div className="space-y-6 animate-in fade-in duration-500">
+        <div className="space-y-6 pb-24 lg:pb-6 animate-in fade-in duration-500">
             <div>
                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900">Persetujuan Pendaftaran</h1>
                 <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
@@ -313,19 +335,31 @@ export default function RegistrationsPage() {
                                     <div className="flex flex-wrap gap-2 flex-shrink-0">
                                         {r.status === 'pending' && (
                                             <>
+                                                {!r.email_verified && (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() => resendVerification(r.id)}
+                                                        disabled={busyId === r.id}
+                                                        title="Kirim ulang tautan verifikasi ke email pendaftar"
+                                                    >
+                                                        <Send size={13} className="mr-1.5" aria-hidden="true" />
+                                                        Kirim Ulang Email
+                                                    </Button>
+                                                )}
                                                 <Button
                                                     size="sm"
                                                     onClick={() => approve(r.id)}
-                                                    disabled={busyId === r.id || !r.email_verified}
+                                                    disabled={busyId === r.id}
                                                     title={
                                                         r.email_verified
                                                             ? 'Setujui dan buat NIS'
-                                                            : 'Email belum diverifikasi'
+                                                            : 'Verifikasi email secara otomatis oleh Admin, setujui pendaftaran, dan buat NIS'
                                                     }
                                                     className="bg-emerald-600 hover:bg-emerald-700 text-white"
                                                 >
                                                     <UserCheck size={14} className="mr-1.5" aria-hidden="true" />
-                                                    Setujui
+                                                    {r.email_verified ? 'Setujui' : 'Verifikasi & Setujui'}
                                                 </Button>
                                                 <Button
                                                     size="sm"

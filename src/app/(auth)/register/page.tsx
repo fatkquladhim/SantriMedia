@@ -13,7 +13,7 @@ import {
     FormPanel,
     FormDivider,
 } from '@/components/brand/BrandCanvas'
-import { AlertCircle, Check, Loader2, MailCheck } from 'lucide-react'
+import { AlertCircle, Check, Loader2, MailCheck, RefreshCw } from 'lucide-react'
 
 const fieldCls =
     'min-h-[44px] rounded-xl border-slate-200 bg-[#F4F7F6] px-4 py-2.5 text-[16px] shadow-none transition duration-150 placeholder:text-slate-400 focus-visible:border-brand-500 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-brand-500/15 sm:min-h-[48px] sm:rounded-2xl sm:py-3 sm:text-sm'
@@ -39,6 +39,9 @@ export default function RegisterPage() {
     const [isLoading, setIsLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [done, setDone] = useState(false)
+    const [emailSent, setEmailSent] = useState(true)
+    const [isResending, setIsResending] = useState(false)
+    const [resendMessage, setResendMessage] = useState<string | null>(null)
 
     const router = useRouter()
 
@@ -62,15 +65,33 @@ export default function RegisterPage() {
 
         setIsLoading(true)
         try {
-            await apiFetch('/auth/register', {
+            const res = await apiFetch<{ data?: { email_sent?: boolean } }>('/auth/register', {
                 method: 'POST',
                 body: JSON.stringify({ email: email.trim(), password }),
             })
+            setEmailSent(res?.data?.email_sent !== false)
             setDone(true)
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : 'Pendaftaran gagal. Coba lagi sebentar.')
         } finally {
             setIsLoading(false)
+        }
+    }
+
+    const handleResendVerification = async () => {
+        if (!email.trim() || isResending) return
+        setIsResending(true)
+        setResendMessage(null)
+        try {
+            const res = await apiFetch<{ message?: string }>('/auth/resend-verification', {
+                method: 'POST',
+                body: JSON.stringify({ email: email.trim() }),
+            })
+            setResendMessage(res?.message || 'Tautan verifikasi baru telah dikirim. Cek kotak masuk atau folder Spam.')
+        } catch (err: unknown) {
+            setResendMessage(err instanceof Error ? err.message : 'Gagal mengirim ulang email verifikasi.')
+        } finally {
+            setIsResending(false)
         }
     }
 
@@ -119,9 +140,15 @@ export default function RegisterPage() {
                                 </span>
                                 <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
                                     {i === 0 ? (
-                                        <>
-                                            Buka email <strong className="font-semibold text-slate-900">{email}</strong> dan klik tautan verifikasinya.
-                                        </>
+                                        emailSent ? (
+                                            <>
+                                                Buka email <strong className="font-semibold text-slate-900">{email}</strong> (cek juga folder Spam) dan klik tautan verifikasinya.
+                                            </>
+                                        ) : (
+                                            <>
+                                                Email verifikasi ke <strong className="font-semibold text-slate-900">{email}</strong> sedang dibatasi server email. Klik <strong>Kirim Ulang</strong> di bawah atau minta Admin memverifikasi &amp; menyetujui langsung.
+                                            </>
+                                        )
                                     ) : (
                                         step
                                     )}
@@ -130,7 +157,22 @@ export default function RegisterPage() {
                         ))}
                     </ol>
 
-                    <div className="mt-4 sm:mt-6">
+                    {resendMessage && (
+                        <p className="mt-3 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs text-brand-800">
+                            {resendMessage}
+                        </p>
+                    )}
+
+                    <div className="mt-4 space-y-2.5 sm:mt-6">
+                        <button
+                            type="button"
+                            onClick={handleResendVerification}
+                            disabled={isResending}
+                            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer sm:min-h-[46px] sm:rounded-2xl sm:text-sm"
+                        >
+                            {isResending ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <RefreshCw size={15} aria-hidden="true" />}
+                            {isResending ? 'Mengirim ulang...' : 'Kirim Ulang Email Verifikasi'}
+                        </button>
                         <button
                             type="button"
                             onClick={() => router.push('/login')}
