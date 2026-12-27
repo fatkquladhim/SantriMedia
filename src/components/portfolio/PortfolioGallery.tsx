@@ -201,10 +201,15 @@ interface PortfolioDetailModalProps {
 }
 
 export function PortfolioDetailModal({ item, onClose, allowDownload = false }: PortfolioDetailModalProps) {
+    const [failedImageIds, setFailedImageIds] = useState<Record<string, boolean>>({})
     const previewEmbedUrl = getGoogleDriveEmbedUrl(item?.evidence_url)
     const downloadUrl = getGoogleDriveDownloadUrl(item?.evidence_url)
     const previewDirectImg = isDirectImageUrl(item?.evidence_url)
     const isDrive = isGoogleDriveUrl(item?.evidence_url)
+    const normalizedType = String(item?.evidence_type || '').toLowerCase()
+    const driveHighResImage = (normalizedType === 'foto' || normalizedType === 'desain') && item && !failedImageIds[item.id]
+        ? getGoogleDriveThumbnailUrl(item.evidence_url, 1600)
+        : null
     const dateSource = item?.completed_at || item?.updated_at
 
     return (
@@ -216,7 +221,19 @@ export function PortfolioDetailModal({ item, onClose, allowDownload = false }: P
         >
             {item && (
                 <div className="space-y-4">
-                    {previewEmbedUrl ? (
+                    {driveHighResImage ? (
+                        <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 max-h-[55vh] flex items-center justify-center">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                                src={driveHighResImage}
+                                alt={item.judul}
+                                loading="lazy"
+                                decoding="async"
+                                onError={() => setFailedImageIds((prev) => ({ ...prev, [item.id]: true }))}
+                                className="max-h-[55vh] w-full object-contain"
+                            />
+                        </div>
+                    ) : previewEmbedUrl ? (
                         <DriveMediaPreview
                             key={item.id}
                             url={item.evidence_url}

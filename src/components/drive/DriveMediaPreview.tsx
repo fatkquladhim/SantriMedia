@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, FileText, Film, Image as ImageIcon, Maximize2, Play } from 'lucide-react'
 import { getGoogleDriveEmbedUrl, getGoogleDriveThumbnailUrl } from '@/lib/googleDrive'
 import { safeExternalUrl } from '@/lib/safeUrl'
@@ -13,12 +13,17 @@ interface DriveMediaPreviewProps {
     ctaLabel?: string
     onExpand?: () => void
     showExternalLink?: boolean
+    autoPlay?: boolean
 }
 
+const VIRTUAL_DESKTOP_WIDTH = 640
+const VIRTUAL_DESKTOP_HEIGHT = 360
+const MOBILE_SCALE_THRESHOLD = 560
+
 /**
- * Pratinjau Google Drive 16:9 presisi (anti bug iframe mengecil ke pojok kiri-atas di mobile).
- * Menampilkan poster penuh terpusat terlebih dahulu, lalu memuat iframe hanya setelah diklik
- * saat layout modal sudah 100% stabil.
+ * Pratinjau Google Drive 16:9 presisi di semua ukuran layar.
+ * Pada layar sempit (< 560px), iframe Drive /preview punya bug internal mengecil ke pojok kiri-atas;
+ * solusi: render iframe di kanvas virtual desktop 640x360 lalu skala proporsional ke lebar kontainer.
  */
 export function DriveMediaPreview({
     url,
@@ -28,32 +33,70 @@ export function DriveMediaPreview({
     ctaLabel = 'Putar / Buka Pratinjau',
     onExpand,
     showExternalLink = false,
+    autoPlay = false,
 }: DriveMediaPreviewProps) {
-    const [isPlaying, setIsPlaying] = useState(false)
+    const [isPlaying, setIsPlaying] = useState(autoPlay)
     const [thumbFailed, setThumbFailed] = useState(false)
+    const [containerWidth, setContainerWidth] = useState(0)
+    const frameBoxRef = useRef<HTMLDivElement>(null)
 
     const resolvedEmbed = embedUrl || getGoogleDriveEmbedUrl(url)
     const thumbUrl = url ? getGoogleDriveThumbnailUrl(url, 1280) : null
     const externalHref = safeExternalUrl(url)
 
+    useEffect(() => {
+        const el = frameBoxRef.current
+        if (!el) return
+
+        const updateWidth = () => {
+            const next = Math.round(el.getBoundingClientRect().width)
+            if (next > 0) setContainerWidth(next)
+        }
+        updateWidth()
+
+        if (typeof ResizeObserver === 'undefined') return
+        const observer = new ResizeObserver((entries) => {
+            const w = Math.round(entries[0]?.contentRect?.width || 0)
+            if (w > 0) setContainerWidth(w)
+        })
+        observer.observe(el)
+        return () => observer.disconnect()
+    }, [resolvedEmbed])
+
     if (!resolvedEmbed) return null
 
     const isDoc = String(mediaType || '').toLowerCase() === 'dokumen'
     const isVideo = String(mediaType || '').toLowerCase() === 'video'
+    const useVirtualScale = containerWidth > 0 && containerWidth < MOBILE_SCALE_THRESHOLD
+    const scale = useVirtualScale ? containerWidth / VIRTUAL_DESKTOP_WIDTH : 1
 
     return (
         <div className="space-y-2 w-full">
-            <div className="relative isolate aspect-video w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-950">
+            <div
+                ref={frameBoxRef}
+                className="relative isolate aspect-video w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-950"
+            >
                 {isPlaying ? (
                     <iframe
                         src={resolvedEmbed}
                         title={title}
-                        width={1280}
-                        height={720}
-                        className="absolute inset-0 w-full h-full border-0 bg-slate-950"
                         referrerPolicy="no-referrer"
                         allow="autoplay; fullscreen"
-                        allowFullScreen
+                        style={
+                            useVirtualScale
+                                ? {
+                                      width: `${VIRTUAL_DESKTOP_WIDTH}px`,
+                                      height: `${VIRTUAL_DESKTOP_HEIGHT}px`,
+                                      transform: `scale(${scale})`,
+                                      transformOrigin: 'top left',
+                                  }
+                                : undefined
+                        }
+                        className={
+                            useVirtualScale
+                                ? 'absolute top-0 left-0 border-0 bg-slate-950'
+                                : 'absolute inset-0 w-full h-full border-0 bg-slate-950'
+                        }
                     />
                 ) : (
                     <button

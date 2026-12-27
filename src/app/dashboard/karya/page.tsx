@@ -50,7 +50,7 @@ export default function GaleriKaryaPage() {
     const divisions = divisiRes?.data || []
 
     return (
-        <div className="space-y-5 sm:space-y-6 animate-in fade-in duration-300">
+        <div className="space-y-5 sm:space-y-6 pb-32 lg:pb-6 animate-in fade-in duration-300">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                     <div className="hidden sm:flex h-12 w-12 shrink-0 rounded-2xl bg-brand-600 items-center justify-center text-white shadow-xs">
@@ -132,7 +132,7 @@ export default function GaleriKaryaPage() {
                                 <button
                                     type="button"
                                     onClick={() => setSelectedItem(item)}
-                                    className="aspect-[4/3] sm:aspect-video w-full bg-slate-100 relative overflow-hidden flex items-center justify-center group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                                    className="aspect-[4/3] sm:aspect-video w-full bg-slate-100 border-b border-slate-100 dark:border-slate-800 relative overflow-hidden flex items-center justify-center group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                                 >
                                     {thumbSrc ? (
                                         // eslint-disable-next-line @next/next/no-img-element
@@ -191,24 +191,28 @@ export default function GaleriKaryaPage() {
                                         )}
                                     </div>
 
-                                    <div className="flex items-center gap-2 pt-1">
+                                    <div className="flex items-center gap-1.5 sm:gap-2 pt-1">
                                         <Button
                                             type="button"
                                             variant="outline"
                                             size="sm"
                                             onClick={() => setSelectedItem(item)}
-                                            className="flex-1 h-10 sm:h-9 rounded-xl text-xs gap-1.5"
+                                            className="flex-1 min-w-0 h-10 sm:h-9 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs gap-1"
                                         >
-                                            <Eye size={14} aria-hidden="true" /> Pratinjau
+                                            <Eye size={14} className="shrink-0" aria-hidden="true" />
+                                            <span className="truncate">Pratinjau</span>
                                         </Button>
                                         {downloadUrl && (
                                             <a
                                                 href={downloadUrl}
                                                 target="_blank"
                                                 rel="noreferrer"
-                                                className="flex-1 inline-flex h-10 sm:h-9 items-center justify-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-colors"
+                                                aria-label={`Unduh ${item.judul}`}
+                                                title={`Unduh ${item.judul}`}
+                                                className="inline-flex h-10 w-10 sm:w-auto sm:flex-1 sm:h-9 sm:px-3 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-colors"
                                             >
-                                                <Download size={14} aria-hidden="true" /> Unduh
+                                                <Download size={15} className="shrink-0" aria-hidden="true" />
+                                                <span className="hidden sm:inline">Unduh</span>
                                             </a>
                                         )}
                                     </div>

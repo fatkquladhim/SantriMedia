@@ -222,6 +222,18 @@ export interface AiUsedProviderMeta {
     is_server_fallback?: boolean
 }
 
+export interface AiAttachmentItem {
+    id: string
+    file_name: string
+    mime_type: string
+    size_bytes: number
+    url: string
+    is_image?: boolean
+    has_text_context?: boolean
+    created_at?: string
+    expires_at?: string
+}
+
 export interface AiMessageRecord {
     id: string
     role: 'user' | 'assistant' | 'tool'
@@ -232,6 +244,7 @@ export interface AiMessageRecord {
         pending_action_ids?: string[]
         executed_action_id?: string
         tool_name?: string
+        attachments?: AiAttachmentItem[]
     }
     created_at: string
 }

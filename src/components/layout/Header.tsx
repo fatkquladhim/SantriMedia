@@ -39,8 +39,8 @@ const MOBILE_TITLES: [string, string][] = [
     ['/dashboard/admin/registrations', 'Pendaftaran'],
     ['/dashboard/admin/access', 'Akses'],
     ['/dashboard/admin/izin', 'Monitor Izin'],
-    ['/dashboard/admin/ai', 'Asisten AI'],
-    ['/dashboard/ai', 'Asisten AI'],
+    ['/dashboard/admin/ai', 'Kang Ahmad AI'],
+    ['/dashboard/ai', 'Kang Ahmad AI'],
     ['/dashboard/admin/divisi', 'Divisi'],
 ]
 

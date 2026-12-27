@@ -139,7 +139,21 @@ export default function TaskWorkspacePage() {
 
     const chatEndRef = useRef<HTMLDivElement | null>(null)
     const chatFileInputRef = useRef<HTMLInputElement | null>(null)
+    const chatTextareaRef = useRef<HTMLTextAreaElement | null>(null)
     const revFileInputRef = useRef<HTMLInputElement | null>(null)
+
+    useEffect(() => {
+        const el = chatTextareaRef.current
+        if (!el) return
+        el.style.height = '44px'
+        if (!commentBody) {
+            el.style.overflowY = 'hidden'
+            return
+        }
+        const nextHeight = Math.min(Math.max(el.scrollHeight, 44), 112)
+        el.style.height = `${nextHeight}px`
+        el.style.overflowY = el.scrollHeight > 112 ? 'auto' : 'hidden'
+    }, [commentBody])
 
     const showNotice = (message: string, type: 'success' | 'error' = 'success') => {
         setNotice({ message, type })
@@ -928,7 +942,7 @@ export default function TaskWorkspacePage() {
                                                     <p className={`text-[11px] italic ${isMine && !badge ? 'text-brand-100' : 'text-slate-400'}`}>
                                                         {c.attachment_version
                                                             ? `Draf versi #${c.attachment_version} telah digantikan versi final.`
-                                                            : 'Screenshot revisi sudah dibersihkan otomatis setelah ACC.'}
+                                                            : 'Screenshot revisi telah dibersihkan otomatis setelah 14 hari.'}
                                                     </p>
                                                 ) : c.attachment_url ? (
                                                     isImageAttachment ? (
@@ -1047,9 +1061,10 @@ export default function TaskWorkspacePage() {
                                 {isUploadingChatImg ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : <ImagePlus size={17} aria-hidden="true" />}
                             </button>
                             <textarea
+                                ref={chatTextareaRef}
                                 rows={1}
                                 aria-label="Tulis pesan chat tugas"
-                                placeholder="Tulis pesan atau lampirkan gambar..."
+                                placeholder="Tulis pesan..."
                                 value={commentBody}
                                 onChange={(e) => setCommentBody(e.target.value)}
                                 onPaste={(e) => handlePasteScreenshot(e, 'chat')}
@@ -1059,7 +1074,7 @@ export default function TaskWorkspacePage() {
                                         void handleSendComment()
                                     }
                                 }}
-                                className="flex-1 min-h-[44px] max-h-28 resize-none px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[16px] sm:text-sm focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                                className="flex-1 min-w-0 h-[44px] min-h-[44px] max-h-28 resize-none overflow-hidden px-3.5 py-2.5 leading-snug rounded-xl border border-slate-200 bg-slate-50 text-[16px] sm:text-sm focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                             />
                             <Button
                                 type="submit"
