@@ -41,7 +41,11 @@ function LoginForm() {
     const searchParams = useSearchParams()
     const { fetchUser } = useAuthStore()
 
-    const urlError = searchParams.get('error')
+    const rawUrlError = searchParams.get('error')
+    const urlError = rawUrlError === 'auth_callback_failed'
+        ? 'Tautan verifikasi tidak valid atau sudah kedaluwarsa. Jika email sudah terverifikasi, silakan langsung login.'
+        : rawUrlError
+    const isJustVerified = searchParams.get('verified') === '1'
     const visibleError = error || urlError
 
     // Email terakhir hanya dibaca setelah mount supaya markup SSR tetap identik.
@@ -129,6 +133,12 @@ function LoginForm() {
                         Masukkan email dan kata sandi akun santri Anda.
                     </p>
                 </div>
+
+                {isJustVerified && !visibleError && (
+                    <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-medium text-emerald-700 sm:mb-4 sm:p-3 sm:text-sm">
+                        Email Anda berhasil diverifikasi. Silakan login untuk melihat status persetujuan akun.
+                    </div>
+                )}
 
                 {visibleError && (
                     <div className="mb-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-600 sm:mb-4 sm:p-3 sm:text-sm">

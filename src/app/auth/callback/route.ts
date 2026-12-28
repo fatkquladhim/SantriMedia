@@ -86,5 +86,8 @@ export async function GET(request: Request) {
         )
     }
 
-    return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`)
+    // Fallback untuk implicit flow (email signup / resend / magic link) di mana token berada di URL #hash
+    // yang tidak dikirim ke server: teruskan ke halaman client /auth/complete (browser mempertahankan #hash).
+    const completePath = `/auth/complete?next=${encodeURIComponent(next)}`
+    return NextResponse.redirect(buildRedirectUrl(request, origin, completePath))
 }
