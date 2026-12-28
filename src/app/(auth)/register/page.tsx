@@ -16,7 +16,7 @@ import {
 import { AlertCircle, Check, Loader2, MailCheck, RefreshCw } from 'lucide-react'
 
 const fieldCls =
-    'min-h-[44px] rounded-xl border-slate-200 bg-[#F4F7F6] px-4 py-2.5 text-[16px] shadow-none transition duration-150 placeholder:text-slate-400 focus-visible:border-brand-500 focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-brand-500/15 sm:min-h-[48px] sm:rounded-2xl sm:py-3 sm:text-sm'
+    'min-h-[44px] rounded-xl border-slate-200 bg-[#F4F7F6] dark:bg-slate-900 dark:border-slate-700 px-4 py-2.5 text-[16px] shadow-none transition duration-150 placeholder:text-slate-400 focus-visible:border-brand-500 focus-visible:bg-white dark:focus-visible:bg-slate-950 focus-visible:ring-4 focus-visible:ring-brand-500/15 sm:min-h-[48px] sm:rounded-2xl sm:py-3 sm:text-sm'
 
 const labelCls = 'mb-1.5 block text-xs font-semibold text-slate-700'
 

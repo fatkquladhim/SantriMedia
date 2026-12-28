@@ -46,8 +46,8 @@ export default function AdminInventarisPage() {
     const canManage = user?.baseRole === 'admin' || hasAnyPermission('staf_alat')
     const [activeTab, switchTab] = useUrlTab<AdminInventarisTab>(VALID_TABS, 'requests')
 
-    const { data: requests, isLoading: isLoadingRequests, fetchData: fetchRequests } = useApi<ApiListResponse<BorrowRecord>>('/inventaris/pinjam?status=pending&limit=100', { immediate: true })
-    const { data: activeBorrows, isLoading: isLoadingActive, fetchData: fetchActive } = useApi<ApiListResponse<BorrowRecord>>('/inventaris/pinjam?status=approved,terlambat&limit=100', { immediate: true })
+    const { data: requests, isLoading: isLoadingRequests, fetchData: fetchRequests } = useApi<ApiListResponse<BorrowRecord>>('/inventaris/pinjam?status=pending&limit=100', { immediate: Boolean(canManage) })
+    const { data: activeBorrows, isLoading: isLoadingActive, fetchData: fetchActive } = useApi<ApiListResponse<BorrowRecord>>('/inventaris/pinjam?status=approved,terlambat&limit=100', { immediate: Boolean(canManage) })
 
     const [actionError, setActionError] = useState<string | null>(null)
     const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
@@ -89,6 +89,27 @@ export default function AdminInventarisPage() {
         { id: 'requests', label: 'Permohonan', icon: RefreshCw, badge: pendingCount },
         { id: 'active', label: 'Sedang Dipinjam', icon: ClipboardCheck, badge: activeCount },
     ]
+
+    if (!user) {
+        return <div className="h-48 rounded-2xl bg-slate-100 animate-pulse" aria-busy="true" />
+    }
+
+    if (!canManage) {
+        return (
+            <div className="flex flex-col items-center justify-center h-[65vh] text-center space-y-4">
+                <div className="w-16 h-16 bg-rose-50 text-rose-500 rounded-2xl flex items-center justify-center border border-rose-100">
+                    <XCircle size={32} aria-hidden="true" />
+                </div>
+                <h2 className="text-xl font-bold text-slate-800">Akses Ditolak</h2>
+                <p className="text-sm text-slate-500 max-w-sm">
+                    Halaman Approval Peminjaman hanya dapat diakses oleh Admin atau Staf Alat.
+                </p>
+                <Link href="/dashboard">
+                    <Button className="rounded-xl px-6 bg-slate-800 text-white">Kembali ke Beranda</Button>
+                </Link>
+            </div>
+        )
+    }
 
     return (
         <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-300 pb-8">

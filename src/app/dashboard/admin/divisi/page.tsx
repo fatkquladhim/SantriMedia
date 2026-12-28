@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
+import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
@@ -8,13 +10,15 @@ import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { DataTable } from '@/components/ui/DataTable'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { Plus, Building2, Trash2, Edit2, AlertCircle } from 'lucide-react'
+import { Plus, Building2, Trash2, Edit2, AlertCircle, ShieldAlert } from 'lucide-react'
 import { ColumnDef } from '@tanstack/react-table'
 import type { ApiListResponse, TableRow } from '@/types/api'
 import { getApiListData } from '@/types/api'
 
 export default function AdminMasterDivisiPage() {
-    const { data: divisiData, isLoading, error, fetchData } = useApi<ApiListResponse<TableRow<'divisi'>>>('/divisi', { immediate: true })
+    const { user } = useAuthStore()
+    const isAdmin = user?.baseRole === 'admin'
+    const { data: divisiData, isLoading, error, fetchData } = useApi<ApiListResponse<TableRow<'divisi'>>>('/divisi', { immediate: isAdmin })
     const divisiList = getApiListData(divisiData)
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [isSubmitting, setIsSubmitting] = useState(false)
@@ -71,6 +75,27 @@ export default function AdminMasterDivisiPage() {
         } finally {
             setIsDeleting(false)
         }
+    }
+
+    if (!user) {
+        return <div className="h-48 rounded-2xl bg-slate-100 animate-pulse" aria-busy="true" />
+    }
+
+    if (!isAdmin) {
+        return (
+            <div className="flex flex-col items-center justify-center h-[65vh] text-center space-y-4">
+                <div className="w-16 h-16 bg-rose-50 text-rose-500 rounded-2xl flex items-center justify-center border border-rose-100">
+                    <ShieldAlert size={32} aria-hidden="true" />
+                </div>
+                <h2 className="text-xl font-bold text-slate-800">Akses Ditolak</h2>
+                <p className="text-sm text-slate-500 max-w-sm">
+                    Halaman Master Data Divisi hanya dapat diakses oleh Admin Santri Media.
+                </p>
+                <Link href="/dashboard">
+                    <Button className="rounded-xl px-6 bg-slate-800 text-white">Kembali ke Beranda</Button>
+                </Link>
+            </div>
+        )
     }
 
     const columns: ColumnDef<TableRow<'divisi'>>[] = [

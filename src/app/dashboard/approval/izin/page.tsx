@@ -19,7 +19,7 @@ import type { ApiListResponse, IzinApi } from '@/types/api'
 
 export default function ApprovalIzinPage() {
     const { user, hasPermission } = useAuthStore()
-    const { data: izinData, isLoading, error, fetchData } = useApi<ApiListResponse<IzinApi>>('/izin?mode=management', { immediate: true })
+    const { data: izinData, isLoading, error, fetchData } = useApi<ApiListResponse<IzinApi>>('/izin?mode=management&limit=100', { immediate: true })
     const [actionLoading, setActionLoading] = useState<string | null>(null)
     const [rejectTarget, setRejectTarget] = useState<IzinApi | null>(null)
     const [nowMs] = useState(() => Date.now())
@@ -216,23 +216,29 @@ export default function ApprovalIzinPage() {
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center justify-between gap-2 mt-auto pt-3 border-t border-slate-100/80">
-                                            <Button
-                                                variant="outline"
-                                                className="flex-1 h-11 sm:h-9 max-sm:text-xs border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700 rounded-xl"
-                                                onClick={() => setRejectTarget(izin)}
-                                                disabled={actionLoading === izin.id}
-                                            >
-                                                <X size={16} className="mr-1" aria-hidden="true" /> Tolak
-                                            </Button>
-                                            <Button
-                                                className="flex-1 h-11 sm:h-9 max-sm:text-xs bg-brand-600 hover:bg-brand-700 text-white rounded-xl shadow-sm"
-                                                onClick={() => handleAction(izin.id, 'approve')}
-                                                isLoading={actionLoading === izin.id}
-                                            >
-                                                <Check size={16} className="mr-1" aria-hidden="true" /> Setujui Izin
-                                            </Button>
-                                        </div>
+                                        {izin.user_id === user.id ? (
+                                            <p className="mt-auto pt-3 border-t border-slate-100/80 text-xs font-semibold text-amber-700 text-center">
+                                                Pengajuan milik Anda sendiri harus disetujui Staf Kantor / Admin lain.
+                                            </p>
+                                        ) : (
+                                            <div className="flex items-center justify-between gap-2 mt-auto pt-3 border-t border-slate-100/80">
+                                                <Button
+                                                    variant="outline"
+                                                    className="flex-1 h-11 sm:h-9 max-sm:text-xs border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700 rounded-xl"
+                                                    onClick={() => setRejectTarget(izin)}
+                                                    disabled={actionLoading === izin.id}
+                                                >
+                                                    <X size={16} className="mr-1" aria-hidden="true" /> Tolak
+                                                </Button>
+                                                <Button
+                                                    className="flex-1 h-11 sm:h-9 max-sm:text-xs bg-brand-600 hover:bg-brand-700 text-white rounded-xl shadow-sm whitespace-nowrap"
+                                                    onClick={() => handleAction(izin.id, 'approve')}
+                                                    isLoading={actionLoading === izin.id}
+                                                >
+                                                    <Check size={16} className="mr-1" aria-hidden="true" /> Setujui
+                                                </Button>
+                                            </div>
+                                        )}
                                     </div>
                                 ))
                             ) : (

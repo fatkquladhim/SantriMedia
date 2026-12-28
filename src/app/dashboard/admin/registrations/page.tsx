@@ -41,6 +41,9 @@ export default function RegistrationsPage() {
 
     const [tab, setTab] = useState<Status | 'all'>('pending')
     const [search, setSearch] = useState('')
+    const [page, setPage] = useState(1)
+    const [totalPages, setTotalPages] = useState(1)
+    const [totalRows, setTotalRows] = useState(0)
     const [rows, setRows] = useState<Registration[]>([])
     const [loading, setLoading] = useState(true)
     const [busyId, setBusyId] = useState<string | null>(null)
@@ -59,16 +62,20 @@ export default function RegistrationsPage() {
         setLoading(true)
         try {
             const params = new URLSearchParams()
+            params.set('page', String(page))
+            params.set('limit', '50')
             if (tab !== 'all') params.set('status', tab)
             if (search.trim()) params.set('search', search.trim())
             const res = await apiFetch<ApiListResponse<Registration>>(`/admin/registrations?${params.toString()}`)
             setRows(res.data || [])
+            setTotalPages(Math.max(1, res.pagination?.totalPages ?? 1))
+            setTotalRows(res.pagination?.total ?? (res.data?.length || 0))
         } catch (err: unknown) {
             setNotice({ type: 'err', text: getApiErrorMessage(err, 'Gagal memuat daftar pendaftaran.') })
         } finally {
             setLoading(false)
         }
-    }, [tab, search])
+    }, [tab, search, page])
 
     useEffect(() => {
         const t = setTimeout(load, search ? 350 : 0)
@@ -244,7 +251,7 @@ export default function RegistrationsPage() {
                             type="button"
                             role="tab"
                             aria-selected={tab === t.key}
-                            onClick={() => setTab(t.key)}
+                            onClick={() => { setTab(t.key); setPage(1) }}
                             className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium transition ${
                                 tab === t.key
                                     ? 'bg-brand-600 text-white shadow'
@@ -264,7 +271,7 @@ export default function RegistrationsPage() {
                     <Input
                         aria-label="Cari email pendaftar"
                         value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        onChange={(e) => { setSearch(e.target.value); setPage(1) }}
                         placeholder="Cari email..."
                         className="pl-9"
                     />
@@ -278,7 +285,7 @@ export default function RegistrationsPage() {
                         Daftar Pendaftaran
                     </CardTitle>
                     <CardDescription>
-                        {loading ? 'Memuat daftar pendaftaran...' : `${rows.length} data ditampilkan`}
+                        {loading ? 'Memuat daftar pendaftaran...' : `${rows.length} dari ${totalRows} data ditampilkan`}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -407,6 +414,22 @@ export default function RegistrationsPage() {
                     )}
                 </CardContent>
             </Card>
+
+            {totalPages > 1 && (
+                <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs text-slate-500">
+                        Halaman {page} dari {totalPages} ({totalRows} pendaftaran)
+                    </p>
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-xl">
+                            Sebelumnya
+                        </Button>
+                        <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="rounded-xl">
+                            Berikutnya
+                        </Button>
+                    </div>
+                </div>
+            )}
 
             <ConfirmDialog
                 isOpen={!!rejectTarget}

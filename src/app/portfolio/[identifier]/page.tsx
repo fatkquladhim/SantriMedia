@@ -116,14 +116,14 @@ export default function PublicPortfolioPage() {
                                 <div className="flex-1 min-w-0 space-y-2.5">
                                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                                         {portfolio.profile.divisi?.nama && (
-                                            <Badge className="bg-brand-500/20 text-brand-200 border-brand-400/30 text-xs">
+                                            <span className="inline-flex items-center rounded-full bg-brand-500/25 text-brand-100 border border-brand-400/40 px-2.5 py-0.5 text-xs font-semibold">
                                                 {portfolio.profile.divisi.nama}
-                                            </Badge>
+                                            </span>
                                         )}
                                         {portfolio.profile.nomor_induk && (
-                                            <Badge className="bg-white/10 text-slate-200 border-white/15 font-mono text-xs">
+                                            <span className="inline-flex items-center rounded-full bg-white/15 text-white border border-white/25 px-2.5 py-0.5 font-mono text-xs font-semibold">
                                                 NIS {portfolio.profile.nomor_induk}
-                                            </Badge>
+                                            </span>
                                         )}
                                     </div>
                                     <h1 className="text-2xl sm:text-3xl font-black tracking-tight">

@@ -143,6 +143,15 @@ export default function TaskWorkspacePage() {
     const revFileInputRef = useRef<HTMLInputElement | null>(null)
 
     useEffect(() => {
+        if (!lightboxUrl) return
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setLightboxUrl(null)
+        }
+        document.addEventListener('keydown', onKey)
+        return () => document.removeEventListener('keydown', onKey)
+    }, [lightboxUrl])
+
+    useEffect(() => {
         const el = chatTextareaRef.current
         if (!el) return
         el.style.height = '44px'
@@ -867,6 +876,7 @@ export default function TaskWorkspacePage() {
                                 const showDayPill = !prevDate || !isSameDay(msgDate, prevDate)
                                 const badge = COMMENT_TYPE_BADGE[c.comment_type]
                                 const isMine = Boolean(user?.id && c.author_id === user.id)
+                                const isBlueBubble = isMine && c.comment_type !== 'revision' && c.comment_type !== 'approval'
                                 const { quote, text } = parseQuotedBody(c.body)
                                 const isImageAttachment = Boolean(
                                     c.attachment_url && (c.attachment_storage_path || isDirectImageUrl(c.attachment_url))
@@ -926,7 +936,7 @@ export default function TaskWorkspacePage() {
 
                                                 {quote && (
                                                     <div className={`rounded-lg px-2.5 py-1.5 text-[11px] border-l-2 ${
-                                                        isMine && !badge
+                                                        isBlueBubble
                                                             ? 'bg-white/15 border-white/70 text-brand-50'
                                                             : 'bg-slate-100 border-brand-500 text-slate-600'
                                                     }`}>
@@ -934,12 +944,12 @@ export default function TaskWorkspacePage() {
                                                     </div>
                                                 )}
 
-                                                <p className={`text-sm whitespace-pre-line leading-relaxed break-words ${isMine && !badge ? 'text-white' : 'text-slate-800'}`}>
+                                                <p className={`text-sm whitespace-pre-line leading-relaxed break-words ${isBlueBubble ? 'text-white' : 'text-slate-800'}`}>
                                                     {text}
                                                 </p>
 
                                                 {c.attachment_archived ? (
-                                                    <p className={`text-[11px] italic ${isMine && !badge ? 'text-brand-100' : 'text-slate-400'}`}>
+                                                    <p className={`text-[11px] italic ${isBlueBubble ? 'text-brand-100' : 'text-slate-400'}`}>
                                                         {c.attachment_version
                                                             ? `Draf versi #${c.attachment_version} telah digantikan versi final.`
                                                             : 'Screenshot revisi telah dibersihkan otomatis setelah 14 hari.'}
@@ -965,7 +975,7 @@ export default function TaskWorkspacePage() {
                                                             href={safeExternalUrl(c.attachment_url)!}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
-                                                            className={`inline-flex items-center gap-1 text-xs font-semibold hover:underline ${isMine && !badge ? 'text-white underline' : 'text-brand-600'}`}
+                                                            className={`inline-flex items-center gap-1 text-xs font-semibold hover:underline ${isBlueBubble ? 'text-white underline' : 'text-brand-600'}`}
                                                         >
                                                             <ExternalLink size={12} aria-hidden="true" />
                                                             Lihat lampiran{c.attachment_name ? `: ${c.attachment_name}` : ''}
@@ -973,7 +983,7 @@ export default function TaskWorkspacePage() {
                                                     ) : null
                                                 ) : null}
 
-                                                <div className={`flex items-center justify-end gap-1 text-[10px] ${isMine && !badge ? 'text-brand-100' : 'text-slate-400'}`}>
+                                                <div className={`flex items-center justify-end gap-1 text-[10px] ${isBlueBubble ? 'text-brand-100' : 'text-slate-400'}`}>
                                                     <span>{format(msgDate, 'HH:mm')}</span>
                                                     {isMine && <CheckCheck size={12} aria-hidden="true" />}
                                                 </div>
@@ -1074,7 +1084,7 @@ export default function TaskWorkspacePage() {
                                         void handleSendComment()
                                     }
                                 }}
-                                className="flex-1 min-w-0 h-[44px] min-h-[44px] max-h-28 resize-none overflow-hidden px-3.5 py-2.5 leading-snug rounded-xl border border-slate-200 bg-slate-50 text-[16px] sm:text-sm focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                                className="flex-1 min-w-0 h-[44px] min-h-[44px] max-h-28 resize-none overflow-hidden px-3.5 py-2.5 leading-snug rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-[16px] sm:text-sm focus-visible:bg-white dark:focus-visible:bg-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                             />
                             <Button
                                 type="submit"

@@ -36,7 +36,7 @@ function getStatusBadgeInfo(status: IzinApi['status'], expired: boolean): { labe
 }
 
 export default function GlobalIzinMonitorPage() {
-    const { data: izinData, isLoading, error } = useApi<ApiListResponse<IzinApi>>('/izin?mode=management', { immediate: true })
+    const { data: izinData, isLoading, error } = useApi<ApiListResponse<IzinApi>>('/izin?mode=management&limit=100', { immediate: true })
     const [nowMs] = useState(() => Date.now())
     const allIzin = izinData?.data || []
     const isPastReturn = (item: IzinApi) => Boolean(item.estimasi_kembali && new Date(item.estimasi_kembali).getTime() < nowMs)

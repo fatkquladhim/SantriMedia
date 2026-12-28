@@ -200,7 +200,7 @@ export default function PublikasiSosmedPage() {
     }
 
     return (
-        <div className="space-y-5 sm:space-y-6 animate-in fade-in duration-300">
+        <div className="space-y-5 sm:space-y-6 pb-32 lg:pb-24 animate-in fade-in duration-300">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                     <div className="hidden sm:flex h-12 w-12 shrink-0 rounded-2xl bg-slate-900 items-center justify-center text-white shadow-xs">

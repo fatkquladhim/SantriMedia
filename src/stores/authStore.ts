@@ -115,7 +115,9 @@ export const useAuthStore = create<AuthState>()(
 
             logout: async () => {
                 const supabase = createClient()
-                await supabase.auth.signOut()
+                await supabase.auth.signOut().catch(() => {})
+                // Beri jeda singkat agar permintaan logout ke Supabase selesai sebelum redirect membatalkannya.
+                await new Promise((resolve) => setTimeout(resolve, 100))
                 const { clearSessionCache } = await import('@/lib/api')
                 clearSessionCache()
                 invalidateCache()

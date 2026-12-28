@@ -80,8 +80,17 @@ const MAX_AI_ATTACHMENTS = 3
 
 function formatDaysLeft(expiresAt: string, nowMs: number): string {
     const diffMs = Date.parse(expiresAt) - nowMs
-    const days = Math.max(1, Math.ceil(diffMs / (24 * 60 * 60 * 1000)))
+    const days = Math.min(30, Math.max(1, Math.ceil(diffMs / (24 * 60 * 60 * 1000))))
     return `Sisa ${days} hr`
+}
+
+function renderInlineBold(text: string): React.ReactNode {
+    const parts = text.split(/(\*\*[^*\n]+\*\*)/g)
+    return parts.map((part, idx) =>
+        part.startsWith('**') && part.endsWith('**') && part.length > 4
+            ? <strong key={idx} className="font-semibold text-slate-900 dark:text-white">{part.slice(2, -2)}</strong>
+            : part
+    )
 }
 
 function formatModelDisplayName(model?: string | null): string {
@@ -873,7 +882,7 @@ export default function AiAssistantPage() {
                                                 Kang Ahmad
                                             </p>
                                             <div className="text-sm sm:text-[15px] leading-relaxed text-slate-800 dark:text-slate-100 whitespace-pre-wrap break-words">
-                                                {m.content}
+                                                {renderInlineBold(m.content)}
                                             </div>
 
                                             {m.pendingActionIds && m.pendingActionIds.length > 0 && (
@@ -992,6 +1001,7 @@ export default function AiAssistantPage() {
                         <textarea
                             ref={textareaRef}
                             rows={1}
+                            aria-label="Tanya Kang Ahmad"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
                             onPaste={handlePasteFile}

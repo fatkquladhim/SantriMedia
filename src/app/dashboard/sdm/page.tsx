@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import Link from 'next/link'
+import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card'
@@ -13,7 +15,7 @@ import { Select } from '@/components/ui/Select'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { PresenceBadge } from '@/components/presence/PresenceBadge'
 import type { ApiDataResponse, ApiListResponse, TableRow as DbTableRow, UserApi } from '@/types/api'
-import { Award, TrendingUp, UserCheck, AlertTriangle, CheckCircle2, History, AlertCircle } from 'lucide-react'
+import { Award, TrendingUp, UserCheck, AlertTriangle, CheckCircle2, History, AlertCircle, ShieldAlert } from 'lucide-react'
 import { format } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
 
@@ -26,8 +28,10 @@ function currentPeriode() {
 }
 
 export default function KepegawaianPage() {
-    const { data: allUsers, isLoading: isUsersLoading } = useApi<ApiListResponse<UserApi>>('/users', { immediate: true })
-    const { data: gradesRes, isLoading: isGradesLoading, fetchData: fetchGrades } = useApi<ApiListResponse<GradeRecord>>('/grading?limit=100', { immediate: true })
+    const { user, hasPermission } = useAuthStore()
+    const canManageSdm = Boolean(user && (user.baseRole === 'admin' || hasPermission('sdm')))
+    const { data: allUsers, isLoading: isUsersLoading } = useApi<ApiListResponse<UserApi>>('/users?limit=100', { immediate: canManageSdm })
+    const { data: gradesRes, isLoading: isGradesLoading, fetchData: fetchGrades } = useApi<ApiListResponse<GradeRecord>>('/grading?limit=100', { immediate: canManageSdm })
 
     const activeUsers = useMemo(
         () => (allUsers?.data || []).filter((u) => (u as { status?: string }).status !== 'pending' && (u as { status?: string }).status !== 'rejected'),
@@ -129,6 +133,27 @@ export default function KepegawaianPage() {
     }
 
     const isLoading = isUsersLoading || isGradesLoading
+
+    if (!user) {
+        return <div className="h-48 rounded-2xl bg-slate-100 animate-pulse" aria-busy="true" />
+    }
+
+    if (!canManageSdm) {
+        return (
+            <div className="flex flex-col items-center justify-center h-[65vh] text-center space-y-4">
+                <div className="w-16 h-16 bg-rose-50 text-rose-500 rounded-2xl flex items-center justify-center border border-rose-100">
+                    <ShieldAlert size={32} aria-hidden="true" />
+                </div>
+                <h2 className="text-xl font-bold text-slate-800">Akses Ditolak</h2>
+                <p className="text-sm text-slate-500 max-w-sm">
+                    Halaman Kepegawaian &amp; Penilaian hanya dapat diakses oleh Admin atau tim SDM.
+                </p>
+                <Link href="/dashboard">
+                    <Button className="rounded-xl px-6 bg-slate-800 text-white">Kembali ke Beranda</Button>
+                </Link>
+            </div>
+        )
+    }
 
     return (
         <div className="space-y-6 animate-in fade-in duration-500 pb-24 lg:pb-8">

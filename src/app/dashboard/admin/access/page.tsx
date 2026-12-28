@@ -21,7 +21,11 @@ import { format } from 'date-fns'
 import { id } from 'date-fns/locale'
 
 type Tab = 'rbac' | 'users'
-type ApiEnvelope<T> = { success: boolean; data: T }
+type ApiEnvelope<T> = {
+    success: boolean
+    data: T
+    pagination?: { page: number; limit: number; total: number; totalPages: number }
+}
 type UserPermission = {
     id?: string
     permission: string
@@ -121,8 +125,10 @@ export default function AdminAccessPage() {
 }
 
 function RBACTab() {
-    const { data: allUsers, isLoading: isUsersLoading, fetchData: refreshUsers } = useApi<ApiEnvelope<AdminUser[]>>('/users', { immediate: true })
     const [searchTerm, setSearchTerm] = useState('')
+    const debouncedSearch = useDebouncedValue(searchTerm, 300)
+    const rbacUsersEndpoint = `/users?limit=100${debouncedSearch.trim() ? `&search=${encodeURIComponent(debouncedSearch.trim())}` : ''}`
+    const { data: allUsers, isLoading: isUsersLoading, fetchData: refreshUsers } = useApi<ApiEnvelope<AdminUser[]>>(rbacUsersEndpoint, { immediate: true })
     const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
     const [notification, setNotification] = useState<{ message: string, type: 'success' | 'error' } | null>(null)
     const {
@@ -502,8 +508,10 @@ function UsersTab() {
     const [search, setSearch] = useState('')
     const debouncedSearch = useDebouncedValue(search, 300)
     const [statusFilter, setStatusFilter] = useState<'active' | 'inactive' | 'banned' | 'active,inactive,banned'>('active')
-    const listEndpoint = `/users?status=${statusFilter}${debouncedSearch.trim() ? `&search=${encodeURIComponent(debouncedSearch.trim())}` : ''}`
+    const [page, setPage] = useState(1)
+    const listEndpoint = `/users?page=${page}&limit=50&status=${statusFilter}${debouncedSearch.trim() ? `&search=${encodeURIComponent(debouncedSearch.trim())}` : ''}`
     const { data: usersData, isLoading, fetchData } = useApi<ApiEnvelope<AdminUser[]>>(listEndpoint, { immediate: true })
+    const pagination = usersData?.pagination
     // Akun pending/rejected dikelola di halaman Registrasi.
     const userList = (usersData?.data || []).filter((u) => {
         const status = u.status?.toLowerCase()
@@ -684,7 +692,7 @@ function UsersTab() {
                         <button
                             key={f.id}
                             type="button"
-                            onClick={() => setStatusFilter(f.id)}
+                            onClick={() => { setStatusFilter(f.id); setPage(1) }}
                             className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
                                 statusFilter === f.id
                                     ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
@@ -705,7 +713,7 @@ function UsersTab() {
                             placeholder="Cari nama atau email..."
                             className="pl-10 h-11 w-full rounded-xl bg-white border border-slate-200 px-4 py-2 text-[16px] sm:text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/20 focus-visible:border-brand-500 transition-all shadow-xs"
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
                         />
                     </div>
                     <Button type="submit" className="bg-brand-600 hover:bg-brand-700 text-white h-11 px-4 sm:px-6 rounded-xl font-bold shrink-0">Cari</Button>
@@ -919,6 +927,22 @@ function UsersTab() {
                         </Table>
                     </div>
                 </div>
+
+                {pagination && pagination.totalPages > 1 && (
+                    <div className="flex items-center justify-between gap-3 pt-1">
+                        <p className="text-xs text-slate-500">
+                            Halaman {pagination.page} dari {pagination.totalPages} ({pagination.total} anggota)
+                        </p>
+                        <div className="flex items-center gap-2">
+                            <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-xl">
+                                Sebelumnya
+                            </Button>
+                            <Button type="button" variant="outline" size="sm" disabled={page >= pagination.totalPages} onClick={() => setPage((p) => p + 1)} className="rounded-xl">
+                                Berikutnya
+                            </Button>
+                        </div>
+                    </div>
+                )}
             </div>
 
             <Modal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} title="Tambah User / Staf Baru" size="md">
