@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /login
+Allow: /register
+Allow: /portfolio/
+Disallow: /dashboard/
+Disallow: /auth/
+Disallow: /api/
+
+Sitemap: https://santri-media.vercel.app/sitemap.xml

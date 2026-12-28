@@ -128,7 +128,7 @@ export default function RegisterPage() {
                             Langkah berikutnya
                         </h2>
                         <p className="mt-1.5 text-xs font-normal text-slate-500 sm:mt-2 sm:text-sm">
-                            Pendaftaran terkirim. Selesaikan tiga langkah berikut sebelum masuk aplikasi.
+                            Permintaan pendaftaran diterima. Jika email belum terdaftar, selesaikan langkah berikut. Jika akun sudah ada, Anda dapat langsung masuk.
                         </p>
                     </div>
 
