@@ -13,6 +13,7 @@ import {
     isDirectImageUrl,
     isGoogleDriveUrl,
 } from '@/lib/googleDrive'
+import { getGradeBadgeClass } from '@/lib/grading'
 import { safeExternalUrl } from '@/lib/safeUrl'
 
 export interface PortfolioWorkItem {
@@ -20,6 +21,8 @@ export interface PortfolioWorkItem {
     judul: string
     deskripsi?: string | null
     poin?: number | null
+    awarded_points?: number | null
+    grade?: string | null
     evidence_url?: string | null
     evidence_note?: string | null
     evidence_type?: string | null
@@ -124,9 +127,9 @@ export function PortfolioGrid<T extends PortfolioWorkItem>({
                                     </Badge>
                                 ) : null}
 
-                                {badgeMode === 'xp' && typeof item.poin === 'number' ? (
+                                {badgeMode === 'xp' && typeof (item.awarded_points ?? item.poin) === 'number' && (item.awarded_points ?? item.poin)! > 0 ? (
                                     <Badge className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 bg-white/95 dark:bg-slate-900/90 text-brand-700 dark:text-brand-300 border-brand-200 dark:border-brand-700/50 font-bold text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 shadow-xs">
-                                        +{item.poin} Poin
+                                        +{item.awarded_points ?? item.poin} Poin{item.grade ? ` · ${item.grade}` : ''}
                                     </Badge>
                                 ) : null}
                             </div>
@@ -269,8 +272,13 @@ export function PortfolioDetailModal({ item, onClose, allowDownload = false }: P
                                     {item.divisi.nama}
                                 </Badge>
                             )}
-                            {typeof item.poin === 'number' && item.poin > 0 && (
-                                <Badge variant="success">+{item.poin} Poin</Badge>
+                            {typeof (item.awarded_points ?? item.poin) === 'number' && (item.awarded_points ?? item.poin)! > 0 && (
+                                <Badge variant="success">+{item.awarded_points ?? item.poin} Poin</Badge>
+                            )}
+                            {item.grade && (
+                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border ${getGradeBadgeClass(item.grade)}`}>
+                                    Grade {item.grade}
+                                </span>
                             )}
                         </div>
 

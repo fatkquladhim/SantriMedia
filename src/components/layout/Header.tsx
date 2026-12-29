@@ -59,7 +59,8 @@ export function Header() {
     const [isSearchOpen, setIsSearchOpen] = useState(false)
     const notifRef = useRef<HTMLDivElement>(null)
 
-    const { data: notifData, fetchData: fetchNotifs } = useApi<ApiListResponse<TableRow<'notifications'>>>('/notifications?is_read=false', { immediate: !!user })
+    const isProfileReady = Boolean(user && (user.baseRole === 'admin' || user.isProfileComplete))
+    const { data: notifData, fetchData: fetchNotifs } = useApi<ApiListResponse<TableRow<'notifications'>>>('/notifications?is_read=false', { immediate: isProfileReady })
     const [isPinging, setIsPinging] = useState(false)
     
     const notifications = notifData?.data || []

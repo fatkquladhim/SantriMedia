@@ -636,7 +636,7 @@ export default function KepegawaianPage() {
                             type="month"
                             label="Periode (YYYY-MM)"
                             value={form.periode}
-                            onChange={(e) => setForm({ ...form, periode: e.target.value })}
+                            onChange={(e) => setForm((prev) => ({ ...prev, periode: e.target.value }))}
                             required
                         />
                     </div>
@@ -694,7 +694,7 @@ export default function KepegawaianPage() {
                             max={100}
                             label="Skor Teknis (0-100)"
                             value={form.skor_teknis}
-                            onChange={(e) => setForm({ ...form, skor_teknis: e.target.value })}
+                            onChange={(e) => setForm((prev) => ({ ...prev, skor_teknis: e.target.value }))}
                             required
                         />
                     </div>
@@ -705,7 +705,7 @@ export default function KepegawaianPage() {
                             id="sdm-catatan-input"
                             rows={3}
                             value={form.catatan}
-                            onChange={(e) => setForm({ ...form, catatan: e.target.value })}
+                            onChange={(e) => setForm((prev) => ({ ...prev, catatan: e.target.value }))}
                             placeholder="Catatan performa anggota pada periode ini..."
                             className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-[16px] sm:text-sm text-slate-900 dark:text-slate-100 focus-visible:ring-2 focus-visible:ring-brand-500/30 outline-none"
                         />

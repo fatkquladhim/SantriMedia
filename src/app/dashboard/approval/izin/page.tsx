@@ -92,7 +92,11 @@ export default function ApprovalIzinPage() {
                     <UserAvatar src={row.original.user?.avatar_url} name={row.original.user?.full_name} size="sm" />
                     <div>
                         <p className="font-bold text-slate-800 leading-none">{row.original.user?.full_name}</p>
-                        <p className="text-xs sm:text-[10px] text-slate-500 font-mono mt-1">NIS: {row.original.user?.nomor_induk || '-'}</p>
+                        <p className="text-xs sm:text-[10px] text-slate-500 font-mono mt-1">
+                            {row.original.user?.nomor_induk
+                                ? (/^NIS/i.test(row.original.user.nomor_induk) ? row.original.user.nomor_induk : `NIS: ${row.original.user.nomor_induk}`)
+                                : 'NIS: -'}
+                        </p>
                     </div>
                 </div>
             )
@@ -192,7 +196,11 @@ export default function ApprovalIzinPage() {
                                                 <UserAvatar src={izin.user?.avatar_url} name={izin.user?.full_name} size="sm" />
                                                 <div className="min-w-0">
                                                     <div className="font-bold text-slate-800 leading-tight truncate">{izin.user?.full_name}</div>
-                                                    <p className="text-xs sm:text-[10px] text-slate-500 font-mono mt-0.5">NIS: {izin.user?.nomor_induk || '-'}</p>
+                                                    <p className="text-xs sm:text-[10px] text-slate-500 font-mono mt-0.5">
+                                                        {izin.user?.nomor_induk
+                                                            ? (/^NIS/i.test(izin.user.nomor_induk) ? izin.user.nomor_induk : `NIS: ${izin.user.nomor_induk}`)
+                                                            : 'NIS: -'}
+                                                    </p>
                                                 </div>
                                             </div>
                                             <Badge variant="warning" className="text-xs sm:text-[10px] h-5 bg-amber-50 text-amber-700 border-amber-200 shrink-0">

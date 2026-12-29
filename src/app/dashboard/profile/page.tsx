@@ -27,9 +27,10 @@ export default function ProfilePage() {
     const router = useRouter()
     const { user, fetchUser } = useAuthStore()
     
+    const isProfileReady = Boolean(user?.id && (user.baseRole === 'admin' || user.isProfileComplete))
     const { data: portfolioData, isLoading: isPortfolioLoading } = useApi<ApiListResponse<TaskApi>>(
         user?.id ? `/tasks?assigned_to=${user.id}&status=done` : '',
-        { immediate: !!user?.id }
+        { immediate: isProfileReady }
     )
     const { data: divisionsData } = useApi<ApiListResponse<DivisionSummary> | DivisionSummary[]>('/divisi')
 

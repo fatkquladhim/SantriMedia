@@ -1,9 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
+import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
 import { DataTable } from '@/components/ui/DataTable'
 import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import {
     Moon,
@@ -13,6 +16,7 @@ import {
     AlertCircle,
     Calendar,
     Activity,
+    ShieldAlert,
 } from 'lucide-react'
 import { ColumnDef } from '@tanstack/react-table'
 import type { LucideIcon } from 'lucide-react'
@@ -36,8 +40,28 @@ function getStatusBadgeInfo(status: IzinApi['status'], expired: boolean): { labe
 }
 
 export default function GlobalIzinMonitorPage() {
-    const { data: izinData, isLoading, error } = useApi<ApiListResponse<IzinApi>>('/izin?mode=management&limit=100', { immediate: true })
+    const { user } = useAuthStore()
+    const isAdmin = user?.baseRole === 'admin'
+    const { data: izinData, isLoading, error } = useApi<ApiListResponse<IzinApi>>('/izin?mode=management&limit=100', { immediate: isAdmin })
     const [nowMs] = useState(() => Date.now())
+
+    if (!user) return null
+    if (!isAdmin) {
+        return (
+            <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-6 animate-in fade-in duration-300">
+                <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-500 flex items-center justify-center mb-4">
+                    <ShieldAlert size={32} aria-hidden="true" />
+                </div>
+                <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">Akses Ditolak</h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mt-2">
+                    Halaman Monitor Izin Global hanya tersedia untuk Admin.
+                </p>
+                <Link href="/dashboard" className="mt-6">
+                    <Button className="rounded-xl px-6">Kembali ke Dashboard</Button>
+                </Link>
+            </div>
+        )
+    }
     const allIzin = izinData?.data || []
     const isPastReturn = (item: IzinApi) => Boolean(item.estimasi_kembali && new Date(item.estimasi_kembali).getTime() < nowMs)
     const activeApprovedCount = allIzin.filter((i) => i.status === 'approved' && !isPastReturn(i)).length

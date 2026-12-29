@@ -122,7 +122,7 @@ export default function PublicPortfolioPage() {
                                         )}
                                         {portfolio.profile.nomor_induk && (
                                             <span className="inline-flex items-center rounded-full bg-white/15 text-white border border-white/25 px-2.5 py-0.5 font-mono text-xs font-semibold">
-                                                NIS {portfolio.profile.nomor_induk}
+                                                {/^NIS/i.test(portfolio.profile.nomor_induk) ? portfolio.profile.nomor_induk : `NIS ${portfolio.profile.nomor_induk}`}
                                             </span>
                                         )}
                                     </div>

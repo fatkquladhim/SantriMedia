@@ -198,6 +198,8 @@ export interface PublicPortfolioItemApi {
     judul: string
     deskripsi: string | null
     poin: number
+    awarded_points?: number | null
+    grade?: 'A' | 'B' | 'C' | 'D' | 'E' | null
     evidence_url: string | null
     evidence_file_id: string | null
     evidence_mime_type: string | null

@@ -276,9 +276,9 @@ export default function LeaderboardPage() {
 
             {/* Filter Bar */}
             <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 space-y-3 shadow-xs">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div className="relative">
-                        <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-start">
+                    <div className="relative h-11">
+                        <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
                         <input
                             type="search"
                             value={search}
@@ -344,8 +344,8 @@ export default function LeaderboardPage() {
                 </div>
             )}
 
-            {/* Mobile Card List */}
-            <div className="md:hidden space-y-2.5">
+            {/* Mobile & Tablet Card List */}
+            <div className="lg:hidden space-y-2.5">
                 {isLoading ? (
                     <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 text-center text-xs text-slate-500">
                         Memuat peringkat anggota...
@@ -395,7 +395,7 @@ export default function LeaderboardPage() {
             </div>
 
             {/* Desktop Table */}
-            <Card className="hidden md:block overflow-hidden">
+            <Card className="hidden lg:block overflow-hidden">
                 <CardHeader className="flex flex-row items-center justify-between">
                     <CardTitle className="flex items-center gap-2 text-base">
                         <Award size={18} className="text-brand-600" aria-hidden="true" />
@@ -405,7 +405,7 @@ export default function LeaderboardPage() {
                         Skala Grade: A (85-100), B (70-84), C (55-69), D (40-54), E (1-39)
                     </span>
                 </CardHeader>
-                <CardContent className="p-0">
+                <CardContent className="p-0 overflow-x-auto">
                     <Table>
                         <TableHeader>
                             <TableRow>
