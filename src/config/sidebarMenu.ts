@@ -16,6 +16,7 @@ import {
     CalendarDays,
     Boxes,
     ReceiptText,
+    Trophy,
     type LucideIcon,
 } from 'lucide-react'
 import type { BaseRole, DynamicPermission } from '@/stores/authStore'
@@ -76,6 +77,12 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
                 label: 'Galeri Karya',
                 icon: Images,
                 href: '/dashboard/karya',
+            },
+            {
+                id: 'leaderboard',
+                label: 'Leaderboard',
+                icon: Trophy,
+                href: '/dashboard/leaderboard',
             },
             {
                 id: 'kalender-agenda',

@@ -13,6 +13,7 @@ import {
 import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
+import { GRADE_BANDS, clampTaskPoints, getGradeBadgeClass, scoreToGrade } from '@/lib/grading'
 import { createClient } from '@/lib/supabase/client'
 import { compressImageToWebp } from '@/lib/imageCompress'
 import {
@@ -123,6 +124,7 @@ export default function TaskWorkspacePage() {
     const [revScreenshot, setRevScreenshot] = useState<UploadedScreenshot | null>(null)
     const [isUploadingRevImg, setIsUploadingRevImg] = useState(false)
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
+    const [accScoreOverride, setAccScoreOverride] = useState<number | null>(null)
     const [isUnlockingSchedule, setIsUnlockingSchedule] = useState(false)
 
     const [showSubmitForm, setShowSubmitForm] = useState(false)
@@ -254,7 +256,12 @@ export default function TaskWorkspacePage() {
     const isDirectImg = isDirectImageUrl(task.evidence_url)
     const displayedPoints = task.status === 'done' && typeof task.awarded_points === 'number'
         ? task.awarded_points
-        : task.poin
+        : clampTaskPoints(task.poin, 50)
+    const isTaskLateNow = Boolean(task.deadline && Date.parse(task.deadline) < nowMs)
+    const defaultAccScore = clampTaskPoints(isTaskLateNow ? Math.round(clampTaskPoints(task.poin, 50) * 0.7) : clampTaskPoints(task.poin, 50), 50)
+    const effectiveAccScore = accScoreOverride ?? defaultAccScore
+    const effectiveAccGrade = scoreToGrade(effectiveAccScore) || 'B'
+    const displayedGrade = task.grade || (task.status === 'done' && displayedPoints > 0 ? scoreToGrade(displayedPoints) : null)
 
     const chatPartnerId = isMyTask ? task.creator?.id : task.assigned_user?.id
     const chatPartnerLastSeen = isMyTask ? task.creator?.last_seen_at : task.assigned_user?.last_seen_at
@@ -390,9 +397,12 @@ export default function TaskWorkspacePage() {
         try {
             await apiFetch(`/tasks/${task.id}/status`, {
                 method: 'PATCH',
-                body: JSON.stringify({ status: 'done' }),
+                body: JSON.stringify({
+                    status: 'done',
+                    awarded_points: effectiveAccScore,
+                }),
             })
-            showNotice('Tugas disetujui (ACC) dan ditambahkan ke portofolio.')
+            showNotice(`Tugas disetujui (Grade ${effectiveAccGrade}, +${effectiveAccScore} Poin) dan masuk ke portofolio.`)
             fetchTask()
             fetchComments()
         } catch (err) {
@@ -498,6 +508,11 @@ export default function TaskWorkspacePage() {
                             <Badge className="bg-brand-50 text-brand-700 border border-brand-200 text-xs">
                                 +{displayedPoints} Poin
                             </Badge>
+                            {displayedGrade && (
+                                <Badge className={`text-xs font-extrabold border ${getGradeBadgeClass(displayedGrade)}`}>
+                                    Grade {displayedGrade}
+                                </Badge>
+                            )}
                             {Number(task.evidence_version || 0) > 0 && (
                                 <Badge variant="outline" className="text-xs font-mono">v{task.evidence_version}</Badge>
                             )}
@@ -573,14 +588,49 @@ export default function TaskWorkspacePage() {
 
                     {/* Quick Review / ACC Action Bar */}
                     {canReview && task.status === 'review' && (
-                        <div className="rounded-2xl bg-amber-50/80 border border-amber-200 p-4 space-y-3">
+                        <div className="rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 p-4 space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
-                                    <p className="text-sm font-bold text-amber-900">Keputusan Review</p>
-                                    <p className="text-xs text-amber-800">
-                                        Tinjau hasil di bawah lalu klik ACC atau minta revisi dengan catatan &amp; screenshot.
+                                    <p className="text-sm font-bold text-amber-900 dark:text-amber-200">Keputusan Review &amp; Penilaian (1-100)</p>
+                                    <p className="text-xs text-amber-800 dark:text-amber-300/90">
+                                        Sesuaikan skor akhir (otomatis menentukan Grade A-E) lalu klik ACC, atau minta revisi.
                                     </p>
                                 </div>
+                                <span className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border ${getGradeBadgeClass(effectiveAccGrade)}`}>
+                                    Grade {effectiveAccGrade} ({effectiveAccScore}/100)
+                                </span>
+                            </div>
+
+                            <div className="grid grid-cols-5 gap-1.5">
+                                {GRADE_BANDS.map((b) => (
+                                    <button
+                                        key={b.grade}
+                                        type="button"
+                                        onClick={() => setAccScoreOverride(b.defaultScore)}
+                                        className={`py-1.5 px-1 rounded-xl text-center border text-xs font-bold transition-colors cursor-pointer ${
+                                            effectiveAccGrade === b.grade
+                                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                                : 'bg-white dark:bg-slate-900 border-amber-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-400'
+                                        }`}
+                                    >
+                                        <span className="block font-extrabold">{b.grade}</span>
+                                        <span className="block text-[10px] opacity-80">{b.min}-{b.max}</span>
+                                    </button>
+                                ))}
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2.5">
+                                <label className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-200">
+                                    Skor Akhir:
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={100}
+                                        value={effectiveAccScore}
+                                        onChange={(e) => setAccScoreOverride(clampTaskPoints(parseInt(e.target.value, 10), defaultAccScore))}
+                                        className="w-20 h-10 rounded-xl border border-amber-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-sm font-bold text-slate-900 dark:text-slate-100 text-center"
+                                    />
+                                </label>
                                 <div className="flex flex-wrap gap-2">
                                     <Button
                                         type="button"
@@ -588,13 +638,13 @@ export default function TaskWorkspacePage() {
                                         isLoading={isUpdatingStatus}
                                         className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl gap-1.5 h-10"
                                     >
-                                        <CheckCircle2 size={15} aria-hidden="true" /> Setujui (ACC)
+                                        <CheckCircle2 size={15} aria-hidden="true" /> Setujui (ACC · Grade {effectiveAccGrade})
                                     </Button>
                                     <Button
                                         type="button"
                                         variant="outline"
                                         onClick={() => setShowRevisionForm((v) => !v)}
-                                        className="bg-white border-amber-300 text-amber-900 hover:bg-amber-100 rounded-xl gap-1.5 h-10"
+                                        className="bg-white dark:bg-slate-900 border-amber-300 text-amber-900 dark:text-amber-200 hover:bg-amber-100 rounded-xl gap-1.5 h-10"
                                     >
                                         <RotateCcw size={15} aria-hidden="true" /> Minta Revisi
                                     </Button>

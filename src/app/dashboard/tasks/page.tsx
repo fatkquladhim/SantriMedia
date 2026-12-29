@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
+import { GRADE_BANDS, clampTaskPoints, getGradeBadgeClass, scoreToGrade } from '@/lib/grading'
 import { PageTipBanner } from '@/components/onboarding/QuickGuide'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -139,7 +140,7 @@ function HistoriView() {
         deskripsi: '',
         divisi_id: isAdmin ? '' : (user?.divisiId || ''),
         assigned_to: '',
-        poin: 10,
+        poin: 75,
         scheduled_at: '',
         deadline: '',
     })
@@ -192,7 +193,7 @@ function HistoriView() {
             deskripsi: '',
             divisi_id: isAdmin ? (filterDivisi || divisions[0]?.id || '') : (user?.divisiId || ''),
             assigned_to: '',
-            poin: 10,
+            poin: 75,
             scheduled_at: '',
             deadline: '',
         })
@@ -715,40 +716,43 @@ function HistoriView() {
                         </div>
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-slate-700">Bobot Poin Standar</span>
-                            <div className="flex flex-wrap gap-1.5">
-                                {([
-                                    { label: 'Ringan (10)', value: 10 },
-                                    { label: 'Sedang (25)', value: 25 },
-                                    { label: 'Berat (50)', value: 50 },
-                                    { label: 'Proyek (100)', value: 100 },
-                                ] as const).map((preset) => (
+                            <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Poin Tugas (1-100) &amp; Target Grade Otomatis</span>
+                            <span className={`px-2.5 py-0.5 rounded-lg text-xs font-extrabold border ${getGradeBadgeClass(scoreToGrade(createForm.poin))}`}>
+                                Grade {scoreToGrade(createForm.poin)}
+                            </span>
+                        </div>
+                        <div className="grid grid-cols-5 gap-1.5">
+                            {GRADE_BANDS.map((band) => {
+                                const active = scoreToGrade(createForm.poin) === band.grade
+                                return (
                                     <button
-                                        key={preset.value}
+                                        key={band.grade}
                                         type="button"
-                                        onClick={() => setCreateForm((prev) => ({ ...prev, poin: preset.value }))}
-                                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                                            createForm.poin === preset.value
+                                        onClick={() => setCreateForm((prev) => ({ ...prev, poin: band.defaultScore }))}
+                                        className={`py-1.5 px-1 rounded-xl text-center border transition-colors cursor-pointer ${
+                                            active
                                                 ? 'bg-brand-600 text-white border-brand-600'
-                                                : 'bg-white border-slate-200 text-slate-700 hover:border-brand-400 hover:text-brand-700'
+                                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-brand-400'
                                         }`}
                                     >
-                                        {preset.label}
+                                        <span className="block text-xs font-extrabold">Grade {band.grade}</span>
+                                        <span className="block text-[10px] opacity-80">{band.min}-{band.max}</span>
                                     </button>
-                                ))}
-                            </div>
+                                )
+                            })}
                         </div>
                         <Input
-                            label="Jumlah Poin"
+                            label="Jumlah Poin (1 sampai 100)"
                             type="number"
                             min={1}
+                            max={100}
                             value={createForm.poin}
-                            onChange={(e) => setCreateForm((prev) => ({ ...prev, poin: Math.max(1, parseInt(e.target.value) || 1) }))}
+                            onChange={(e) => setCreateForm((prev) => ({ ...prev, poin: clampTaskPoints(parseInt(e.target.value, 10), 1) }))}
                         />
                         <p className="text-xs text-slate-500">
-                            Aturan otomatis saat ACC: tepat waktu mendapat 100% poin, terlambat dari deadline mendapat 70% poin.
+                            Poin dibatasi 1-100 dan otomatis menentukan Grade A-E. Saat ACC, penilai dapat menyesuaikan skor akhir (terlambat default 70%).
                         </p>
                     </div>
 

@@ -39,6 +39,7 @@ export function getUserPermissionNames(user: Pick<UserApi, 'dynamic_permissions'
 }
 
 export type TaskApi = TableRow<'tasks'> & {
+    grade?: 'A' | 'B' | 'C' | 'D' | 'E' | null
     divisi?: DivisionSummary | null
     assigned_user?: (Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'avatar_url'> & { last_seen_at?: string | null }) | null
     creator?: (Pick<TableRow<'profiles'>, 'id' | 'full_name' | 'avatar_url'> & { last_seen_at?: string | null }) | null
@@ -54,6 +55,7 @@ export interface KaryaItemApi {
     deskripsi: string | null
     poin: number
     awarded_points: number | null
+    grade?: 'A' | 'B' | 'C' | 'D' | 'E' | null
     point_note: string | null
     evidence_url: string | null
     evidence_file_id: string | null
@@ -117,6 +119,67 @@ export interface DriveFileApi {
     webViewLink: string
     thumbnailLink: string | null
     iconLink: string | null
+}
+
+export interface LeaderboardEntryApi {
+    id: string
+    rank: number
+    full_name: string
+    nomor_induk: string | null
+    avatar_url: string | null
+    divisi_id: string | null
+    divisi_nama: string
+    points: number
+    all_time_points: number
+    tasks_completed: number
+    avg_score: number | null
+    grade: 'A' | 'B' | 'C' | 'D' | 'E' | null
+    points_to_next?: number
+}
+
+export interface LeaderboardResponseApi {
+    items: LeaderboardEntryApi[]
+    top3: LeaderboardEntryApi[]
+    my_rank: LeaderboardEntryApi | null
+    timeframe: string
+    range: { from: string | null; to: string | null }
+    pagination: {
+        page: number
+        limit: number
+        total: number
+        totalPages: number
+    }
+}
+
+export interface SdmSummaryRowApi {
+    user: UserApi
+    grade_record: (TableRow<'grade_history'> & { grade: string | null }) | null
+    metrics: {
+        tasks_done: number
+        period_points: number
+        avg_task_score: number | null
+        on_time_rate: number | null
+        suggested_grade: 'A' | 'B' | 'C' | 'D' | 'E' | null
+    }
+    eval_status: 'ungraded' | 'draft' | 'published'
+}
+
+export interface SdmSummaryResponseApi {
+    stats: {
+        periode: string
+        total_members: number
+        graded_count: number
+        ungraded_count: number
+        unpublished_count: number
+        avg_score: number | null
+    }
+    items: SdmSummaryRowApi[]
+    pagination: {
+        page: number
+        limit: number
+        total: number
+        totalPages: number
+    }
 }
 
 export interface DriveStatusApi {

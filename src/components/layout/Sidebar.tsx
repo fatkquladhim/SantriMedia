@@ -27,6 +27,7 @@ export function Sidebar() {
         baseRole: user.baseRole,
         dynamicPermissions: user.dynamicPermissions,
     })
+    const allowPrefetch = user.baseRole === 'admin' || user.isProfileComplete
 
     const toggleButton = (
         <button
@@ -57,7 +58,7 @@ export function Sidebar() {
                 'h-20 flex items-center shrink-0 transition-all duration-300',
                 isOpen ? 'justify-between gap-2 px-4 border-b border-slate-100 dark:border-slate-800/70' : 'justify-center px-2'
             )}>
-                <Link href="/dashboard" className={cn('flex min-h-[44px] items-center gap-3 min-w-0', isOpen ? 'flex-1' : 'justify-center')}>
+                <Link href="/dashboard" prefetch={allowPrefetch} className={cn('flex min-h-[44px] items-center gap-3 min-w-0', isOpen ? 'flex-1' : 'justify-center')}>
                     <BrandMark size={38} className="shrink-0" />
                     <span className={cn('font-display text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100 truncate transition-opacity duration-300', !isOpen && 'hidden')}>
                         Santri Media
@@ -99,6 +100,7 @@ export function Sidebar() {
                                     <Link
                                         key={item.id}
                                         href={item.href}
+                                        prefetch={allowPrefetch}
                                         data-tour={item.id === 'tasks' ? 'nav-tasks' : item.id === 'kalender-agenda' ? 'nav-kalender' : undefined}
                                         aria-label={!isOpen ? item.label : undefined}
                                         aria-current={isActive ? 'page' : undefined}

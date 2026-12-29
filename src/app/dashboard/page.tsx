@@ -6,11 +6,12 @@ import { useAuthStore } from '@/stores/authStore'
 import { useApi } from '@/hooks/useApi'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { apiFetch, getApiErrorMessage } from '@/lib/api'
+import { clampTaskPoints, getGradeBadgeClass, scoreToGrade } from '@/lib/grading'
 import { getHijriDate, getPasaranJawa } from '@/lib/islamicJavaCalendar'
 import {
     ClipboardList, Moon, Package, Award, ArrowRight, Users,
     Calendar, ShieldCheck, Activity, Plus, AlertCircle, CheckCircle2, Clock,
-    UserCheck, Shield, Bot, Search, ChevronLeft, ChevronRight, UserPlus
+    UserCheck, Shield, Bot, Search, ChevronLeft, ChevronRight, UserPlus, Crown, Trophy
 } from 'lucide-react'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Badge } from '@/components/ui/Badge'
@@ -25,7 +26,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 import { format, isPast } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
 import type { LucideIcon } from 'lucide-react'
-import type { ApiListResponse, DivisionSummary, InventoryApi, IzinApi, TaskApi, UserApi } from '@/types/api'
+import type { ApiDataResponse, ApiListResponse, DivisionSummary, InventoryApi, IzinApi, LeaderboardResponseApi, TaskApi, UserApi } from '@/types/api'
 
 const STATUS_STYLE: Record<string, string> = {
     todo: 'bg-slate-100 text-slate-600',
@@ -113,7 +114,7 @@ function AddTaskModal({
         const defaults: TaskForm = {
             judul: '',
             deskripsi: '',
-            poin: 10,
+            poin: 75,
             assigned_to: '',
             deadline: '',
             divisi_id: isAdmin ? '' : userDivisionId,
@@ -191,7 +192,16 @@ function AddTaskModal({
                     required
                 />
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Input label="Poin" type="number" min={1} value={form.poin} onChange={e => setForm({ ...form, poin: Number(e.target.value) })} />
+                    <div className="space-y-1">
+                        <Input
+                            label={`Poin 1-100 (Target Grade ${scoreToGrade(form.poin) || 'B'})`}
+                            type="number"
+                            min={1}
+                            max={100}
+                            value={form.poin}
+                            onChange={e => setForm({ ...form, poin: clampTaskPoints(Number(e.target.value), 1) })}
+                        />
+                    </div>
                     <Input label="Deadline" type="datetime-local" value={form.deadline} onChange={e => setForm({ ...form, deadline: e.target.value })} />
                 </div>
                 <Select label="Tugaskan ke Anggota (opsional)" value={form.assigned_to} onChange={e => setForm({ ...form, assigned_to: e.target.value })}
@@ -315,6 +325,77 @@ function AssignMemberModal({ task, isAdmin, divisions, onClose, onAssign }: Assi
                 </div>
             </div>
         </Modal>
+    )
+}
+
+const LEADERBOARD_CROWN_COLORS: Record<1 | 2 | 3, string> = {
+    1: 'text-amber-500 fill-amber-400/80',
+    2: 'text-slate-400 fill-slate-300/80',
+    3: 'text-amber-700 fill-orange-400/70',
+}
+
+function TopLeaderboardWidget() {
+    const { data: boardRes, isLoading } = useApi<ApiDataResponse<LeaderboardResponseApi>>('/users/leaderboard?timeframe=month&limit=5', { immediate: true })
+    const items = boardRes?.data?.items || []
+
+    return (
+        <Card className="border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="h-9 w-9 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                        <Trophy size={18} aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                        <CardTitle className="text-base truncate">Top 5 Leaderboard Bulan Ini</CardTitle>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">Peringkat anggota berdasarkan poin penugasan (tanpa Admin)</p>
+                    </div>
+                </div>
+                <Link
+                    href="/dashboard/leaderboard"
+                    className="text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1 shrink-0"
+                >
+                    Lihat semua <ArrowRight size={13} aria-hidden="true" />
+                </Link>
+            </CardHeader>
+            <CardContent className="p-0">
+                {isLoading ? (
+                    <div className="p-6 text-center text-xs text-slate-500">Memuat leaderboard...</div>
+                ) : items.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-slate-500">Belum ada data anggota pada periode ini.</div>
+                ) : (
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {items.map((entry) => (
+                            <div key={entry.id} className="px-4 py-3 flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-8 flex items-center justify-center shrink-0">
+                                        {entry.rank === 1 || entry.rank === 2 || entry.rank === 3 ? (
+                                            <Crown size={18} className={LEADERBOARD_CROWN_COLORS[entry.rank]} aria-label={`Peringkat ${entry.rank}`} />
+                                        ) : (
+                                            <span className="text-xs font-bold text-slate-500 tabular-nums">#{entry.rank}</span>
+                                        )}
+                                    </div>
+                                    <UserAvatar src={entry.avatar_url} name={entry.full_name} size="sm" />
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{entry.full_name}</p>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{entry.divisi_nama} · {entry.tasks_completed} tugas</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                    {entry.grade && (
+                                        <span className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold border ${getGradeBadgeClass(entry.grade)}`}>
+                                            {entry.grade}
+                                        </span>
+                                    )}
+                                    <span className="text-sm font-extrabold text-brand-700 dark:text-brand-400 tabular-nums">
+                                        {entry.points} Poin
+                                    </span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </CardContent>
+        </Card>
     )
 }
 
@@ -953,6 +1034,9 @@ export default function DashboardOverview() {
                     </div>
                 </div>
             )}
+
+            {/* TOP 5 LEADERBOARD BULAN INI */}
+            <TopLeaderboardWidget />
 
             {/* KOLOM BAWAH: MONITORING IZIN AKTIF & PINTASAN ADMIN (selalu tampil rapi untuk Admin/Staf Kantor) */}
             {(isAdmin || isStafKantor) && (

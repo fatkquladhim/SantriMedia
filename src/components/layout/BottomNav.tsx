@@ -56,6 +56,7 @@ export function BottomNav() {
     if ((pathname.startsWith('/dashboard/tasks/') && pathname !== '/dashboard/tasks') || pathname === '/dashboard/ai' || pathname.startsWith('/dashboard/ai/')) return null
 
     const closeMenu = () => setOpenedPath(null)
+    const allowPrefetch = user.baseRole === 'admin' || user.isProfileComplete
 
     const isActive = (href: string, exact = false) => {
         const base = href.split('?')[0]
@@ -87,6 +88,7 @@ export function BottomNav() {
             <Link
                 key={item.id}
                 href={item.href}
+                prefetch={allowPrefetch}
                 onClick={closeMenu}
                 aria-current={active ? 'page' : undefined}
                 className={tileClass(active)}
@@ -163,6 +165,7 @@ export function BottomNav() {
                                 <Link
                                     key={id}
                                     href={href}
+                                    prefetch={allowPrefetch}
                                     onClick={closeMenu}
                                     data-tour={id === 'tasks' ? 'nav-tasks' : undefined}
                                     aria-label={label}

@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/stores/authStore'
-import { useApi } from '@/hooks/useApi'
-import { apiFetch, getApiErrorMessage } from '@/lib/api'
+import { useApi, invalidateCache } from '@/hooks/useApi'
+import { apiFetch, clearSessionCache, getApiErrorMessage } from '@/lib/api'
 import {
     Star, CheckCircle2, ArrowUpRight,
     Camera, Save, Loader2, AlertCircle, Edit3,
@@ -23,6 +24,7 @@ import type { ApiDataResponse, ApiListResponse, DivisionSummary, DriveStatusApi,
 import { getApiListData } from '@/types/api'
 
 export default function ProfilePage() {
+    const router = useRouter()
     const { user, fetchUser } = useAuthStore()
     
     const { data: portfolioData, isLoading: isPortfolioLoading } = useApi<ApiListResponse<TaskApi>>(
@@ -124,13 +126,14 @@ export default function ProfilePage() {
         e.preventDefault()
         setIsSubmitting(true)
         setSubmitError(null)
+        const wasIncomplete = !user.isProfileComplete && user.baseRole !== 'admin'
 
         try {
             const payload: Record<string, string | null> = {
-                full_name: formData.fullName,
+                full_name: formData.fullName.trim(),
                 bio: formData.bio,
-                alamat: formData.alamat || null,
-                no_hp: formData.noHp || null,
+                alamat: formData.alamat.trim() || null,
+                no_hp: formData.noHp.trim() || null,
                 avatar_url: formData.avatarUrl || null,
             }
             if (!isDivisiLocked) {
@@ -140,12 +143,20 @@ export default function ProfilePage() {
                 method: 'PATCH',
                 body: JSON.stringify(payload)
             })
-            // Refresh session agar klaim JWT is_profile_complete langsung terbarui.
+            // Bersihkan seluruh cache sesi & API lalu refresh JWT agar middleware langsung melihat is_profile_complete=true tanpa reload manual.
+            clearSessionCache()
+            invalidateCache()
             const { createClient } = await import('@/lib/supabase/client')
             const supabase = createClient()
             await supabase.auth.refreshSession()
+            clearSessionCache()
             await fetchUser()
             setIsEditModalOpen(false)
+            router.refresh()
+
+            if (wasIncomplete && useAuthStore.getState().user?.isProfileComplete) {
+                router.replace('/dashboard')
+            }
         } catch (err: unknown) {
             const msg = getApiErrorMessage(err, 'Gagal memperbarui profil.')
             setSubmitError(msg)
@@ -348,9 +359,11 @@ export default function ProfilePage() {
                                 </label>
                             </div>
                         </div>
-                        <div className="absolute -bottom-2 -right-2 w-11 h-11 bg-white text-slate-900 rounded-xl flex items-center justify-center font-black text-base shadow-md ring-2 ring-slate-900" title={`Level ${currentLevel}`}>
-                            {currentLevel}
-                        </div>
+                        {user.baseRole !== 'admin' && (
+                            <div className="absolute -bottom-2 -right-2 w-11 h-11 bg-white text-slate-900 rounded-xl flex items-center justify-center font-black text-base shadow-md ring-2 ring-slate-900" title={`Level ${currentLevel}`}>
+                                {currentLevel}
+                            </div>
+                        )}
                     </div>
 
                     <div className="flex-1 space-y-5">
@@ -396,28 +409,31 @@ export default function ProfilePage() {
                             )}
                         </div>
 
-                        <div className="w-full max-w-md space-y-2 mx-auto lg:mx-0">
-                            <div className="flex w-full items-center justify-between gap-3 text-xs font-bold uppercase tracking-wider text-brand-300">
-                                <span>Progres Level {currentLevel}</span>
-                                <span className="tabular-nums">{currentXP % xpToNextLevel} / {xpToNextLevel} Poin</span>
+                        {user.baseRole !== 'admin' && (
+                            <div className="w-full max-w-md space-y-2 mx-auto lg:mx-0">
+                                <div className="flex w-full items-center justify-between gap-3 text-xs font-bold uppercase tracking-wider text-brand-300">
+                                    <span>Progres Level {currentLevel}</span>
+                                    <span className="tabular-nums">{currentXP % xpToNextLevel} / {xpToNextLevel} Poin</span>
+                                </div>
+                                <div className="h-2.5 w-full bg-white/10 rounded-full overflow-hidden">
+                                    <div 
+                                        className="h-full bg-brand-400 transition-all duration-500"
+                                        style={{ width: `${progress}%` }}
+                                    ></div>
+                                </div>
                             </div>
-                            <div className="h-2.5 w-full bg-white/10 rounded-full overflow-hidden">
-                                <div 
-                                    className="h-full bg-brand-400 transition-all duration-500"
-                                    style={{ width: `${progress}%` }}
-                                ></div>
-                            </div>
-                        </div>
+                        )}
                     </div>
                 </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 sm:gap-6">
-                {[
-                    { label: 'Total Poin', val: user.totalPoin, icon: Star, color: 'text-amber-600', bg: 'bg-amber-50' },
-                    { label: 'Tugas Selesai', val: portfolioData?.pagination?.total || 0, icon: CheckCircle2, color: 'text-brand-600', bg: 'bg-brand-50' },
-                ].map((stat, i) => (
-                    <div key={i} className="bg-white p-5 sm:p-6 rounded-2xl flex flex-col items-center gap-2.5 text-center border border-slate-200/80 shadow-sm">
+            {user.baseRole !== 'admin' && (
+                <div className="grid grid-cols-2 gap-4 sm:gap-6">
+                    {[
+                        { label: 'Total Poin', val: user.totalPoin, icon: Star, color: 'text-amber-600', bg: 'bg-amber-50' },
+                        { label: 'Tugas Selesai', val: portfolioData?.pagination?.total || 0, icon: CheckCircle2, color: 'text-brand-600', bg: 'bg-brand-50' },
+                    ].map((stat, i) => (
+                        <div key={i} className="bg-white p-5 sm:p-6 rounded-2xl flex flex-col items-center gap-2.5 text-center border border-slate-200/80 shadow-sm">
                         <div className={`p-3 rounded-xl ${stat.bg} ${stat.color}`}>
                             <stat.icon size={22} aria-hidden="true" />
                         </div>
@@ -425,7 +441,8 @@ export default function ProfilePage() {
                         <p className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-none">{stat.val}</p>
                     </div>
                 ))}
-            </div>
+                </div>
+            )}
 
             {driveNotice && (
                 <div className={`p-3.5 rounded-xl border text-xs sm:text-sm font-medium flex items-center gap-2 ${
@@ -677,7 +694,7 @@ export default function ProfilePage() {
                     <div>
                         <h2 className="text-base sm:text-lg font-bold text-slate-900">Riwayat Perolehan Poin</h2>
                         <p className="text-xs text-slate-500">
-                            Bobot standar: Ringan 10, Sedang 25, Berat 50, Proyek 100. Tepat waktu 100%, terlambat deadline 70%.
+                            Bobot poin penugasan: 1 sampai 100 dengan Grade otomatis A (85-100), B (70-84), C (55-69), D (40-54), E (1-39).
                         </p>
                     </div>
                     <Badge className="bg-amber-50 text-amber-700 border border-amber-200 font-bold">
