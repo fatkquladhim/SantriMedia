@@ -430,9 +430,9 @@ function AgendaReminderBanner() {
                         <div className="flex flex-wrap items-center gap-2">
                             <CardTitle className="text-sm sm:text-base truncate">Pengingat &amp; Notifikasi Agenda</CardTitle>
                             {unreadAgendaNotifs.length > 0 ? (
-                                <Badge className="bg-amber-500 text-white border-none text-[11px] font-bold">
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-700 dark:bg-amber-400 text-white dark:text-slate-950 text-[11px] font-bold">
                                     {unreadAgendaNotifs.length} Baru
-                                </Badge>
+                                </span>
                             ) : upcoming.length > 0 && (
                                 <Badge variant="outline" className="text-[11px] font-bold">
                                     {upcoming.length} Terdekat
