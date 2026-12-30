@@ -235,8 +235,9 @@ export default function TaskWorkspacePage() {
     }
 
     const assigneeDisplay = task.assigned_user?.full_name || task.assigned_name
-    const isMyTask = Boolean(user?.id && task.assigned_to === user.id)
-    const canReview = Boolean(user && isLeader && (isAdmin || !isMyTask))
+    const isSelfAssigned = Boolean(user?.id && task.assigned_to === user.id)
+    const isMyTask = Boolean(!isAdmin && isSelfAssigned)
+    const canReview = Boolean(user && isLeader && !isSelfAssigned)
     const scheduledMs = task.scheduled_at ? Date.parse(task.scheduled_at) : NaN
     const isFutureSchedule = Boolean(!Number.isNaN(scheduledMs) && scheduledMs > nowMs)
     const daysUntilStart = isFutureSchedule && task.scheduled_at
@@ -244,11 +245,12 @@ export default function TaskWorkspacePage() {
         : 0
     const isRevisionPending = task.status === 'in_progress' && Number(task.evidence_version || 0) > 0
     const canStartTask = Boolean(
+        !isAdmin &&
         user?.id &&
         task.status === 'todo' &&
-        (isMyTask || (!task.assigned_to && !isAdmin))
+        (isMyTask || !task.assigned_to)
     )
-    const canSubmitWork = Boolean(isMyTask && task.status === 'in_progress')
+    const canSubmitWork = Boolean(!isAdmin && isMyTask && task.status === 'in_progress')
 
     const driveEmbedUrl = getGoogleDriveEmbedUrl(task.evidence_url)
     const downloadUrl = getGoogleDriveDownloadUrl(task.evidence_url)
@@ -583,6 +585,21 @@ export default function TaskWorkspacePage() {
                                     <Unlock size={14} aria-hidden="true" /> Buka Jadwal Sekarang
                                 </Button>
                             )}
+                        </div>
+                    )}
+
+                    {/* Self-Review Guard Info Banner for Ketua Divisi */}
+                    {isLeader && isSelfAssigned && task.status === 'review' && (
+                        <div className="rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4 flex items-start gap-3">
+                            <div className="h-9 w-9 shrink-0 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center">
+                                <Lock size={16} aria-hidden="true" />
+                            </div>
+                            <div>
+                                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Menunggu Verifikasi Admin</p>
+                                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                                    Ketua divisi tidak dapat menyetujui (ACC) atau mengubah penilaian tugas milik sendiri. Tunggu verifikasi dari Admin.
+                                </p>
+                            </div>
                         </div>
                     )}
 

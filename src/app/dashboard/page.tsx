@@ -56,6 +56,7 @@ interface TaskForm {
 interface TeamMember {
     id: string
     full_name: string | null
+    base_role?: 'admin' | 'user' | null
     nomor_induk?: string | null
     divisi_id: string | null
     divisi?: { id: string; nama: string } | null
@@ -134,11 +135,15 @@ function AddTaskModal({
         }
     })
 
+    const { user } = useAuthStore()
     const assignableUrl = form.divisi_id
-        ? `/users?divisi_id=${encodeURIComponent(form.divisi_id)}&limit=100`
+        ? `/users?role=user&divisi_id=${encodeURIComponent(form.divisi_id)}&limit=100`
         : ''
     const { data: assignableRes } = useApi<ApiListResponse<TeamMember>>(assignableUrl, { immediate: Boolean(assignableUrl) })
-    const assignableMembers = assignableRes?.data || []
+    const assignableMembers = useMemo(
+        () => (assignableRes?.data || []).filter((m) => m.base_role !== 'admin' && (isAdmin || m.id !== user?.id)),
+        [assignableRes?.data, isAdmin, user?.id]
+    )
 
     useEffect(() => {
         const timer = window.setTimeout(() => {
@@ -234,16 +239,20 @@ function AssignMemberModal({ task, isAdmin, divisions, onClose, onAssign }: Assi
     const [assigningId, setAssigningId] = useState<string | null>(null)
     const debouncedSearch = useDebouncedValue(search, 220)
 
+    const { user } = useAuthStore()
     const queryUrl = useMemo(() => {
         if (!task) return ''
-        const params = new URLSearchParams({ limit: '20' })
+        const params = new URLSearchParams({ role: 'user', limit: '20' })
         if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim())
         if (isAdmin && divFilter) params.set('divisi_id', divFilter)
         return `/users?${params.toString()}`
     }, [task, debouncedSearch, isAdmin, divFilter])
 
     const { data: candidatesRes, isLoading } = useApi<ApiListResponse<TeamMember>>(queryUrl, { immediate: Boolean(queryUrl) })
-    const candidates = candidatesRes?.data || []
+    const candidates = useMemo(
+        () => (candidatesRes?.data || []).filter((m) => m.base_role !== 'admin' && (isAdmin || m.id !== user?.id)),
+        [candidatesRes?.data, isAdmin, user?.id]
+    )
 
     if (!task) return null
 
@@ -420,6 +429,7 @@ export default function DashboardOverview() {
     const teamEndpoint = useMemo(() => {
         if (!showTeamMonitor) return ''
         const params = new URLSearchParams({
+            role: 'user',
             page: String(memberPage),
             limit: String(MEMBERS_PER_PAGE),
         })

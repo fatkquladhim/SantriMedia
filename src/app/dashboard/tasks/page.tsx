@@ -59,6 +59,7 @@ type EvidenceType = 'foto' | 'video' | 'desain' | 'dokumen' | 'lainnya'
 interface TeamMember {
     id: string
     full_name: string | null
+    base_role?: 'admin' | 'user' | null
     divisi_id: string | null
 }
 
@@ -119,14 +120,14 @@ function HistoriView() {
     const { data, isLoading, fetchData } = useApi<ApiListResponse<TaskApi>>(endpoint, { immediate: true })
     const { data: activeCountData, fetchData: fetchActiveCount } = useApi<ApiListResponse<TaskApi>>('/tasks?status=todo,in_progress,review&limit=1', { immediate: true })
     const { data: myCountData, fetchData: fetchMyCount } = useApi<ApiListResponse<TaskApi>>(
-        user?.id ? `/tasks?assigned_to=${user.id}&status=todo,in_progress&limit=1` : '',
-        { immediate: Boolean(user?.id) }
+        !isAdmin && user?.id ? `/tasks?assigned_to=${user.id}&status=todo,in_progress&limit=1` : '',
+        { immediate: Boolean(!isAdmin && user?.id) }
     )
     const { data: reviewCountData, fetchData: fetchReviewCount } = useApi<ApiListResponse<TaskApi>>('/tasks?status=review&limit=1', { immediate: true })
     const { data: upcomingCountData, fetchData: fetchUpcomingCount } = useApi<ApiListResponse<TaskApi>>('/tasks?scheduled=upcoming&limit=1', { immediate: true })
 
     const { data: divisiRes } = useApi<ApiListResponse<DivisionSummary>>('/divisi', { immediate: true })
-    const { data: teamRes } = useApi<ApiListResponse<TeamMember>>('/users?limit=100', { immediate: true })
+    const { data: teamRes } = useApi<ApiListResponse<TeamMember>>('/users?role=user&limit=100', { immediate: true })
 
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
     const [deleteTarget, setDeleteTarget] = useState<TaskApi | null>(null)
@@ -151,8 +152,12 @@ function HistoriView() {
     const eligibleAssignees = useMemo(() => {
         const targetDivId = isAdmin ? createForm.divisi_id : (user?.divisiId || '')
         if (!targetDivId) return []
-        return teamMembers.filter((m) => m.divisi_id === targetDivId)
-    }, [teamMembers, isAdmin, createForm.divisi_id, user?.divisiId])
+        return teamMembers.filter((m) =>
+            m.base_role !== 'admin' &&
+            m.divisi_id === targetDivId &&
+            (isAdmin || m.id !== user?.id)
+        )
+    }, [teamMembers, isAdmin, createForm.divisi_id, user?.divisiId, user?.id])
 
     const showNotif = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type })
@@ -289,7 +294,7 @@ function HistoriView() {
 
     const monitorTabs: TabItem<MonitorTab>[] = [
         { id: 'active', label: 'Belum Selesai', badge: activeCountData?.pagination?.total },
-        { id: 'mine', label: 'Tugas Saya', badge: myCountData?.pagination?.total },
+        ...(!isAdmin ? [{ id: 'mine' as const, label: 'Tugas Saya', badge: myCountData?.pagination?.total }] : []),
         { id: 'review', label: 'Menunggu ACC', badge: reviewCountData?.pagination?.total },
         { id: 'upcoming', label: 'Terjadwal', badge: upcomingCountData?.pagination?.total },
         { id: 'done', label: 'Selesai' },
@@ -374,9 +379,10 @@ function HistoriView() {
                     const isScheduledFuture = Boolean(t.scheduled_at && isFuture(new Date(t.scheduled_at)))
                     const isOverdue = Boolean(t.deadline && isPast(new Date(t.deadline)) && t.status !== 'done' && t.status !== 'cancelled')
                     const assigneeName = t.assigned_user?.full_name || t.assigned_name
-                    const isMyTask = Boolean(user?.id && t.assigned_to === user.id)
+                    const isMyTask = Boolean(!isAdmin && user?.id && t.assigned_to === user.id)
+                    const isSelfAssigned = Boolean(user?.id && t.assigned_to === user.id)
                     const canClaimOpenRow = Boolean(!isAdmin && !t.assigned_to && t.status === 'todo' && !isScheduledFuture)
-                    const canApproveRow = t.status === 'review' && (isAdmin || !isMyTask)
+                    const canApproveRow = t.status === 'review' && !isSelfAssigned
 
                     return (
                         <div key={t.id} className="rounded-2xl bg-white border border-slate-200/90 p-3.5 shadow-xs space-y-2.5">

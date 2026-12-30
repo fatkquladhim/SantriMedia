@@ -111,7 +111,7 @@ export default function LeaderboardPage() {
 
     const podiumOrder: LeaderboardEntryApi[] = useMemo(() => {
         if (top3.length < 3) return top3
-        // Susunan podium visual di desktop: Peringkat 2 (kiri), Peringkat 1 (tengah menonjol), Peringkat 3 (kanan)
+        // Susunan podium visual di mobile maupun desktop: Peringkat 2 (kiri), Peringkat 1 (tengah menonjol), Peringkat 3 (kanan)
         return [top3[1], top3[0], top3[2]]
     }, [top3])
 
@@ -216,9 +216,17 @@ export default function LeaderboardPage() {
                 </div>
             )}
 
-            {/* Podium Top 3 dengan Mahkota Warna Berbeda */}
+            {/* Podium Top 3 (urutan horizontal 2 - 1 - 3 konsisten di mobile dan desktop) */}
             {!isLoading && top3.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                <div
+                    className={`grid items-end pt-3 sm:pt-4 ${
+                        top3.length === 1
+                            ? 'grid-cols-1 max-w-xs mx-auto'
+                            : top3.length === 2
+                                ? 'grid-cols-2 max-w-md mx-auto gap-2.5 sm:gap-4'
+                                : 'grid-cols-3 gap-2 sm:gap-4'
+                    }`}
+                >
                     {podiumOrder.map((entry) => {
                         const r = (entry.rank === 1 || entry.rank === 2 || entry.rank === 3 ? entry.rank : 3) as 1 | 2 | 3
                         const style = CROWN_STYLE[r]
@@ -226,27 +234,63 @@ export default function LeaderboardPage() {
                         return (
                             <div
                                 key={entry.id}
-                                className={`rounded-2xl border p-5 flex flex-col items-center text-center shadow-xs transition-all ${style.card} ${isFirst ? 'md:-translate-y-2 md:py-6 shadow-md' : ''}`}
+                                className={`min-w-0 rounded-2xl border flex flex-col items-center text-center shadow-xs transition-all ${style.card} ${
+                                    isFirst
+                                        ? '-translate-y-2 sm:-translate-y-3 px-2 pt-3.5 pb-3 sm:p-6 shadow-md'
+                                        : 'px-1.5 pt-2.5 pb-2.5 sm:p-5'
+                                }`}
                             >
-                                <div className="flex items-center gap-1.5 mb-3">
-                                    <Crown size={isFirst ? 28 : 22} className={style.crown} aria-hidden="true" />
-                                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${style.badge}`}>
-                                        {style.label}
+                                <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-1.5 mb-2 sm:mb-3">
+                                    <Crown
+                                        size={isFirst ? 22 : 18}
+                                        className={`${style.crown} sm:hidden`}
+                                        aria-hidden="true"
+                                    />
+                                    <Crown
+                                        size={isFirst ? 28 : 22}
+                                        className={`${style.crown} hidden sm:block`}
+                                        aria-hidden="true"
+                                    />
+                                    <span className={`px-1.5 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold border whitespace-nowrap ${style.badge}`}>
+                                        <span className="sm:hidden">#{r}</span>
+                                        <span className="hidden sm:inline">{style.label}</span>
                                     </span>
                                 </div>
 
                                 <div className={`rounded-full p-0.5 ${style.ring}`}>
-                                    <UserAvatar src={entry.avatar_url} name={entry.full_name} size={isFirst ? 'lg' : 'md'} />
+                                    <div className="sm:hidden">
+                                        <UserAvatar src={entry.avatar_url} name={entry.full_name} size={isFirst ? 'md' : 'sm'} />
+                                    </div>
+                                    <div className="hidden sm:block">
+                                        <UserAvatar src={entry.avatar_url} name={entry.full_name} size={isFirst ? 'lg' : 'md'} />
+                                    </div>
                                 </div>
 
-                                <h2 className="mt-3 text-base font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
+                                <h2 className="mt-2 sm:mt-3 w-full text-xs sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
                                     {entry.full_name}
                                 </h2>
-                                <p className="text-xs text-slate-500 dark:text-slate-400">
-                                    {entry.divisi_nama}{entry.nomor_induk ? ` · ${entry.nomor_induk}` : ''}
+                                <p className="w-full text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
+                                    {entry.divisi_nama}
+                                    {entry.nomor_induk ? <span className="hidden sm:inline"> · {entry.nomor_induk}</span> : null}
                                 </p>
 
-                                <div className="mt-4 w-full grid grid-cols-3 gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-700/60">
+                                {/* Mobile compact stats (rapi di 3 kolom 360px+) */}
+                                <div className="mt-2.5 w-full pt-2 border-t border-slate-200/70 dark:border-slate-700/60 sm:hidden space-y-1">
+                                    <p className="text-sm font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-tight">
+                                        {entry.points} <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Poin</span>
+                                    </p>
+                                    <div className="flex items-center justify-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                                        <span className="tabular-nums">{entry.tasks_completed} tugas</span>
+                                        {entry.grade && (
+                                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold border leading-none ${getGradeBadgeClass(entry.grade)}`}>
+                                                {entry.grade}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Tablet & Desktop 3-column stats */}
+                                <div className="hidden sm:grid mt-4 w-full grid-cols-3 gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-700/60">
                                     <div>
                                         <p className="text-[11px] text-slate-500 dark:text-slate-400">Poin</p>
                                         <p className="text-base font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">{entry.points}</p>
