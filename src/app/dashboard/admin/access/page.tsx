@@ -96,13 +96,13 @@ export default function AdminAccessPage() {
                     <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">Manajemen Akses</h1>
                     <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Kelola peran, hak akses, dan daftar anggota sistem.</p>
                 </div>
-                <div className="flex p-1.5 bg-slate-100 rounded-xl w-fit" role="tablist" aria-label="Tab manajemen akses">
+                <div className="flex p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-xl w-fit" role="tablist" aria-label="Tab manajemen akses">
                     <button
                         type="button"
                         role="tab"
                         aria-selected={activeTab === 'rbac'}
                         onClick={() => setActiveTab('rbac')}
-                        className={`min-h-[44px] px-5 py-2 rounded-lg font-bold text-sm transition-all ${activeTab === 'rbac' ? 'bg-white text-brand-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                        className={`min-h-[44px] px-5 py-2 rounded-lg font-bold text-sm transition-all ${activeTab === 'rbac' ? 'bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
                     >
                         Hak Akses
                     </button>
@@ -111,7 +111,7 @@ export default function AdminAccessPage() {
                         role="tab"
                         aria-selected={activeTab === 'users'}
                         onClick={() => setActiveTab('users')}
-                        className={`min-h-[44px] px-5 py-2 rounded-lg font-bold text-sm transition-all ${activeTab === 'users' ? 'bg-white text-brand-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                        className={`min-h-[44px] px-5 py-2 rounded-lg font-bold text-sm transition-all ${activeTab === 'users' ? 'bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
                     >
                         Daftar Anggota
                     </button>
@@ -240,15 +240,15 @@ function RBACTab() {
                 </div>
             )}
 
-            <div className="grid gap-4 lg:gap-0 lg:grid-cols-12 h-auto lg:h-[calc(100vh-280px)] lg:border lg:border-slate-200/80 lg:rounded-2xl lg:overflow-hidden lg:bg-white lg:shadow-sm">
-                <div className="min-w-0 lg:col-span-4 rounded-2xl lg:rounded-none border border-slate-200/80 lg:border-0 lg:border-r bg-white lg:bg-slate-50/30 overflow-hidden flex flex-col max-h-[45dvh] lg:max-h-none min-h-[240px] lg:h-full">
-                    <div className="p-3.5 sm:p-4 border-b bg-white">
+            <div className="grid gap-4 lg:gap-0 lg:grid-cols-12 h-auto lg:h-[calc(100vh-280px)] lg:border lg:border-slate-200/80 dark:lg:border-slate-800 lg:rounded-2xl lg:overflow-hidden lg:bg-white dark:lg:bg-slate-900 lg:shadow-sm">
+                <div className="min-w-0 lg:col-span-4 rounded-2xl lg:rounded-none border border-slate-200/80 dark:border-slate-800 lg:border-0 lg:border-r bg-white dark:bg-slate-900 lg:bg-slate-50/30 dark:lg:bg-slate-950/60 overflow-hidden flex flex-col max-h-[45dvh] lg:max-h-none min-h-[240px] lg:h-full">
+                    <div className="p-3.5 sm:p-4 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} aria-hidden="true" />
                             <input
                                 aria-label="Cari pengguna di RBAC"
                                 placeholder="Cari nama atau email..."
-                                className="pl-10 min-h-[44px] h-11 sm:h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-[16px] sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 transition-all"
+                                className="pl-10 min-h-[44px] h-11 sm:h-10 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-[16px] sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 transition-all"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
@@ -266,7 +266,7 @@ function RBACTab() {
                                     key={u.id}
                                     type="button"
                                     onClick={() => handleSelectUser(u.id)}
-                                    className={`w-full text-left p-3 rounded-xl flex items-center gap-3 transition-all ${selectedUserId === u.id ? 'bg-brand-600 text-white shadow-sm' : 'hover:bg-white hover:shadow-sm text-slate-700'}`}
+                                    className={`w-full text-left p-3 rounded-xl flex items-center gap-3 transition-all ${selectedUserId === u.id ? 'bg-brand-600 text-white shadow-sm' : 'hover:bg-white dark:hover:bg-slate-800/80 hover:shadow-sm text-slate-700 dark:text-slate-200'}`}
                                 >
                                     <UserAvatar
                                         src={u.avatar_url}
@@ -275,8 +275,8 @@ function RBACTab() {
                                         className={selectedUserId === u.id ? 'bg-white/20 text-white border-white/30' : ''}
                                     />
                                     <div className="min-w-0 flex-1">
-                                        <p className="font-semibold truncate leading-tight">{u.full_name}</p>
-                                        <p className={`text-xs sm:text-[10px] truncate ${selectedUserId === u.id ? 'text-brand-100' : 'text-slate-500'}`}>{u.email}</p>
+                                        <p className={`font-semibold truncate leading-tight ${selectedUserId === u.id ? 'text-white' : 'text-slate-800 dark:text-slate-100'}`}>{u.full_name}</p>
+                                        <p className={`text-xs sm:text-[10px] truncate ${selectedUserId === u.id ? 'text-brand-100' : 'text-slate-500 dark:text-slate-400'}`}>{u.email}</p>
                                         <PresenceBadge
                                             userId={u.id}
                                             lastSeenAt={u.last_seen_at}
@@ -296,7 +296,7 @@ function RBACTab() {
                                         >
                                             {u.base_role?.replace('_', ' ')}
                                         </Badge>
-                                        <ChevronRight size={14} aria-hidden="true" className={selectedUserId === u.id ? 'text-white' : 'text-slate-300'} />
+                                        <ChevronRight size={14} aria-hidden="true" className={selectedUserId === u.id ? 'text-white' : 'text-slate-400 dark:text-slate-500'} />
                                     </div>
                                 </button>
                             ))
@@ -309,7 +309,7 @@ function RBACTab() {
                     </div>
                 </div>
 
-                <div className="min-w-0 lg:col-span-8 flex flex-col h-full lg:bg-slate-50/20 lg:min-h-[500px]">
+                <div className="min-w-0 lg:col-span-8 flex flex-col h-full lg:bg-slate-50/20 dark:lg:bg-slate-900/50 lg:min-h-[500px]">
                     {!selectedUserId ? (
                         <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
                             <div className="h-20 w-20 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-5">

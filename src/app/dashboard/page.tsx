@@ -11,7 +11,7 @@ import { getHijriDate, getPasaranJawa } from '@/lib/islamicJavaCalendar'
 import {
     ClipboardList, Moon, Package, Award, ArrowRight, Users,
     Calendar, ShieldCheck, Activity, Plus, AlertCircle, CheckCircle2, Clock,
-    UserCheck, Shield, Bot, Search, ChevronLeft, ChevronRight, UserPlus, Crown, Trophy, MapPin
+    UserCheck, Shield, Bot, Search, ChevronLeft, ChevronRight, UserPlus, Crown, Trophy, MapPin, BellRing, Check
 } from 'lucide-react'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Badge } from '@/components/ui/Badge'
@@ -23,10 +23,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { PresenceBadge } from '@/components/presence/PresenceBadge'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
-import { format, isPast, isSameDay } from 'date-fns'
+import { format, isPast, isSameDay, isToday, isTomorrow } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
 import type { LucideIcon } from 'lucide-react'
-import type { AgendaApi, ApiDataResponse, ApiListResponse, DivisionSummary, InventoryApi, IzinApi, LeaderboardResponseApi, TaskApi, UserApi } from '@/types/api'
+import type { AgendaApi, ApiDataResponse, ApiListResponse, DivisionSummary, InventoryApi, IzinApi, LeaderboardResponseApi, TableRow as DbRow, TaskApi, UserApi } from '@/types/api'
 
 const STATUS_STYLE: Record<string, string> = {
     todo: 'bg-slate-100 text-slate-600',
@@ -343,18 +343,37 @@ const LEADERBOARD_CROWN_COLORS: Record<1 | 2 | 3, string> = {
     3: 'text-amber-700 fill-orange-400/70',
 }
 
-function UpcomingAgendasWidget() {
+function AgendaReminderBanner() {
     const { user } = useAuthStore()
-    const endpoint = useMemo(() => {
+    const [markingId, setMarkingId] = useState<string | null>(null)
+    const [nowMs] = useState(() => Date.now())
+
+    const agendaEndpoint = useMemo(() => {
         if (!user) return ''
         const now = new Date()
         const from = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString()
-        const to = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000).toISOString()
+        const to = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString()
         return `/agendas?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
     }, [user])
 
-    const { data: agendasRes, isLoading } = useApi<ApiListResponse<AgendaApi>>(endpoint, { immediate: Boolean(endpoint) })
-    const nowMs = useState(() => Date.now())[0]
+    const { data: agendasRes, isLoading: isAgendasLoading, fetchData: refreshAgendas } = useApi<ApiListResponse<AgendaApi>>(agendaEndpoint, { immediate: Boolean(agendaEndpoint) })
+    const { data: notifRes, fetchData: refreshNotifs } = useApi<ApiListResponse<DbRow<'notifications'>>>('/notifications?is_read=false', { immediate: Boolean(user) })
+
+    useEffect(() => {
+        if (!user) return
+        const onSync = () => {
+            refreshNotifs()
+            if (agendaEndpoint) refreshAgendas()
+        }
+        window.addEventListener('notifications:changed', onSync)
+        return () => window.removeEventListener('notifications:changed', onSync)
+    }, [user, agendaEndpoint, refreshNotifs, refreshAgendas])
+
+    const unreadAgendaNotifs = useMemo(() => {
+        return (notifRes?.data || [])
+            .filter((n) => n.link === '/dashboard/kalender' || /agenda/i.test(n.title || ''))
+            .slice(0, 3)
+    }, [notifRes?.data])
 
     const upcoming = useMemo(() => {
         return (agendasRes?.data || [])
@@ -362,22 +381,33 @@ function UpcomingAgendasWidget() {
                 const endMs = ag.selesai_at ? Date.parse(ag.selesai_at) : Date.parse(ag.mulai_at)
                 return !Number.isNaN(endMs) && endMs >= nowMs - 2 * 60 * 60 * 1000
             })
-            .slice(0, 5)
+            .slice(0, 4)
     }, [agendasRes?.data, nowMs])
 
-    return (
-        <Card className="border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
-            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="h-9 w-9 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                        <Calendar size={18} aria-hidden="true" />
-                    </div>
-                    <div className="min-w-0">
-                        <CardTitle className="text-base truncate">Agenda &amp; Jadwal Terdekat</CardTitle>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                            Jadwal umum pesantren &amp; khusus divisi Anda
-                        </p>
-                    </div>
+    const markNotifRead = async (id: string) => {
+        setMarkingId(id)
+        try {
+            await apiFetch(`/notifications/${id}/read`, { method: 'PATCH' })
+            refreshNotifs()
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('notifications:changed'))
+            }
+        } catch {
+            // Biarkan user mencoba ulang jika jaringan gagal
+        } finally {
+            setMarkingId(null)
+        }
+    }
+
+    const hasAlerts = unreadAgendaNotifs.length > 0 || upcoming.length > 0
+
+    if (!isAgendasLoading && !hasAlerts) {
+        return (
+            <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+                <div className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 min-w-0">
+                    <Calendar size={16} className="text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">Pengingat Agenda:</span>
+                    <span className="truncate">Belum ada jadwal terdekat untuk divisi Anda.</span>
                 </div>
                 <Link
                     href="/dashboard/kalender"
@@ -385,26 +415,98 @@ function UpcomingAgendasWidget() {
                 >
                     Buka kalender <ArrowRight size={13} aria-hidden="true" />
                 </Link>
+            </div>
+        )
+    }
+
+    return (
+        <Card className={`shadow-xs overflow-hidden ${unreadAgendaNotifs.length > 0 ? 'border-amber-300/90 dark:border-amber-700/70' : 'border-slate-200/80 dark:border-slate-800'}`}>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 py-3.5 px-4 sm:px-5 border-b border-slate-100 dark:border-slate-800 bg-amber-50/50 dark:bg-amber-950/20">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="h-9 w-9 rounded-xl bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                        <BellRing size={18} aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <CardTitle className="text-sm sm:text-base truncate">Pengingat &amp; Notifikasi Agenda</CardTitle>
+                            {unreadAgendaNotifs.length > 0 ? (
+                                <Badge className="bg-amber-500 text-white border-none text-[11px] font-bold">
+                                    {unreadAgendaNotifs.length} Baru
+                                </Badge>
+                            ) : upcoming.length > 0 && (
+                                <Badge variant="outline" className="text-[11px] font-bold">
+                                    {upcoming.length} Terdekat
+                                </Badge>
+                            )}
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                            Pengingat kegiatan umum &amp; agenda khusus divisi Anda
+                        </p>
+                    </div>
+                </div>
+                <Link
+                    href="/dashboard/kalender"
+                    className="text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1 shrink-0"
+                >
+                    Kalender <ArrowRight size={13} aria-hidden="true" />
+                </Link>
             </CardHeader>
+
             <CardContent className="p-0">
-                {isLoading ? (
-                    <div className="p-6 text-center text-xs text-slate-500">Memuat jadwal terdekat...</div>
-                ) : upcoming.length === 0 ? (
-                    <div className="p-6 text-center text-xs text-slate-500">Belum ada agenda terdekat untuk divisi Anda.</div>
-                ) : (
+                {unreadAgendaNotifs.length > 0 && (
+                    <div className="divide-y divide-amber-100 dark:divide-amber-900/40 bg-amber-50/40 dark:bg-amber-950/15 border-b border-amber-200/60 dark:border-amber-800/40">
+                        {unreadAgendaNotifs.map((n) => (
+                            <div key={n.id} className="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                <Link href="/dashboard/kalender" className="min-w-0 flex-1 group">
+                                    <div className="flex items-center gap-2">
+                                        <span className="h-2 w-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                                        <p className="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-brand-600 dark:group-hover:text-brand-400 truncate">
+                                            {n.title}
+                                        </p>
+                                    </div>
+                                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 pl-4 line-clamp-2">
+                                        {n.message}
+                                    </p>
+                                </Link>
+                                <button
+                                    type="button"
+                                    disabled={markingId === n.id}
+                                    onClick={() => markNotifRead(n.id)}
+                                    className="min-h-[40px] px-3 py-1.5 rounded-xl border border-amber-300/80 dark:border-amber-700/70 bg-white dark:bg-slate-900 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/30 inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors disabled:opacity-50"
+                                >
+                                    <Check size={14} aria-hidden="true" />
+                                    {markingId === n.id ? 'Menyimpan...' : 'Tandai Dibaca'}
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                )}
+
+                {isAgendasLoading ? (
+                    <div className="p-4 text-center text-xs text-slate-500">Memuat pengingat agenda...</div>
+                ) : upcoming.length > 0 && (
                     <div className="divide-y divide-slate-100 dark:divide-slate-800">
                         {upcoming.map((ag) => {
                             const start = new Date(ag.mulai_at)
                             const end = ag.selesai_at ? new Date(ag.selesai_at) : null
+                            const isOngoing = start.getTime() <= nowMs && Boolean(end && end.getTime() >= nowMs)
                             const isMultiDay = Boolean(end && !isSameDay(start, end))
                             const timeLabel = isMultiDay && end
                                 ? `${format(start, 'dd MMM HH:mm', { locale: localeId })} - ${format(end, 'dd MMM HH:mm', { locale: localeId })} WIB`
                                 : `${format(start, 'HH:mm', { locale: localeId })}${end ? ` - ${format(end, 'HH:mm', { locale: localeId })}` : ''} WIB`
+                            const statusChip = isOngoing
+                                ? { label: 'Berlangsung', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800' }
+                                : isToday(start)
+                                    ? { label: 'Hari Ini', cls: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800' }
+                                    : isTomorrow(start)
+                                        ? { label: 'Besok', cls: 'bg-brand-100 text-brand-800 border-brand-200 dark:bg-brand-950/60 dark:text-brand-300 dark:border-brand-800' }
+                                        : null
+
                             return (
                                 <Link
                                     key={ag.id}
                                     href="/dashboard/kalender"
-                                    className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                                    className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                                 >
                                     <div className="flex items-center gap-3 min-w-0">
                                         <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 flex flex-col items-center justify-center shrink-0">
@@ -418,6 +520,11 @@ function UpcomingAgendasWidget() {
                                         <div className="min-w-0">
                                             <div className="flex flex-wrap items-center gap-1.5">
                                                 <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{ag.judul}</p>
+                                                {statusChip && (
+                                                    <Badge variant="outline" className={`text-[10px] font-bold ${statusChip.cls}`}>
+                                                        {statusChip.label}
+                                                    </Badge>
+                                                )}
                                                 <Badge
                                                     variant="outline"
                                                     className={ag.divisi?.nama
@@ -749,6 +856,9 @@ export default function DashboardOverview() {
                     )
                 })}
             </div>
+
+            {/* PENGINGAT & NOTIFIKASI AGENDA (tampil langsung di bagian atas dashboard utama) */}
+            <AgendaReminderBanner />
 
             {/* SCALABLE TEAM WORKLOAD MONITOR (siap ratusan - ribuan anggota dengan server pagination + filter) */}
             {showTeamMonitor && (
@@ -1151,11 +1261,8 @@ export default function DashboardOverview() {
                 </div>
             )}
 
-            {/* AGENDA TERDEKAT (SESUAI DIVISI / GLOBAL) & TOP 5 LEADERBOARD */}
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                <UpcomingAgendasWidget />
-                <TopLeaderboardWidget />
-            </div>
+            {/* TOP 5 LEADERBOARD */}
+            <TopLeaderboardWidget />
 
             {/* KOLOM BAWAH: MONITORING IZIN AKTIF & PINTASAN ADMIN (selalu tampil rapi untuk Admin/Staf Kantor) */}
             {(isAdmin || isStafKantor) && (

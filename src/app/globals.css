@@ -339,7 +339,7 @@ html.dark .divide-amber-100:not([class*="dark:divide-"]) > :not(:last-child) {
   border-color: rgba(251, 191, 36, 0.2);
 }
 
-html.dark :is(.hover\:bg-slate-50:hover, .hover\:bg-slate-50\/80:hover, .hover\:bg-slate-50\/50:hover, .hover\:bg-slate-100:hover):not([class*="dark:hover:bg-"]) {
+html.dark :is(.hover\:bg-white:hover, .hover\:bg-slate-50:hover, .hover\:bg-slate-50\/80:hover, .hover\:bg-slate-50\/70:hover, .hover\:bg-slate-50\/50:hover, .hover\:bg-slate-100:hover):not([class*="dark:hover:bg-"]) {
   background-color: #1e293b;
 }
 

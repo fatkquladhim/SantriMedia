@@ -86,6 +86,9 @@ export function Header() {
                 },
                 () => {
                     fetchNotifs()
+                    if (typeof window !== 'undefined') {
+                        window.dispatchEvent(new Event('notifications:changed'))
+                    }
                     setIsPinging(true)
                     if (pingTimerRef.current) window.clearTimeout(pingTimerRef.current)
                     pingTimerRef.current = window.setTimeout(() => setIsPinging(false), 2000)
@@ -113,13 +116,18 @@ export function Header() {
                 setIsNotifOpen(false);
             }
         };
+        const handleNotifSync = () => {
+            fetchNotifs();
+        };
         document.addEventListener('mousedown', handleClickOutside);
         document.addEventListener('keydown', handleEsc);
+        window.addEventListener('notifications:changed', handleNotifSync);
         return () => {
             document.removeEventListener('mousedown', handleClickOutside);
             document.removeEventListener('keydown', handleEsc);
+            window.removeEventListener('notifications:changed', handleNotifSync);
         };
-    }, []);
+    }, [fetchNotifs]);
 
     const handleMarkAllRead = async () => {
         if (unreadCount === 0) return;
