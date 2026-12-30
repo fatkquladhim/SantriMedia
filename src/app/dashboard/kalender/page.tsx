@@ -3,13 +3,13 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import {
-    addDays, addMonths, endOfMonth, endOfWeek, format, isSameDay,
-    isSameMonth, isToday, startOfMonth, startOfWeek, subMonths
+    addDays, addMonths, differenceInCalendarDays, endOfMonth, endOfWeek, format, isSameDay,
+    isSameMonth, isToday, startOfDay, startOfMonth, startOfWeek, subMonths
 } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
 import {
     AlertCircle, ArrowUpRight, Bell, Calendar as CalendarIcon, CalendarPlus,
-    CheckCircle2, ChevronLeft, ChevronRight, Clock, Download, MapPin, Moon,
+    CheckCircle2, ChevronLeft, ChevronRight, Clock, Download, MapPin,
     Pencil, PlayCircle, Plus, Share2, Trash2, Users
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
@@ -25,10 +25,10 @@ import { PageTipBanner } from '@/components/onboarding/QuickGuide'
 import { getHijriDate, getHijriMonthSpan, getPasaranJawa, getPasaranShort } from '@/lib/islamicJavaCalendar'
 import type {
     AgendaApi, AgendaCategory, ApiListResponse, DivisionSummary,
-    IzinApi, KaryaItemApi, TaskApi
+    KaryaItemApi, TaskApi
 } from '@/types/api'
 
-type EventKind = 'agenda' | 'task_start' | 'task_deadline' | 'sosmed' | 'izin'
+type EventKind = 'agenda' | 'task_start' | 'task_deadline' | 'sosmed'
 
 interface CalendarEvent {
     id: string
@@ -85,11 +85,30 @@ const KIND_META: Record<EventKind, { label: string; chip: string; dot: string }>
         chip: 'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100',
         dot: 'bg-violet-500',
     },
-    izin: {
-        label: 'Izin Malam',
-        chip: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100',
-        dot: 'bg-emerald-500',
-    },
+}
+
+function eventOccursOnDay(ev: CalendarEvent, day: Date): boolean {
+    if (isSameDay(ev.date, day)) return true
+    if (!ev.endDate) return false
+    const d = startOfDay(day).getTime()
+    return d >= startOfDay(ev.date).getTime() && d <= startOfDay(ev.endDate).getTime()
+}
+
+function eventOccursInMonth(ev: CalendarEvent, month: Date): boolean {
+    if (isSameMonth(ev.date, month)) return true
+    if (!ev.endDate) return false
+    const mStart = startOfMonth(month).getTime()
+    const mEnd = endOfMonth(month).getTime()
+    return ev.date.getTime() <= mEnd && ev.endDate.getTime() >= mStart
+}
+
+function getMultiDayTag(ev: CalendarEvent, day: Date): string | null {
+    if (!ev.endDate || isSameDay(ev.date, ev.endDate)) return null
+    const totalDays = differenceInCalendarDays(startOfDay(ev.endDate), startOfDay(ev.date)) + 1
+    if (totalDays <= 1) return null
+    const currentDay = differenceInCalendarDays(startOfDay(day), startOfDay(ev.date)) + 1
+    if (currentDay < 1 || currentDay > totalDays) return null
+    return `H${currentDay}/${totalDays}`
 }
 
 function escapeIcsText(text: string): string {
@@ -156,7 +175,7 @@ interface AgendaFormState {
 
 export default function KalenderAgendaPage() {
     const isClient = useSyncExternalStore(() => () => {}, () => true, () => false)
-    const { user, hasPermission } = useAuthStore()
+    const { user, hasPermission, hasAnyPermission } = useAuthStore()
     const [currentMonth, setCurrentMonth] = useState(() => startOfMonth(new Date()))
     const [selectedDate, setSelectedDate] = useState(() => new Date())
     const [viewMode, setViewMode] = useState<'month' | 'agenda'>('month')
@@ -166,7 +185,6 @@ export default function KalenderAgendaPage() {
         task_start: true,
         task_deadline: true,
         sosmed: true,
-        izin: true,
     })
 
     const [isFormOpen, setIsFormOpen] = useState(false)
@@ -203,8 +221,10 @@ export default function KalenderAgendaPage() {
 
     const isAdmin = user?.baseRole === 'admin'
     const isKetua = hasPermission('ketua_divisi')
-    const canManageAgenda = Boolean(isAdmin || isKetua)
-    const canManageIzin = Boolean(isAdmin || hasPermission('staf_kantor'))
+    const isCrossDivisionStaff = hasAnyPermission('staf_kantor', 'staf_alat', 'sdm', 'staf_sosmed')
+    const canPickAnyDivision = Boolean(isAdmin || isCrossDivisionStaff)
+    // Semua peran selain anggota biasa (Admin, Ketua Divisi, Staf Kantor/Alat/Sosmed, SDM) dapat membuat agenda.
+    const canManageAgenda = Boolean(isAdmin || (user?.dynamicPermissions?.length ?? 0) > 0)
 
     const agendasEndpoint = user
         ? `/agendas?from=${encodeURIComponent(rangeFromIso)}&to=${encodeURIComponent(rangeToIso)}`
@@ -212,13 +232,11 @@ export default function KalenderAgendaPage() {
     const tasksEndpoint = user
         ? `/tasks?limit=100&calendar_from=${encodeURIComponent(rangeFromIso)}&calendar_to=${encodeURIComponent(rangeToIso)}`
         : ''
-    const izinEndpoint = user ? (canManageIzin ? '/izin?mode=management&limit=100' : '/izin?limit=100') : ''
 
     const { data: agendasRes, isLoading: loadingAgendas, fetchData: refetchAgendas } = useApi<ApiListResponse<AgendaApi>>(agendasEndpoint, { immediate: Boolean(agendasEndpoint) })
     const { data: tasksRes, isLoading: loadingTasks } = useApi<ApiListResponse<TaskApi>>(tasksEndpoint, { immediate: Boolean(tasksEndpoint) })
     const { data: karyaRes, isLoading: loadingKarya } = useApi<ApiListResponse<KaryaItemApi>>('/tasks/karya?limit=100', { immediate: Boolean(user) })
-    const { data: izinRes, isLoading: loadingIzin } = useApi<ApiListResponse<IzinApi>>(izinEndpoint, { immediate: Boolean(izinEndpoint) })
-    const { data: divisiRes } = useApi<ApiListResponse<DivisionSummary>>('/divisi', { immediate: Boolean(user && isAdmin) })
+    const { data: divisiRes } = useApi<ApiListResponse<DivisionSummary>>('/divisi', { immediate: Boolean(user && canPickAnyDivision) })
 
     const divisions = divisiRes?.data || []
 
@@ -239,7 +257,7 @@ export default function KalenderAgendaPage() {
             mulai_at: toDatetimeLocalValue(start),
             selesai_at: toDatetimeLocalValue(end),
             lokasi: '',
-            divisi_id: isAdmin ? '' : (user?.divisiId || ''),
+            divisi_id: canPickAnyDivision ? '' : (user?.divisiId || ''),
             deskripsi: '',
             notify_members: true,
         })
@@ -265,7 +283,8 @@ export default function KalenderAgendaPage() {
     const canEditAgenda = (agenda?: AgendaApi) => {
         if (!agenda || !canManageAgenda) return false
         if (isAdmin) return true
-        return Boolean(agenda.divisi_id && agenda.divisi_id === user?.divisiId)
+        if (isCrossDivisionStaff && agenda.created_by === user?.id) return true
+        return Boolean(isKetua && agenda.divisi_id && agenda.divisi_id === user?.divisiId)
     }
 
     const handleSaveAgenda = async (e: React.FormEvent) => {
@@ -279,7 +298,7 @@ export default function KalenderAgendaPage() {
                 mulai_at: new Date(form.mulai_at).toISOString(),
                 selesai_at: form.selesai_at ? new Date(form.selesai_at).toISOString() : null,
                 lokasi: form.lokasi.trim() || null,
-                divisi_id: isAdmin ? (form.divisi_id || null) : (user?.divisiId || null),
+                divisi_id: canPickAnyDivision ? (form.divisi_id || null) : (user?.divisiId || null),
                 deskripsi: form.deskripsi.trim() || null,
                 ...(editingAgenda ? {} : { notify_members: form.notify_members }),
             }
@@ -403,35 +422,18 @@ export default function KalenderAgendaPage() {
             })
         }
 
-        for (const iz of izinRes?.data || []) {
-            if (iz.status === 'rejected') continue
-            const d = new Date(iz.jam_keluar)
-            if (Number.isNaN(d.getTime())) continue
-            list.push({
-                id: `izin-${iz.id}`,
-                kind: 'izin',
-                title: `${iz.user?.full_name || 'Santri'}: ${iz.tujuan || 'Izin Malam'}`,
-                date: d,
-                subtitle: `${iz.alasan} (${iz.status === 'approved' ? 'Disetujui' : 'Menunggu'})`,
-                href: isAdmin ? '/dashboard/admin/izin' : canManageIzin ? '/dashboard/approval/izin' : '/dashboard/izin',
-                badgeLabel: 'Izin Malam',
-                chipClass: KIND_META.izin.chip,
-                dotClass: KIND_META.izin.dot,
-            })
-        }
-
         return list
             .filter((ev) => enabledKinds[ev.kind])
             .sort((a, b) => a.date.getTime() - b.date.getTime())
-    }, [agendasRes, tasksRes, karyaRes, izinRes, enabledKinds, isAdmin, canManageIzin])
+    }, [agendasRes, tasksRes, karyaRes, enabledKinds])
 
     const monthEvents = useMemo(
-        () => allEvents.filter((ev) => isSameMonth(ev.date, currentMonth)),
+        () => allEvents.filter((ev) => eventOccursInMonth(ev, currentMonth)),
         [allEvents, currentMonth]
     )
 
     const selectedDayEvents = useMemo(
-        () => allEvents.filter((ev) => isSameDay(ev.date, selectedDate)),
+        () => allEvents.filter((ev) => eventOccursOnDay(ev, selectedDate)),
         [allEvents, selectedDate]
     )
 
@@ -442,7 +444,7 @@ export default function KalenderAgendaPage() {
     )
     const selectedDayHijri = useMemo(() => getHijriDate(selectedDate), [selectedDate])
     const selectedDayPasaran = useMemo(() => getPasaranJawa(selectedDate), [selectedDate])
-    const isLoading = loadingAgendas || loadingTasks || loadingKarya || loadingIzin
+    const isLoading = loadingAgendas || loadingTasks || loadingKarya
 
     // Hindari React hydration mismatch (#418) akibat perbedaan zona waktu server (UTC) vs browser (WIB).
     if (!isClient) {
@@ -485,7 +487,7 @@ export default function KalenderAgendaPage() {
                             Kalender Agenda
                         </h1>
                         <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                            Pantau kegiatan bulanan, jadwal tugas, tayang sosmed, dan izin malam sebulan penuh.
+                            Pantau kegiatan bulanan, jadwal tugas, dan tayang sosmed sebulan penuh.
                         </p>
                     </div>
                 </div>
@@ -561,7 +563,7 @@ export default function KalenderAgendaPage() {
             <PageTipBanner
                 pageKey="kalender"
                 title="Satu Kalender untuk Semua Jadwal"
-                message="Filter warna di bawah memudahkan Anda memisahkan Agenda Kegiatan, Mulai Tugas, Deadline, Tayang Sosmed, dan Izin Malam. Klik Ekspor .ics untuk menyimpan jadwal bulan ini ke Google Calendar HP."
+                message="Filter warna di bawah memudahkan Anda memisahkan Agenda Kegiatan, Mulai Tugas, Deadline, dan Tayang Sosmed. Agenda multi-hari tampil otomatis di seluruh hari pelaksanaan."
             />
 
             {/* Month Label + Hijri Span + Color Filter Chips */}
@@ -614,7 +616,7 @@ export default function KalenderAgendaPage() {
                     </div>
                     <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
                         {calendarDays.map((day) => {
-                            const dayEvs = allEvents.filter((ev) => isSameDay(ev.date, day))
+                            const dayEvs = allEvents.filter((ev) => eventOccursOnDay(ev, day))
                             const inMonth = isSameMonth(day, currentMonth)
                             const today = isToday(day)
                             const selected = isSameDay(day, selectedDate)
@@ -672,17 +674,20 @@ export default function KalenderAgendaPage() {
                                         </div>
                                     </div>
                                     <div className="space-y-1">
-                                        {dayEvs.slice(0, 3).map((ev) => (
-                                            <button
-                                                key={ev.id}
-                                                type="button"
-                                                onClick={(e) => { e.stopPropagation(); setActiveEvent(ev) }}
-                                                className={`w-full text-left px-1.5 py-1 rounded-md border text-[11px] font-semibold truncate transition-colors ${ev.chipClass}`}
-                                                title={`${ev.badgeLabel}: ${ev.title}`}
-                                            >
-                                                {ev.title}
-                                            </button>
-                                        ))}
+                                        {dayEvs.slice(0, 3).map((ev) => {
+                                            const dayTag = getMultiDayTag(ev, day)
+                                            return (
+                                                <button
+                                                    key={ev.id}
+                                                    type="button"
+                                                    onClick={(e) => { e.stopPropagation(); setActiveEvent(ev) }}
+                                                    className={`w-full text-left px-1.5 py-1 rounded-md border text-[11px] font-semibold truncate transition-colors ${ev.chipClass}`}
+                                                    title={`${ev.badgeLabel}: ${ev.title}${dayTag ? ` (${dayTag})` : ''}`}
+                                                >
+                                                    {dayTag ? `[${dayTag}] ` : ''}{ev.title}
+                                                </button>
+                                            )
+                                        })}
                                         {dayEvs.length > 3 && (
                                             <button
                                                 type="button"
@@ -712,7 +717,7 @@ export default function KalenderAgendaPage() {
                     </div>
                     <div className="grid grid-cols-7 gap-y-1">
                         {calendarDays.map((day) => {
-                            const dayEvs = allEvents.filter((ev) => isSameDay(ev.date, day))
+                            const dayEvs = allEvents.filter((ev) => eventOccursOnDay(ev, day))
                             const inMonth = isSameMonth(day, currentMonth)
                             const today = isToday(day)
                             const selected = isSameDay(day, selectedDate)
@@ -855,12 +860,15 @@ export default function KalenderAgendaPage() {
                             <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
                                 {activeEvent.kind === 'agenda' ? <CalendarIcon size={14} className="text-amber-600" aria-hidden="true" /> :
                                     activeEvent.kind === 'sosmed' ? <Share2 size={14} className="text-violet-600" aria-hidden="true" /> :
-                                        activeEvent.kind === 'izin' ? <Moon size={14} className="text-emerald-600" aria-hidden="true" /> :
-                                            activeEvent.kind === 'task_start' ? <PlayCircle size={14} className="text-brand-600" aria-hidden="true" /> :
-                                                <Clock size={14} className="text-rose-600" aria-hidden="true" />}
+                                        activeEvent.kind === 'task_start' ? <PlayCircle size={14} className="text-brand-600" aria-hidden="true" /> :
+                                            <Clock size={14} className="text-rose-600" aria-hidden="true" />}
                                 <span>
                                     {format(activeEvent.date, 'EEEE', { locale: localeId })} {getPasaranJawa(activeEvent.date)}, {format(activeEvent.date, 'dd MMMM yyyy · HH:mm', { locale: localeId })}
-                                    {activeEvent.endDate ? ` - ${format(activeEvent.endDate, 'HH:mm')}` : ''}
+                                    {activeEvent.endDate
+                                        ? isSameDay(activeEvent.date, activeEvent.endDate)
+                                            ? ` - ${format(activeEvent.endDate, 'HH:mm')}`
+                                            : ` s/d ${format(activeEvent.endDate, 'dd MMMM yyyy · HH:mm', { locale: localeId })}`
+                                        : ''}
                                 </span>
                             </div>
                             {getHijriDate(activeEvent.date) && (
@@ -933,15 +941,15 @@ export default function KalenderAgendaPage() {
                 isOpen={isFormOpen}
                 onClose={() => setIsFormOpen(false)}
                 title={editingAgenda ? 'Edit Agenda Kegiatan' : 'Tambah Agenda Bulanan'}
-                description={isAdmin
-                    ? 'Agenda dapat ditujukan ke seluruh anggota atau divisi tertentu.'
-                    : `Agenda akan tampil di kalender seluruh anggota divisi ${user?.divisiNama || 'Anda'}.`}
+                description={canPickAnyDivision
+                    ? 'Agenda dapat ditujukan ke seluruh anggota atau khusus satu divisi (tampil otomatis di dashboard & kalender mereka).'
+                    : `Agenda akan tampil di dashboard dan kalender khusus anggota divisi ${user?.divisiNama || 'Anda'}.`}
                 size="md"
             >
                 <form onSubmit={handleSaveAgenda} className="space-y-4">
                     <Input
                         label="Judul Agenda"
-                        placeholder="Contoh: Rapat Redaksi Bulanan / Liputan Pengajian Akbar"
+                        placeholder="Contoh: Kumpul Anggota Cyber di MM / Harlah Ponpes"
                         value={form.judul}
                         onChange={(e) => setForm({ ...form, judul: e.target.value })}
                         required
@@ -954,7 +962,7 @@ export default function KalenderAgendaPage() {
                             onChange={(e) => setForm({ ...form, kategori: e.target.value as AgendaCategory })}
                             options={AGENDA_CATEGORIES}
                         />
-                        {isAdmin ? (
+                        {canPickAnyDivision ? (
                             <Select
                                 label="Target Peserta"
                                 value={form.divisi_id}

@@ -11,7 +11,7 @@ import { getHijriDate, getPasaranJawa } from '@/lib/islamicJavaCalendar'
 import {
     ClipboardList, Moon, Package, Award, ArrowRight, Users,
     Calendar, ShieldCheck, Activity, Plus, AlertCircle, CheckCircle2, Clock,
-    UserCheck, Shield, Bot, Search, ChevronLeft, ChevronRight, UserPlus, Crown, Trophy
+    UserCheck, Shield, Bot, Search, ChevronLeft, ChevronRight, UserPlus, Crown, Trophy, MapPin
 } from 'lucide-react'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Badge } from '@/components/ui/Badge'
@@ -23,10 +23,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { PresenceBadge } from '@/components/presence/PresenceBadge'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
-import { format, isPast } from 'date-fns'
+import { format, isPast, isSameDay } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
 import type { LucideIcon } from 'lucide-react'
-import type { ApiDataResponse, ApiListResponse, DivisionSummary, InventoryApi, IzinApi, LeaderboardResponseApi, TaskApi, UserApi } from '@/types/api'
+import type { AgendaApi, ApiDataResponse, ApiListResponse, DivisionSummary, InventoryApi, IzinApi, LeaderboardResponseApi, TaskApi, UserApi } from '@/types/api'
 
 const STATUS_STYLE: Record<string, string> = {
     todo: 'bg-slate-100 text-slate-600',
@@ -341,6 +341,112 @@ const LEADERBOARD_CROWN_COLORS: Record<1 | 2 | 3, string> = {
     1: 'text-amber-500 fill-amber-400/80',
     2: 'text-slate-400 fill-slate-300/80',
     3: 'text-amber-700 fill-orange-400/70',
+}
+
+function UpcomingAgendasWidget() {
+    const { user } = useAuthStore()
+    const endpoint = useMemo(() => {
+        if (!user) return ''
+        const now = new Date()
+        const from = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString()
+        const to = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000).toISOString()
+        return `/agendas?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+    }, [user])
+
+    const { data: agendasRes, isLoading } = useApi<ApiListResponse<AgendaApi>>(endpoint, { immediate: Boolean(endpoint) })
+    const nowMs = useState(() => Date.now())[0]
+
+    const upcoming = useMemo(() => {
+        return (agendasRes?.data || [])
+            .filter((ag) => {
+                const endMs = ag.selesai_at ? Date.parse(ag.selesai_at) : Date.parse(ag.mulai_at)
+                return !Number.isNaN(endMs) && endMs >= nowMs - 2 * 60 * 60 * 1000
+            })
+            .slice(0, 5)
+    }, [agendasRes?.data, nowMs])
+
+    return (
+        <Card className="border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="h-9 w-9 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                        <Calendar size={18} aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                        <CardTitle className="text-base truncate">Agenda &amp; Jadwal Terdekat</CardTitle>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                            Jadwal umum pesantren &amp; khusus divisi Anda
+                        </p>
+                    </div>
+                </div>
+                <Link
+                    href="/dashboard/kalender"
+                    className="text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1 shrink-0"
+                >
+                    Buka kalender <ArrowRight size={13} aria-hidden="true" />
+                </Link>
+            </CardHeader>
+            <CardContent className="p-0">
+                {isLoading ? (
+                    <div className="p-6 text-center text-xs text-slate-500">Memuat jadwal terdekat...</div>
+                ) : upcoming.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-slate-500">Belum ada agenda terdekat untuk divisi Anda.</div>
+                ) : (
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {upcoming.map((ag) => {
+                            const start = new Date(ag.mulai_at)
+                            const end = ag.selesai_at ? new Date(ag.selesai_at) : null
+                            const isMultiDay = Boolean(end && !isSameDay(start, end))
+                            const timeLabel = isMultiDay && end
+                                ? `${format(start, 'dd MMM HH:mm', { locale: localeId })} - ${format(end, 'dd MMM HH:mm', { locale: localeId })} WIB`
+                                : `${format(start, 'HH:mm', { locale: localeId })}${end ? ` - ${format(end, 'HH:mm', { locale: localeId })}` : ''} WIB`
+                            return (
+                                <Link
+                                    key={ag.id}
+                                    href="/dashboard/kalender"
+                                    className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                                >
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 flex flex-col items-center justify-center shrink-0">
+                                            <span className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300 leading-none">
+                                                {format(start, 'MMM', { locale: localeId })}
+                                            </span>
+                                            <span className="text-base font-extrabold text-slate-900 dark:text-slate-100 leading-tight tabular-nums">
+                                                {format(start, 'dd')}
+                                            </span>
+                                        </div>
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{ag.judul}</p>
+                                                <Badge
+                                                    variant="outline"
+                                                    className={ag.divisi?.nama
+                                                        ? 'text-[10px] bg-brand-50 text-brand-700 border-brand-200 dark:bg-brand-950/40 dark:text-brand-300 dark:border-brand-800'
+                                                        : 'text-[10px] bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300'}
+                                                >
+                                                    {ag.divisi?.nama ? `Khusus ${ag.divisi.nama}` : 'Semua Anggota'}
+                                                </Badge>
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                                <span className="inline-flex items-center gap-1">
+                                                    <Clock size={11} aria-hidden="true" /> {timeLabel} ({getPasaranJawa(start)})
+                                                </span>
+                                                {ag.lokasi && (
+                                                    <span className="inline-flex items-center gap-1 truncate">
+                                                        <MapPin size={11} aria-hidden="true" /> {ag.lokasi}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </Link>
+                            )
+                        })}
+                    </div>
+                )}
+            </CardContent>
+        </Card>
+    )
 }
 
 function TopLeaderboardWidget() {
@@ -1045,8 +1151,11 @@ export default function DashboardOverview() {
                 </div>
             )}
 
-            {/* TOP 5 LEADERBOARD BULAN INI */}
-            <TopLeaderboardWidget />
+            {/* AGENDA TERDEKAT (SESUAI DIVISI / GLOBAL) & TOP 5 LEADERBOARD */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <UpcomingAgendasWidget />
+                <TopLeaderboardWidget />
+            </div>
 
             {/* KOLOM BAWAH: MONITORING IZIN AKTIF & PINTASAN ADMIN (selalu tampil rapi untuk Admin/Staf Kantor) */}
             {(isAdmin || isStafKantor) && (
