@@ -235,7 +235,7 @@ export default function ProfilePage() {
 
     const effectiveRedirectUri =
         driveStatus?.redirect_uri
-        || (typeof window !== 'undefined' ? `${window.location.origin}/api/v1/drive/callback` : 'https://santri-media.vercel.app/api/v1/drive/callback')
+        || (typeof window !== 'undefined' ? `${window.location.origin}/api/v1/drive/callback` : 'https://multimedia.annur2.net/api/v1/drive/callback')
 
     const handleCopyRedirectUri = async () => {
         if (!effectiveRedirectUri || typeof navigator === 'undefined') return
@@ -269,13 +269,13 @@ export default function ProfilePage() {
                         <KangAhmadMascot size="md" waving className="shrink-0" />
                         <div className="space-y-1 flex-1 min-w-0">
                             <Badge className="bg-brand-100 text-brand-700 border-brand-200 text-[11px] font-bold">
-                                Sambutan Kang Ahmad · Anggota Baru
+                                Sambutan Kang Nur · Anggota Baru
                             </Badge>
                             <h2 className="text-base sm:text-lg font-bold text-slate-900">
                                 Assalamu&apos;alaikum, {user.fullName?.split(' ')[0] || 'Sobat'}! Yuk selesaikan 2 langkah awal.
                             </h2>
                             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                                Lengkapi profil wajib terlebih dahulu agar semua menu Santri Media terbuka. Setelah itu Anda juga bisa menautkan Google Drive pribadi.
+                                Lengkapi profil wajib terlebih dahulu agar semua menu Multimedia terbuka. Setelah itu Anda juga bisa menautkan Google Drive pribadi.
                             </p>
                         </div>
                     </div>
@@ -589,7 +589,7 @@ export default function ProfilePage() {
                                             >
                                                 Google Cloud Console <ExternalLink size={11} aria-hidden="true" />
                                             </a>
-                                            {' '}dengan akun Gmail Anda, lalu buat Project baru (misal: <em>Santri Media Drive</em>).
+                                            {' '}dengan akun Gmail Anda, lalu buat Project baru (misal: <em>Multimedia Drive</em>).
                                         </li>
                                         <li>
                                             Buka menu <strong>APIs &amp; Services &gt; Library</strong>, cari <strong>Google Drive API</strong>, lalu klik <strong>Enable</strong>.

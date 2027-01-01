@@ -50,7 +50,7 @@ export default function ForgotPasswordPage() {
         <AuthShell>
             <BrandHero eyebrow="PEMULIHAN AKUN">
                 <BrandShowcase
-                    title="Santri Media"
+                    title="Multimedia"
                     tagline="Atur ulang kata sandi akun Anda dengan cepat melalui tautan email terdaftar."
                 />
             </BrandHero>

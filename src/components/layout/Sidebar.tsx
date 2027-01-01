@@ -61,7 +61,7 @@ export function Sidebar() {
                 <Link href="/dashboard" prefetch={allowPrefetch} className={cn('flex min-h-[44px] items-center gap-3 min-w-0', isOpen ? 'flex-1' : 'justify-center')}>
                     <BrandMark size={38} className="shrink-0" />
                     <span className={cn('font-display text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100 truncate transition-opacity duration-300', !isOpen && 'hidden')}>
-                        Santri Media
+                        Multimedia
                     </span>
                 </Link>
                 {isOpen && toggleButton}
@@ -141,7 +141,7 @@ export function Sidebar() {
                     'text-[11px] font-medium text-slate-400 dark:text-slate-500 text-center tabular-nums',
                     isOpen && 'px-3 text-left'
                 )}>
-                    {isOpen ? `Santri Media v${APP_VERSION}` : `v${APP_VERSION}`}
+                    {isOpen ? `Multimedia v${APP_VERSION}` : `v${APP_VERSION}`}
                 </p>
             </div>
         </aside>

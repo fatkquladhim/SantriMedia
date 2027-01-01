@@ -39,15 +39,15 @@ const MOBILE_TITLES: [string, string][] = [
     ['/dashboard/admin/registrations', 'Pendaftaran'],
     ['/dashboard/admin/access', 'Akses'],
     ['/dashboard/admin/izin', 'Monitor Izin'],
-    ['/dashboard/admin/ai', 'Kang Ahmad AI'],
-    ['/dashboard/ai', 'Kang Ahmad AI'],
+    ['/dashboard/admin/ai', 'Kang Nur AI'],
+    ['/dashboard/ai', 'Kang Nur AI'],
     ['/dashboard/admin/divisi', 'Divisi'],
 ]
 
 function getMobileTitle(pathname: string): string {
     if (pathname === '/dashboard') return 'Beranda'
     const hit = MOBILE_TITLES.find(([prefix]) => pathname.startsWith(prefix))
-    return hit ? hit[1] : 'Santri Media'
+    return hit ? hit[1] : 'Multimedia'
 }
 
 export function Header() {

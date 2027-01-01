@@ -80,7 +80,7 @@ export default function AdminAccessPage() {
                 </div>
                 <h2 className="text-2xl font-bold text-slate-800">Akses Ditolak</h2>
                 <p className="text-sm text-slate-500 max-w-sm">
-                    Halaman Manajemen Akses hanya dapat dibuka oleh Admin Santri Media.
+                    Halaman Manajemen Akses hanya dapat dibuka oleh Admin Multimedia.
                 </p>
                 <Link href="/dashboard">
                     <Button className="rounded-xl px-8 bg-slate-900 text-white">Kembali ke Beranda</Button>

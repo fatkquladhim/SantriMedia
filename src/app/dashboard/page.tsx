@@ -1334,7 +1334,7 @@ export default function DashboardOverview() {
                                         <Bot size={18} aria-hidden="true" />
                                     </div>
                                     <div className="min-w-0">
-                                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">Kang Ahmad AI</p>
+                                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">Kang Nur AI</p>
                                         <p className="text-xs text-slate-500 truncate">Multi-model &amp; aksi cepat</p>
                                     </div>
                                 </Link>

@@ -100,7 +100,7 @@ export function BrandShowcase({
                 <div className="relative flex h-20 w-20 items-center justify-center rounded-full border border-white/60 bg-white/95 p-3 shadow-lg shadow-brand-950/20 ring-4 ring-white/20 sm:h-28 sm:w-28">
                     <Image
                         src="/logo.png"
-                        alt="Logo Santri Media"
+                        alt="Logo Multimedia"
                         fill
                         sizes="(min-width: 640px) 112px, 80px"
                         className="object-contain drop-shadow-sm"
@@ -140,7 +140,7 @@ export function FormPanel({ children }: { children: React.ReactNode }) {
                     <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full border border-brand-100 bg-brand-50/60 p-1">
                         <Image
                             src="/logo.png"
-                            alt="Logo Santri Media"
+                            alt="Logo Multimedia"
                             fill
                             sizes="32px"
                             className="object-contain"
@@ -148,7 +148,7 @@ export function FormPanel({ children }: { children: React.ReactNode }) {
                         />
                     </div>
                     <span className="text-base font-extrabold tracking-tight text-slate-900">
-                        Santri Media
+                        Multimedia
                     </span>
                 </div>
                 {children}

@@ -118,7 +118,7 @@ export function PwaSupport() {
                     {deferredPrompt ? <Download size={20} aria-hidden="true" /> : <Share size={20} aria-hidden="true" />}
                 </div>
                 <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">Pasang Santri Media</p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">Pasang Multimedia</p>
                     <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug">
                         {deferredPrompt
                             ? 'Akses lebih cepat langsung dari layar utama.'
@@ -183,12 +183,12 @@ export function InstallAppCard() {
             {isStandalone ? (
                 <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700">
                     <CheckCircle2 size={16} className="shrink-0" aria-hidden="true" />
-                    <span>Santri Media sudah berjalan sebagai aplikasi terpasang di perangkat ini.</span>
+                    <span>Multimedia sudah berjalan sebagai aplikasi terpasang di perangkat ini.</span>
                 </div>
             ) : deferredPrompt ? (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-brand-200/80 bg-brand-50/40 p-3.5">
                     <p className="text-xs sm:text-sm text-slate-600">
-                        Pasang Santri Media di perangkat ini (Android, Windows, macOS, atau Linux) agar dapat dibuka langsung seperti aplikasi tanpa membuka browser terlebih dahulu.
+                        Pasang Multimedia di perangkat ini (Android, Windows, macOS, atau Linux) agar dapat dibuka langsung seperti aplikasi tanpa membuka browser terlebih dahulu.
                     </p>
                     <Button
                         type="button"

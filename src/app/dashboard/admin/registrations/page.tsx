@@ -95,11 +95,11 @@ export default function RegistrationsPage() {
                 nomor_induk: string
             }>>(`/admin/registrations/${id}/approve`, { method: 'POST' })
             const d = res.data || {}
-            const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://santri-media.vercel.app/login'
+            const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://multimedia.annur2.net/login'
             const nama = targetRow?.full_name || d.email
             const waMessage = [
                 `Assalamu'alaikum ${nama},`,
-                `Akun Santri Media Anda sudah disetujui dan aktif.`,
+                `Akun Multimedia Anda sudah disetujui dan aktif.`,
                 `NIS: ${d.nomor_induk}`,
                 `Email: ${d.email}`,
                 `Silakan masuk langsung dengan email & kata sandi (atau akun Google) di: ${loginUrl}`,

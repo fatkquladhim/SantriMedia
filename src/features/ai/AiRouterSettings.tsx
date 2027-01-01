@@ -411,9 +411,9 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                 body: JSON.stringify(prefs),
             })
             if (res.data) setPrefs(res.data)
-            onFeedback({ type: 'success', message: 'Gaya & format output Kang Ahmad berhasil disimpan.' })
+            onFeedback({ type: 'success', message: 'Gaya & format output Kang Nur berhasil disimpan.' })
         } catch (err) {
-            onFeedback({ type: 'error', message: getApiErrorMessage(err, 'Gagal menyimpan preferensi output Kang Ahmad.') })
+            onFeedback({ type: 'error', message: getApiErrorMessage(err, 'Gagal menyimpan preferensi output Kang Nur.') })
         } finally {
             setSavingPrefs(false)
         }
@@ -431,7 +431,7 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-slate-800">
                 <div>
                     <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                        Pengaturan Kang Ahmad AI (Multi-LLM &amp; Multi-Model)
+                        Pengaturan Kang Nur AI (Multi-LLM &amp; Multi-Model)
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                         Tautkan banyak provider dan pilih lebih dari satu model per provider agar bisa langsung diganti di halaman chat.
@@ -442,7 +442,7 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                     href="/dashboard/ai"
                     className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-bold text-brand-600 hover:underline shrink-0"
                 >
-                    Buka Chat Kang Ahmad <ArrowRight size={13} aria-hidden="true" />
+                    Buka Chat Kang Nur <ArrowRight size={13} aria-hidden="true" />
                 </Link>
             </div>
 
@@ -725,10 +725,10 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                 <div>
                     <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                         <SlidersHorizontal size={16} className="text-brand-600" aria-hidden="true" />
-                        3. Gaya &amp; Format Output Kang Ahmad
+                        3. Gaya &amp; Format Output Kang Nur
                     </h3>
                     <p className="text-xs text-slate-500">
-                        Sesuaikan nada bicara, struktur jawaban, dan instruksi khusus Kang Ahmad sesuai keputusan Anda.
+                        Sesuaikan nada bicara, struktur jawaban, dan instruksi khusus Kang Nur sesuai keputusan Anda.
                     </p>
                 </div>
 
@@ -756,7 +756,7 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
 
                     <div className="space-y-1.5">
                         <label htmlFor="kang-ahmad-custom-rules" className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
-                            Instruksi Khusus Kang Ahmad <span className="font-normal text-slate-400">(Opsional, maks 600 karakter)</span>
+                            Instruksi Khusus Kang Nur <span className="font-normal text-slate-400">(Opsional, maks 600 karakter)</span>
                         </label>
                         <textarea
                             id="kang-ahmad-custom-rules"
@@ -771,7 +771,7 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
 
                     <div className="flex justify-end">
                         <Button type="submit" isLoading={savingPrefs} className="rounded-xl min-h-[44px]">
-                            Simpan Gaya Output Kang Ahmad
+                            Simpan Gaya Output Kang Nur
                         </Button>
                     </div>
                 </form>
@@ -1093,7 +1093,7 @@ export function AiRouterSettings({ serverKeyReady, onFeedback }: AiRouterSetting
                             onChange={(e) => setComboIsDefault(e.target.checked)}
                             className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                         />
-                        <span>Jadikan Combo default saat membuka Kang Ahmad AI.</span>
+                        <span>Jadikan Combo default saat membuka Kang Nur AI.</span>
                     </label>
 
                     <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">

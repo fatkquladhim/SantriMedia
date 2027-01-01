@@ -68,7 +68,7 @@ export default function PublicPortfolioPage() {
                 <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
                     <Link href="/login" className="flex items-center gap-2.5">
                         <BrandMark size={30} />
-                        <span className="font-bold text-sm sm:text-base text-slate-900">Santri Media</span>
+                        <span className="font-bold text-sm sm:text-base text-slate-900">Multimedia</span>
                     </Link>
                     <Badge variant="outline" className="text-xs font-semibold">
                         Portofolio Publik
@@ -130,7 +130,7 @@ export default function PublicPortfolioPage() {
                                         {portfolio.profile.full_name}
                                     </h1>
                                     <p className="text-sm text-slate-300 max-w-2xl">
-                                        {portfolio.profile.bio || 'Anggota aktif tim kreatif & multimedia Santri Media.'}
+                                        {portfolio.profile.bio || 'Anggota aktif tim kreatif & Multimedia.'}
                                     </p>
                                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 pt-1 text-xs font-semibold text-slate-200">
                                         <span className="inline-flex items-center gap-1.5">

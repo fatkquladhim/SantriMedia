@@ -12,17 +12,17 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  applicationName: "Santri Media",
+  applicationName: "Multimedia",
   title: {
-    default: "Santri Media",
-    template: "%s · Santri Media",
+    default: "Multimedia",
+    template: "%s · Multimedia",
   },
   description:
     "Portal ekosistem digital santri kreatif dan inovatif. Wadah kolaborasi teknologi & multimedia.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Santri Media",
+    title: "Multimedia",
   },
   icons: {
     icon: [

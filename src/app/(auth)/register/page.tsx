@@ -113,7 +113,7 @@ export default function RegisterPage() {
                 <BrandHero eyebrow="WELCOME TO" footer={heroFooter}>
                     <BrandShowcase
                         id="pelajari"
-                        title="Santri Media"
+                        title="Multimedia"
                         tagline="Portal ekosistem digital santri kreatif dan inovatif. Wadah kolaborasi teknologi & multimedia."
                         pills={HERO_PILLS}
                     />
@@ -191,7 +191,7 @@ export default function RegisterPage() {
             <BrandHero eyebrow="WELCOME TO" footer={heroFooter}>
                 <BrandShowcase
                     id="pelajari"
-                    title="Santri Media"
+                    title="Multimedia"
                     tagline="Portal ekosistem digital santri kreatif dan inovatif. Wadah kolaborasi teknologi & multimedia."
                     pills={HERO_PILLS}
                 />

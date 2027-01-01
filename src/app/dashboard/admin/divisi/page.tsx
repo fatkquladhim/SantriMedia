@@ -89,7 +89,7 @@ export default function AdminMasterDivisiPage() {
                 </div>
                 <h2 className="text-xl font-bold text-slate-800">Akses Ditolak</h2>
                 <p className="text-sm text-slate-500 max-w-sm">
-                    Halaman Master Data Divisi hanya dapat diakses oleh Admin Santri Media.
+                    Halaman Master Data Divisi hanya dapat diakses oleh Admin Multimedia.
                 </p>
                 <Link href="/dashboard">
                     <Button className="rounded-xl px-6 bg-slate-800 text-white">Kembali ke Beranda</Button>

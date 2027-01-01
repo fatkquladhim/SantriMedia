@@ -63,13 +63,13 @@ function toDatetimeLocalValue(iso?: string | null): string {
 }
 
 function buildDefaultCaption(item: KaryaItemApi): string {
-    const creator = item.assigned_user?.full_name || item.assigned_name || 'Tim Santri Media'
+    const creator = item.assigned_user?.full_name || item.assigned_name || 'Tim Multimedia'
     const body = item.evidence_note || item.deskripsi || ''
     return [
         item.judul,
         body,
-        `Karya: ${creator} (${item.divisi?.nama || 'Santri Media'})`,
-        '#SantriMedia #MultimediaPesantren #KaryaSantri',
+        `Karya: ${creator} (${item.divisi?.nama || 'Multimedia'})`,
+        '#Multimedia #MultimediaPesantren #KaryaSantri',
     ].filter(Boolean).join('\n\n')
 }
 

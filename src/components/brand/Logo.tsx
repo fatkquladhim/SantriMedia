@@ -1,5 +1,5 @@
 // src/components/brand/Logo.tsx
-// Aset identitas Santri Media. Logo memakai berkas resmi /public/logo.png.
+// Aset identitas Multimedia. Logo memakai berkas resmi /public/logo.png.
 
 import Image from 'next/image'
 
@@ -15,7 +15,7 @@ export function BrandMark({
     return (
         <Image
             src="/logo.png"
-            alt="Logo Santri Media"
+            alt="Logo Multimedia"
             width={385}
             height={474}
             priority={priority}
@@ -37,7 +37,7 @@ export function BrandWordmark({
             className={`font-display font-extrabold tracking-tight leading-tight ${tone === 'light' ? 'text-white' : 'text-slate-900'
                 } ${className}`}
         >
-            Santri Media
+            Multimedia
         </span>
     )
 }

@@ -92,7 +92,7 @@ export const sidebarMenuConfig: SidebarMenuGroup[] = [
             },
             {
                 id: 'asisten-ai',
-                label: 'Kang Ahmad AI',
+                label: 'Kang Nur AI',
                 icon: Bot,
                 href: '/dashboard/ai',
             },

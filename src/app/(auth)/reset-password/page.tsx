@@ -56,7 +56,7 @@ export default function ResetPasswordPage() {
         <AuthShell>
             <BrandHero eyebrow="KATA SANDI BARU">
                 <BrandShowcase
-                    title="Santri Media"
+                    title="Multimedia"
                     tagline="Buat kata sandi baru yang kuat dan mudah Anda ingat."
                 />
             </BrandHero>

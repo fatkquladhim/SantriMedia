@@ -130,7 +130,7 @@ export default function LeaderboardPage() {
                         Peringkat Kontribusi Anggota
                     </div>
                     <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900 dark:text-slate-100">
-                        Leaderboard Santri Media
+                        Leaderboard Multimedia
                     </h1>
                     <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                         Peringkat seluruh anggota aktif berdasarkan poin penugasan (skala 1-100 dan Grade A-E). Akun Admin tidak diikutkan dalam perhitungan poin.

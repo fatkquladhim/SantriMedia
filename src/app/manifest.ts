@@ -2,8 +2,8 @@ import type { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
     return {
-        name: 'Santri Media',
-        short_name: 'Santri Media',
+        name: 'Multimedia',
+        short_name: 'Multimedia',
         description: 'Portal ekosistem digital santri kreatif dan inovatif. Wadah kolaborasi teknologi & multimedia.',
         start_url: '/dashboard',
         scope: '/',

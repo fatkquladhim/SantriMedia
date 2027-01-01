@@ -51,7 +51,7 @@ export default function PendingPage() {
         <AuthShell>
             <BrandHero eyebrow="WELCOME TO">
                 <BrandShowcase
-                    title="Santri Media"
+                    title="Multimedia"
                     tagline="Portal ekosistem digital santri kreatif dan inovatif. Wadah kolaborasi teknologi & multimedia."
                     pills={['Cyber', 'Desain', 'Foto', 'Video', 'Audio']}
                 />

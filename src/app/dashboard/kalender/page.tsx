@@ -128,7 +128,7 @@ function downloadIcsFile(events: CalendarEvent[], monthLabel: string) {
     const lines = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//Santri Media//Kalender Agenda//ID',
+        'PRODID:-//Multimedia//Kalender Agenda//ID',
         'CALSCALE:GREGORIAN',
     ]
     const stamp = formatIcsUtc(new Date())
@@ -137,7 +137,7 @@ function downloadIcsFile(events: CalendarEvent[], monthLabel: string) {
         const end = formatIcsUtc(ev.endDate && ev.endDate > ev.date ? ev.endDate : new Date(ev.date.getTime() + 60 * 60 * 1000))
         lines.push(
             'BEGIN:VEVENT',
-            `UID:${ev.id}@santrimedia`,
+            `UID:${ev.id}@multimedia.annur2.net`,
             `DTSTAMP:${stamp}`,
             `DTSTART:${start}`,
             `DTEND:${end}`,

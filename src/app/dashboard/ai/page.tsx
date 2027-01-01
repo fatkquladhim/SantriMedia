@@ -143,7 +143,7 @@ export default function AiAssistantPage() {
     const [pendingAttachments, setPendingAttachments] = useState<AiAttachmentItem[]>([])
     const [isUploadingFile, setIsUploadingFile] = useState(false)
     const [isSending, setIsSending] = useState(false)
-    const [sendingLabel, setSendingLabel] = useState('Kang Ahmad sedang menyiapkan jawaban...')
+    const [sendingLabel, setSendingLabel] = useState('Kang Nur sedang menyiapkan jawaban...')
     const [chatError, setChatError] = useState<string | null>(null)
     const [copiedId, setCopiedId] = useState<string | null>(null)
 
@@ -417,8 +417,8 @@ export default function AiAssistantPage() {
         }
         setSendingLabel(
             attachedSnapshot.length > 0
-                ? 'Kang Ahmad sedang membaca lampiran & menyusun jawaban...'
-                : 'Kang Ahmad sedang menyusun jawaban...'
+                ? 'Kang Nur sedang membaca lampiran & menyusun jawaban...'
+                : 'Kang Nur sedang menyusun jawaban...'
         )
         setIsSending(true)
 
@@ -453,14 +453,14 @@ export default function AiAssistantPage() {
                 {
                     id: nextLocalId('a'),
                     role: 'assistant',
-                    content: data?.reply || 'Maaf, belum ada jawaban dari Kang Ahmad.',
+                    content: data?.reply || 'Maaf, belum ada jawaban dari Kang Nur.',
                     usedProvider: data?.used_provider || null,
                     fallbackCount: data?.fallback_attempts?.length || 0,
                     pendingActionIds: newActions.map((a) => a.id),
                 },
             ])
         } catch (err) {
-            setChatError(getApiErrorMessage(err, 'Gagal menghubungi Kang Ahmad AI.'))
+            setChatError(getApiErrorMessage(err, 'Gagal menghubungi Kang Nur AI.'))
         } finally {
             setIsSending(false)
         }
@@ -610,7 +610,7 @@ export default function AiAssistantPage() {
         <div className="flex flex-col h-full min-h-0">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-slate-800">
                 <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Riwayat Kang Ahmad</h2>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Riwayat Kang Nur</h2>
                     <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
                         <Clock size={11} aria-hidden="true" /> Otomatis terhapus 30 hari sejak dibuat
                     </p>
@@ -747,7 +747,7 @@ export default function AiAssistantPage() {
                         </button>
                         <div className="hidden lg:flex items-center gap-2 pl-1 min-w-0">
                             <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                                Kang Ahmad AI
+                                Kang Nur AI
                             </span>
                             {caps?.role_label && (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
@@ -760,7 +760,7 @@ export default function AiAssistantPage() {
 
                     <Link
                         href="/dashboard/settings?tab=ai"
-                        aria-label="Setelan Kang Ahmad AI"
+                        aria-label="Setelan Kang Nur AI"
                         title="Setelan Provider, Model & Gaya Output AI"
                         className="inline-flex h-11 min-w-[44px] sm:h-10 items-center justify-center gap-1.5 px-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-brand-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-brand-400 dark:hover:bg-slate-800 transition-colors shrink-0"
                     >
@@ -778,7 +778,7 @@ export default function AiAssistantPage() {
 
                                 <div className="space-y-1 px-2">
                                     <h1 className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-                                        Assalamu&apos;alaikum, {firstName}! Aku Kang Ahmad.
+                                        Assalamu&apos;alaikum, {firstName}! Aku Kang Nur.
                                     </h1>
                                     <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                                         {caps?.scope_summary || 'Siap bantu cek data, bikin agenda, hingga kelola tugas sesuai izin akunmu.'}
@@ -792,7 +792,7 @@ export default function AiAssistantPage() {
                                     <div className="w-full rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/30 p-3.5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                         <div className="space-y-0.5">
                                             <p className="text-xs font-bold text-amber-900 dark:text-amber-300">
-                                                Tautkan Provider LLM untuk Kang Ahmad
+                                                Tautkan Provider LLM untuk Kang Nur
                                             </p>
                                             <p className="text-xs text-amber-800/90 dark:text-amber-200/80">
                                                 Hubungkan OpenRouter 1-klik, Gemini, atau Groq di Setelan AI.
@@ -879,7 +879,7 @@ export default function AiAssistantPage() {
                                         <KangAhmadMascot size="xs" waving={false} className="h-7 w-7 mt-0.5 ring-1 ring-brand-200 dark:ring-brand-800" />
                                         <div className="flex-1 min-w-0 space-y-2.5">
                                             <p className="text-[11px] font-bold text-brand-700 dark:text-brand-400 leading-none">
-                                                Kang Ahmad
+                                                Kang Nur
                                             </p>
                                             <div className="text-sm sm:text-[15px] leading-relaxed text-slate-800 dark:text-slate-100 whitespace-pre-wrap break-words">
                                                 {renderInlineBold(m.content)}
@@ -1001,7 +1001,7 @@ export default function AiAssistantPage() {
                         <textarea
                             ref={textareaRef}
                             rows={1}
-                            aria-label="Tanya Kang Ahmad"
+                            aria-label="Tanya Kang Nur"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
                             onPaste={handlePasteFile}
@@ -1011,7 +1011,7 @@ export default function AiAssistantPage() {
                                     void sendMessage()
                                 }
                             }}
-                            placeholder="Tanya Kang Ahmad..."
+                            placeholder="Tanya Kang Nur..."
                             className="w-full resize-none overflow-hidden bg-transparent px-1.5 py-0.5 text-[16px] sm:text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none max-h-36"
                         />
 
@@ -1065,7 +1065,7 @@ export default function AiAssistantPage() {
                             <button
                                 type="submit"
                                 disabled={!canSubmit}
-                                aria-label="Kirim pesan ke Kang Ahmad"
+                                aria-label="Kirim pesan ke Kang Nur"
                                 className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 transition-all cursor-pointer ${
                                     canSubmit
                                         ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-sm'
@@ -1192,7 +1192,7 @@ export default function AiAssistantPage() {
                 onClose={() => setIsConfirmClearAll(false)}
                 onConfirm={handleClearAllConversations}
                 title="Hapus Semua Riwayat Percakapan?"
-                description="Semua riwayat chat dengan Kang Ahmad akan dihapus permanen. Aksi ini tidak bisa dibatalkan."
+                description="Semua riwayat chat dengan Kang Nur akan dihapus permanen. Aksi ini tidak bisa dibatalkan."
                 confirmLabel="Hapus Semua"
                 tone="danger"
             />

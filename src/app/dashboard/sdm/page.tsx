@@ -593,7 +593,7 @@ export default function KepegawaianPage() {
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
                 title="Input / Perbarui Penilaian SDM"
-                description="Skor 0-100 otomatis menentukan Grade A sampai E sesuai standar Santri Media."
+                description="Skor 0-100 otomatis menentukan Grade A sampai E sesuai standar Multimedia."
                 size="lg"
             >
                 <form onSubmit={handleSaveGrade} className="space-y-4">

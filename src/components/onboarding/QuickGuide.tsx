@@ -87,7 +87,7 @@ function buildTourSteps(user: UserProfile): TourStep[] {
             id: 'welcome',
             badge: `Peran: ${roleLabel}`,
             title: `Assalamu'alaikum, ${firstName}!`,
-            body: 'Kenalkan, aku Kang Ahmad, pemandu Santri Media. Yuk kenalan singkat dalam 20 detik supaya langsung lancar pakai semua fiturnya!',
+            body: 'Kenalkan, aku Kang Nur, pemandu Multimedia. Yuk kenalan singkat dalam 20 detik supaya langsung lancar pakai semua fiturnya!',
         },
         {
             id: 'stats',
@@ -107,7 +107,7 @@ function buildTourSteps(user: UserProfile): TourStep[] {
         {
             id: 'guide-finish',
             badge: 'Siap Berkarya!',
-            title: 'Kang Ahmad & Asisten AI Siap Membantu',
+            title: 'Kang Nur & Asisten AI Siap Membantu',
             body: 'Kalau sewaktu-waktu butuh panduan Google Drive, aturan poin, atau mau tanya Asisten AI, ketuk balon mengambang di pojok kanan bawah ya.',
             targets: ['guide-trigger'],
         },
@@ -539,14 +539,14 @@ export function PageTipBanner({
 
     return (
         <aside
-            aria-label={`Tips Kang Ahmad untuk ${title}`}
+            aria-label={`Tips Kang Nur untuk ${title}`}
             className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-brand-200/80 bg-gradient-to-r from-brand-50/80 via-sky-50/40 to-white dark:border-brand-900/50 dark:from-brand-950/35 dark:via-slate-900 dark:to-slate-900 px-4 py-3 shadow-xs animate-in fade-in duration-200"
         >
             <div className="flex items-center gap-3 min-w-0">
                 <KangAhmadMascot size="sm" waving className="ring-2 shrink-0" />
                 <div className="min-w-0">
                     <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
-                        Tips Kang Ahmad: {title}
+                        Tips Kang Nur: {title}
                     </p>
                     <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
                         {message}
@@ -665,11 +665,11 @@ const GUIDE_TOPICS: GuideTopic[] = [
         id: 'pwa',
         label: 'Pasang di HP',
         icon: Smartphone,
-        summary: 'Gunakan Santri Media seperti aplikasi native tanpa mengunduh file APK.',
+        summary: 'Gunakan Multimedia seperti aplikasi native tanpa mengunduh file APK.',
         items: [
             {
                 heading: 'Android (Google Chrome)',
-                detail: 'Buka Santri Media di Chrome, klik banner Pasang Aplikasi atau ketuk ikon titik tiga di kanan atas, lalu pilih "Install app" atau "Tambahkan ke layar utama".',
+                detail: 'Buka Multimedia di Chrome, klik banner Pasang Aplikasi atau ketuk ikon titik tiga di kanan atas, lalu pilih "Install app" atau "Tambahkan ke layar utama".',
             },
             {
                 heading: 'iPhone & iPad (Safari)',
@@ -712,13 +712,13 @@ export function QuickGuideModal({ isOpen, onClose }: QuickGuideModalProps) {
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Panduan Kang Ahmad"
-            description="Ringkasan alur kerja harian Santri Media, kapan pun dibutuhkan."
+            title="Panduan Kang Nur"
+            description="Ringkasan alur kerja harian Multimedia, kapan pun dibutuhkan."
             size="lg"
             footer={
                 <div className="flex w-full flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        Santri Media v{APP_VERSION}
+                        Multimedia v{APP_VERSION}
                     </span>
                     <div className="flex items-center gap-2">
                         <Button
@@ -729,7 +729,7 @@ export function QuickGuideModal({ isOpen, onClose }: QuickGuideModalProps) {
                             className="gap-1.5"
                         >
                             <Play size={14} aria-hidden="true" />
-                            Ulangi Tur Kang Ahmad
+                            Ulangi Tur Kang Nur
                         </Button>
                         <Button type="button" size="sm" onClick={onClose}>
                             Mengerti
@@ -743,7 +743,7 @@ export function QuickGuideModal({ isOpen, onClose }: QuickGuideModalProps) {
                     <KangAhmadMascot size="sm" waving className="shrink-0 ring-2 ring-brand-200 dark:ring-brand-700/60" />
                     <div className="min-w-0 flex-1">
                         <p className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
-                            Assalamu&apos;alaikum! Aku Kang Ahmad.
+                            Assalamu&apos;alaikum! Aku Kang Nur.
                         </p>
                         <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
                             Pilih topik di bawah atau tekan <strong>Ulangi Tur</strong> untuk dipandu langsung di layar.
